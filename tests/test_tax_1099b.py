@@ -162,7 +162,24 @@ class TestTax1099BSplitter(unittest.TestCase):
         self.assertEqual(classify_holding_period("2025-06-01", "2025-05-01"), ("unknown", False, True))
 
         # Wash-sale tacking (IRC § 1223(3)): explicit broker "long" overrides 6-month dates with advisory
-        lot = Lot1099B(
+        # Unconfirmed broker="long" with short-term dates MUST route to exceptions (NEEDS_FACTS)!
+        lot_unconfirmed = Lot1099B(
+            lot_id="ws-conflict",
+            description="10 SH AAPL",
+            date_acquired="2024-03-15",
+            date_sold="2025-03-15",  # Exactly 1 year = SHORT-TERM under Rev. Rul. 66-7
+            term="long",
+            basis_reported_to_irs=True,
+            proceeds_cents=200_000,
+            cost_basis_cents=150_000,
+        )
+        res_unconf = classify_lot(lot_unconfirmed, tax_year=2025)
+        self.assertEqual(res_unconf.bucket, "exceptions")
+        self.assertIn("TERM_DATE_CONFLICT_REVIEW", res_unconf.exception_reasons)
+        self.assertTrue(any(f.startswith("TERM_DATE_CONFLICT:") for f in res_unconf.advisory_flags))
+
+        # Explicitly confirmed IRC § 1223(3) wash-sale tacking (`holding_period_tacked=True`) -> sched_d_8a + advisory
+        lot_tacked = Lot1099B(
             lot_id="ws-tack",
             description="10 SH AAPL",
             date_acquired="2025-01-10",
@@ -171,10 +188,91 @@ class TestTax1099BSplitter(unittest.TestCase):
             basis_reported_to_irs=True,
             proceeds_cents=200_000,
             cost_basis_cents=150_000,
+            holding_period_tacked=True,
         )
-        res = classify_lot(lot, tax_year=2025)
-        self.assertEqual(res.bucket, "sched_d_8a")
-        self.assertTrue(any(f.startswith("TERM_DATE_CONFLICT") for f in res.advisory_flags))
+        res_tack = classify_lot(lot_tacked, tax_year=2025)
+        self.assertEqual(res_tack.bucket, "sched_d_8a")
+        self.assertTrue(any(f.startswith("HOLDING_PERIOD_TACKED_CONFIRMED") for f in res_tack.advisory_flags))
+
+    def test_term_date_conflict_surfaces_across_all_outputs_and_tacked_override(self) -> None:
+        # Lot 1: Unconfirmed conflict (exact 1-year date labeled long) -> Tab 4 exceptions + warnings + MD + CSV + XLSX
+        # Lot 2: Explicitly confirmed IRC § 1223(3) tacking -> Tab 2 sched_d_8a + Audit Advisories + warnings
+        # Lot 3: Sub-cent decimal input -> surfaces SUBCENT_VALUES_ROUNDED warning + Audit Advisories
+        res = split_1099b_input(
+            lots_data=[
+                {
+                    "lot_id": "CONF-1",
+                    "description": "10 SH AAPL",
+                    "date_acquired": "2024-03-15",
+                    "date_sold": "2025-03-15",
+                    "term": "long",
+                    "basis_reported_to_irs": True,
+                    "proceeds": "2000.00",
+                    "cost_basis": "1500.00",
+                },
+                {
+                    "lot_id": "TACK-2",
+                    "description": "10 SH MSFT",
+                    "date_acquired": "2025-01-10",
+                    "date_sold": "2025-06-10",
+                    "term": "long",
+                    "holding_period_tacked": True,
+                    "basis_reported_to_irs": True,
+                    "proceeds": "3000.00",
+                    "cost_basis": "2000.00",
+                },
+                {
+                    "lot_id": "SUB-3",
+                    "description": "5 SH VOO",
+                    "date_acquired": "2025-01-10",
+                    "date_sold": "2025-04-10",
+                    "term": "short",
+                    "basis_reported_to_irs": True,
+                    "proceeds": "1000.126",
+                    "cost_basis": "900.00",
+                },
+            ],
+            tax_year=2025,
+        )
+
+        # Overall status MUST flip to NEEDS_CPA_REVIEW (never silently READY!)
+        self.assertEqual(res["overall_status"], "NEEDS_CPA_REVIEW")
+        self.assertEqual([x["lot_id"] for x in res["buckets"]["exceptions"]], ["CONF-1"])
+        self.assertEqual([x["lot_id"] for x in res["buckets"]["sched_d_8a"]], ["TACK-2"])
+        self.assertEqual([x["lot_id"] for x in res["buckets"]["sched_d_1a"]], ["SUB-3"])
+
+        # Top-level warnings must include all 3 notices
+        self.assertTrue(any("TERM_DATE_CONFLICT_DETECTED" in w and "CONF-1" in w for w in res["warnings"]))
+        self.assertTrue(any("HOLDING_PERIOD_TACKED_CONFIRMED" in w and "TACK-2" in w for w in res["warnings"]))
+        self.assertTrue(any("SUBCENT_VALUES_ROUNDED" in w and "SUB-3" in w for w in res["warnings"]))
+
+        # Markdown memo surfaces BOTH the Exceptions table and the Warnings section
+        md = render_1099b_markdown(res)
+        self.assertIn("Exceptions Requiring CPA Review", md)
+        self.assertIn("CONF-1", md)
+        self.assertIn("TERM_DATE_CONFLICT_REVIEW", md)
+        self.assertIn("TERM_DATE_CONFLICT_DETECTED", md)
+
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            xlsx_p = tdir / "audit_out.xlsx"
+            export_1099b_xlsx(res, dest_path=xlsx_p)
+            with zipfile.ZipFile(xlsx_p, "r") as zf:
+                s1 = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+                s2 = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
+                s4 = zf.read("xl/worksheets/sheet4.xml").decode("utf-8")
+                self.assertIn("TERM_DATE_CONFLICT_DETECTED", s1)
+                self.assertIn("HOLDING_PERIOD_TACKED_CONFIRMED", s2)
+                self.assertIn("SUBCENT_ROUNDED:proceeds", s2)
+                self.assertIn("TERM_DATE_CONFLICT_REVIEW", s4)
+
+            csvs = export_1099b_csv_bundle(res, tdir / "csvs")
+            sd_csv = Path(csvs["sched_d_direct_csv"]).read_text(encoding="utf-8")
+            exc_csv = Path(csvs["exceptions_csv"]).read_text(encoding="utf-8")
+            self.assertIn("advisory_flags", sd_csv)
+            self.assertIn("HOLDING_PERIOD_TACKED_CONFIRMED", sd_csv)
+            self.assertIn("SUBCENT_ROUNDED:proceeds", sd_csv)
+            self.assertIn("TERM_DATE_CONFLICT_REVIEW", exc_csv)
 
     def test_schedule_d_exception_1_vs_form_8949_and_disqualifiers(self) -> None:
         lots = [

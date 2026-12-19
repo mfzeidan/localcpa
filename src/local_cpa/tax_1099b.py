@@ -433,6 +433,7 @@ class Lot1099B:
     is_digital_asset_1099da: bool = False
     is_partial_principal_payment: bool = False
     sec_1278b_election: Optional[bool] = None
+    holding_period_tacked: bool = False          # Explicitly confirmed IRC § 1223(3) / § 1223(1) tacking
     supplemental_basis_cents: Optional[int] = None
     federal_tax_withheld_cents: int = 0          # Box 4
 
@@ -716,6 +717,10 @@ def lot_from_dict(d: Dict[str, Any], *, idx: int = 1, default_source: str = "jso
         is_digital_asset_1099da=bool(_coerce_opt_bool(d.get("is_digital_asset_1099da") or d.get("is_1099da")) or False),
         is_partial_principal_payment=bool(_coerce_opt_bool(d.get("is_partial_principal_payment")) or False),
         sec_1278b_election=_coerce_opt_bool(d.get("sec_1278b_election")),
+        holding_period_tacked=bool(
+            _coerce_opt_bool(d.get("holding_period_tacked") if "holding_period_tacked" in d else d.get("wash_sale_tacked"))
+            or False
+        ),
         supplemental_basis_cents=supp_basis,
         federal_tax_withheld_cents=fed_wh,
         source_file=sanitize_source_file(d.get("source_file") or default_source),
@@ -802,6 +807,7 @@ _REMEDIATION_HINTS: Dict[str, str] = {
     "GROSS_PROCEEDS_BOX6_REVIEW": "Box 6 indicates gross proceeds (not net of commissions); confirm selling expenses and enter Code E on Form 8949 if applicable.",
     "MARKET_DISCOUNT_AMBIGUOUS": "Accrued market discount with partial principal payment or § 1278(b) election requires manual IRS Form 8949 Market Discount Worksheet review.",
     "ROW_MATH_MISMATCH": "Proceeds - Basis + Adjustment does not equal broker-reported gain/loss; inspect raw statement line for sign inversion or missing fees.",
+    "TERM_DATE_CONFLICT_REVIEW": "Broker/extracted term disagrees with holding period dates (Rev. Rul. 66-7); verify extraction accuracy or set holding_period_tacked=True if confirmed IRC § 1223(3) wash-sale tacking / IRC § 1223(1) carryover holding period.",
 }
 
 
@@ -827,9 +833,15 @@ def classify_lot(lot: Lot1099B, *, tax_year: Optional[int] = None) -> Classified
     resolved_term = lot.term if lot.term in ("short", "long") else "unknown"
     if resolved_term != "unknown":
         if date_term in ("short", "long") and date_term != resolved_term:
-            advisories.append(
-                f"TERM_DATE_CONFLICT:broker={resolved_term},dates={date_term} (kept broker term; check IRC § 1223(3) wash-sale tacking)"
-            )
+            if lot.holding_period_tacked:
+                advisories.append(
+                    f"HOLDING_PERIOD_TACKED_CONFIRMED:broker={resolved_term},dates={date_term} (IRC § 1223(3) confirmed)"
+                )
+            else:
+                exceptions.append("TERM_DATE_CONFLICT_REVIEW")
+                advisories.append(
+                    f"TERM_DATE_CONFLICT:broker={resolved_term},dates={date_term} (verify extraction or set holding_period_tacked=True)"
+                )
     else:
         if date_term in ("short", "long"):
             resolved_term = date_term
@@ -1232,6 +1244,34 @@ def split_1099b_lots(
             f"COLLECTIBLES_28PCT_DETECTED: {collectibles_28pct['lot_count']} lot(s), net {collectibles_28pct['net_gain_loss_formatted']} -> Schedule D Line 18 (28% Rate Gain Worksheet)."
         )
 
+    term_conflict_ids = [c.lot.lot_id for c in buckets["exceptions"] if "TERM_DATE_CONFLICT_REVIEW" in c.exception_reasons]
+    if term_conflict_ids:
+        sample = ", ".join(term_conflict_ids[:10]) + (f" (+{len(term_conflict_ids) - 10} more)" if len(term_conflict_ids) > 10 else "")
+        warnings.append(
+            f"TERM_DATE_CONFLICT_DETECTED: {len(term_conflict_ids)} lot(s) have broker term disagreeing with acquisition/sale dates "
+            f"({sample}) -> routed to Exceptions (Tab 4); verify extraction or set holding_period_tacked=True for IRC § 1223(3) tacking."
+        )
+
+    tacked_ids = [
+        c.lot.lot_id for c in classified
+        if c.bucket != "exceptions" and any(f.startswith("HOLDING_PERIOD_TACKED_CONFIRMED") for f in c.advisory_flags)
+    ]
+    if tacked_ids:
+        sample = ", ".join(tacked_ids[:10]) + (f" (+{len(tacked_ids) - 10} more)" if len(tacked_ids) > 10 else "")
+        warnings.append(
+            f"HOLDING_PERIOD_TACKED_CONFIRMED: {len(tacked_ids)} lot(s) kept broker term over date math via holding_period_tacked=True ({sample})."
+        )
+
+    subcent_ids = [
+        c.lot.lot_id for c in classified
+        if any(f.startswith("SUBCENT_ROUNDED") for f in c.advisory_flags)
+    ]
+    if subcent_ids:
+        sample = ", ".join(subcent_ids[:10]) + (f" (+{len(subcent_ids) - 10} more)" if len(subcent_ids) > 10 else "")
+        warnings.append(
+            f"SUBCENT_VALUES_ROUNDED: {len(subcent_ids)} lot(s) contained sub-cent input decimals rounded HALF_UP to exact cents ({sample})."
+        )
+
     level1_mismatch_count = sum(1 for c in buckets["exceptions"] if "ROW_MATH_MISMATCH" in c.exception_reasons)
 
     # Overall status
@@ -1389,6 +1429,7 @@ _HEADER_ALIASES: Dict[str, Tuple[str, ...]] = {
     "loss_not_allowed_box7": ("loss_not_allowed_box7", "loss not allowed", "box 7"),
     "is_section_1256": ("is_section_1256", "section 1256", "1256"),
     "is_digital_asset_1099da": ("is_digital_asset_1099da", "1099-da", "digital asset"),
+    "holding_period_tacked": ("holding_period_tacked", "wash_sale_tacked", "tacked"),
     "account": ("account", "account number", "account #", "acct"),
     "payer_name": ("payer", "payer name", "broker", "brokerage"),
     "payer_ein": ("payer ein", "payer_ein", "broker ein"),
@@ -1724,6 +1765,7 @@ def _parse_tabular_rows(
             loss_not_allowed_box7=bool(_coerce_opt_bool(_cell(row, "loss_not_allowed_box7")) or False),
             is_section_1256=bool(_coerce_opt_bool(_cell(row, "is_section_1256")) or ctx_1256),
             is_digital_asset_1099da=bool(_coerce_opt_bool(_cell(row, "is_digital_asset_1099da")) or False),
+            holding_period_tacked=bool(_coerce_opt_bool(_cell(row, "holding_period_tacked")) or False),
             supplemental_basis_cents=supp_basis_cents,
             federal_tax_withheld_cents=fed_wh_cents,
             source_file=safe_src,
@@ -2278,6 +2320,7 @@ def export_1099b_xlsx(
             str_cell("(g) Adjustments", style=STYLE_HEADER, neutralize_formula=False),
             str_cell("(h) Gain or (Loss)", style=STYLE_HEADER, neutralize_formula=False),
             str_cell("Source Lineage", style=STYLE_HEADER, neutralize_formula=False),
+            str_cell("Audit Advisories", style=STYLE_HEADER, neutralize_formula=False),
         ]
     ]
     sched_d_items = buckets["sched_d_1a"] + buckets["sched_d_8a"]
@@ -2301,6 +2344,7 @@ def export_1099b_xlsx(
                 cents_cell(item["total_adjustment_cents"]),
                 cents_cell(item["form_8949_gain_loss_cents"] or 0),
                 str_cell(lineage),
+                str_cell("; ".join(item.get("advisory_flags") or ())),
             ])
     sched_d_last_row = len(sched_d_rows)
 
@@ -2322,6 +2366,7 @@ def export_1099b_xlsx(
             str_cell("Sched B Interest", style=STYLE_HEADER, neutralize_formula=False),
             str_cell("28% Collectible", style=STYLE_HEADER, neutralize_formula=False),
             str_cell("Source Lineage", style=STYLE_HEADER, neutralize_formula=False),
+            str_cell("Audit Advisories", style=STYLE_HEADER, neutralize_formula=False),
         ]
     ]
     f8949_items = (
@@ -2353,6 +2398,7 @@ def export_1099b_xlsx(
                 cents_cell(item["sched_b_ordinary_interest_cents"]),
                 str_cell("YES" if item["is_collectible_28pct"] else "NO", neutralize_formula=False),
                 str_cell(lineage),
+                str_cell("; ".join(item.get("advisory_flags") or ())),
             ])
     f8949_last_row = len(f8949_rows)
 
@@ -2368,6 +2414,7 @@ def export_1099b_xlsx(
             str_cell("Exception Reason(s)", style=STYLE_HEADER, neutralize_formula=False),
             str_cell("Remediation Guidance", style=STYLE_HEADER, neutralize_formula=False),
             str_cell("Source Lineage", style=STYLE_HEADER, neutralize_formula=False),
+            str_cell("Audit Advisories", style=STYLE_HEADER, neutralize_formula=False),
         ]
     ]
     for item in buckets["exceptions"]:
@@ -2389,6 +2436,7 @@ def export_1099b_xlsx(
             str_cell(", ".join(item["exception_reasons"])),
             str_cell(item["remediation_note"]),
             str_cell(lineage),
+            str_cell("; ".join(item.get("advisory_flags") or ())),
         ])
 
     # --- Helper for safe live cross-sheet SUMIF/COUNTIF with empty-tab & summary_only guards ---
@@ -2588,9 +2636,9 @@ def export_1099b_xlsx(
 
     sheets: List[Tuple[str, Sequence[Sequence[XlsxCell]], Optional[Sequence[int]]]] = [
         (tab1_name, s1, [54, 14, 18, 18, 18, 20]),
-        (tab2_name, sched_d_rows, [14, 10, 10, 12, 34, 10, 14, 14, 14, 16, 16, 16, 16, 26]),
-        (tab3_name, f8949_rows, [12, 10, 10, 12, 34, 14, 14, 16, 16, 10, 16, 16, 16, 14, 26]),
-        (tab4_name, exc_rows, [12, 34, 14, 14, 16, 16, 30, 56, 26]),
+        (tab2_name, sched_d_rows, [14, 10, 10, 12, 34, 10, 14, 14, 14, 16, 16, 16, 16, 26, 38]),
+        (tab3_name, f8949_rows, [12, 10, 10, 12, 34, 14, 14, 16, 16, 10, 16, 16, 16, 14, 26, 38]),
+        (tab4_name, exc_rows, [12, 34, 14, 14, 16, 16, 30, 56, 26, 38]),
     ]
 
     fixed_year = int(tax_year) if isinstance(tax_year, int) and 1980 <= tax_year <= 2100 else 2026
@@ -2619,7 +2667,7 @@ def export_1099b_csv_bundle(result: Dict[str, Any], out_dir: Union[str, Path]) -
     sd_items = buckets["sched_d_1a"] + buckets["sched_d_8a"]
     sd_path = _write_csv(
         "sched_d_direct.csv",
-        ["bucket", "box", "term", "lot_id", "description", "symbol", "cusip", "date_acquired", "date_sold", "proceeds", "cost_basis", "adjustment", "gain_loss", "source_file", "source_row"],
+        ["bucket", "box", "term", "lot_id", "description", "symbol", "cusip", "date_acquired", "date_sold", "proceeds", "cost_basis", "adjustment", "gain_loss", "source_file", "source_row", "advisory_flags"],
         [
             [
                 x["bucket"], x["form_8949_box"], x["resolved_term"], x["lot_id"], x["description"],
@@ -2629,6 +2677,7 @@ def export_1099b_csv_bundle(result: Dict[str, Any], out_dir: Union[str, Path]) -
                 f"{Decimal(x['total_adjustment_cents']) / Decimal(100):.2f}",
                 f"{Decimal(x['form_8949_gain_loss_cents'] or 0) / Decimal(100):.2f}",
                 x["source_file"], x["source_row"],
+                "; ".join(x.get("advisory_flags") or ()),
             ]
             for x in sd_items
         ],
@@ -2640,7 +2689,7 @@ def export_1099b_csv_bundle(result: Dict[str, Any], out_dir: Union[str, Path]) -
     )
     f8949_path = _write_csv(
         "form_8949_itemized.csv",
-        ["bucket", "box", "term", "lot_id", "description", "date_acquired", "date_sold", "proceeds", "cost_basis", "adjustment_codes", "adjustment", "gain_loss", "sched_b_ordinary_interest", "is_collectible_28pct", "source_file", "source_row"],
+        ["bucket", "box", "term", "lot_id", "description", "date_acquired", "date_sold", "proceeds", "cost_basis", "adjustment_codes", "adjustment", "gain_loss", "sched_b_ordinary_interest", "is_collectible_28pct", "source_file", "source_row", "advisory_flags"],
         [
             [
                 x["bucket"], x["form_8949_box"], x["resolved_term"], x["lot_id"], x["description"],
@@ -2653,6 +2702,7 @@ def export_1099b_csv_bundle(result: Dict[str, Any], out_dir: Union[str, Path]) -
                 f"{Decimal(x['sched_b_ordinary_interest_cents']) / Decimal(100):.2f}",
                 "YES" if x["is_collectible_28pct"] else "NO",
                 x["source_file"], x["source_row"],
+                "; ".join(x.get("advisory_flags") or ()),
             ]
             for x in f8949_items
         ],
@@ -2660,7 +2710,7 @@ def export_1099b_csv_bundle(result: Dict[str, Any], out_dir: Union[str, Path]) -
 
     exc_path = _write_csv(
         "exceptions.csv",
-        ["lot_id", "description", "date_acquired", "date_sold", "proceeds", "cost_basis", "exception_reasons", "remediation_note", "source_file", "source_row"],
+        ["lot_id", "description", "date_acquired", "date_sold", "proceeds", "cost_basis", "exception_reasons", "remediation_note", "source_file", "source_row", "advisory_flags"],
         [
             [
                 x["lot_id"], x["description"], x["date_acquired"], x["date_sold"],
@@ -2669,6 +2719,7 @@ def export_1099b_csv_bundle(result: Dict[str, Any], out_dir: Union[str, Path]) -
                 "; ".join(x["exception_reasons"]),
                 x["remediation_note"],
                 x["source_file"], x["source_row"],
+                "; ".join(x.get("advisory_flags") or ()),
             ]
             for x in buckets["exceptions"]
         ],
@@ -2841,8 +2892,24 @@ def render_1099b_markdown(result: Dict[str, Any]) -> str:
         f"- **Exceptions Requiring CPA Review:** {totals['exceptions']['lot_count']}",
     ])
 
+    exc_list = result["buckets"]["exceptions"]
+    if exc_list:
+        lines.extend([
+            "",
+            "## 4. Exceptions Requiring CPA Review",
+            "",
+            "| Lot ID | Description | Acquired | Sold | Reason(s) |",
+            "|---|---|---|---|---|",
+        ])
+        for ex in exc_list:
+            lines.append(
+                f"| {ex['lot_id']} | {ex['description']} | {ex['date_acquired']} | {ex['date_sold']} | "
+                f"{', '.join(ex['exception_reasons'])} |"
+            )
+
     if result["warnings"]:
-        lines.extend(["", "## 4. Warnings & Audit Notices", ""])
+        sec_num = 5 if exc_list else 4
+        lines.extend(["", f"## {sec_num}. Warnings & Audit Notices", ""])
         for w in result["warnings"]:
             lines.append(f"- {w}")
 
@@ -2862,7 +2929,8 @@ _SHARED_1099B_INPUT_PROPS: Dict[str, Any] = {
             "cost_basis (or cost_basis_cents), term ('short'|'long'|'unknown'), basis_reported_to_irs (bool|null), "
             "wash_sale, market_discount, other_adjustment, adjustment_codes, reported_gain_loss, "
             "supplemental_basis, federal_tax_withheld, is_ordinary, is_collectible_28pct, is_qof, "
-            "is_qsbs_1202, gross_proceeds_reported, loss_not_allowed_box7, is_section_1256, is_digital_asset_1099da."
+            "is_qsbs_1202, gross_proceeds_reported, loss_not_allowed_box7, is_section_1256, is_digital_asset_1099da, "
+            "holding_period_tacked (set true ONLY when broker term legitimately overrides date math via IRC § 1223(3) wash-sale tacking)."
         ),
         "items": {"type": "object"},
     },
