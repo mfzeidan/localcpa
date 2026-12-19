@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-__version__ = "0.5.3"
+__version__ = "0.5.4"
 
 
 def get_data_dir() -> Path:
