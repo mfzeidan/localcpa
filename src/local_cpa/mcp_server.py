@@ -1,9 +1,10 @@
 """
 LocalCPA Zero-Dependency Stdio & Streamable HTTP MCP Server (JSON-RPC 2.0, MCP 2024-11-05).
-- 45 core deterministic tools (typed Python Decimal GAAP / GASB / Single Audit / Tax calculators,
+- 47 core deterministic tools (typed Python Decimal GAAP / GASB / Single Audit / Tax calculators,
   append-only SQLite double-entry ledger & GASB encumbrance tools, intake/audit & workbook
-  inspection tools, and local Hybrid BM25 + Bigram TF-IDF RRF standards RAG tools)
-- 25 opt-in Zero-Screen SMB Agent tools (`--profile smb-agent` or `--profile full` for all 70)
+  inspection tools, Consolidated 1099-B -> Schedule D / Form 8949 splitter & tie-out tools,
+  and local Hybrid BM25 + Bigram TF-IDF RRF standards RAG tools)
+- 25 opt-in Zero-Screen SMB Agent tools (`--profile smb-agent` or `--profile full` for all 72)
 - Built-in CPA system prompt via MCP prompts/list & prompts/get
 - Strict path confinement (all db_path arguments confined inside LOCAL_CPA_HOME)
 - Safe stdio write default: direct ledger writes are blocked unless `--allow-direct-post`
@@ -38,6 +39,12 @@ from .ledger import (
     verify_chain,
 )
 from .rag import rag_stats, search_index
+from .tax_1099b import (
+    ALLOWED_1099B_EXTENSIONS,
+    TAX_1099B_TOOL_DEFINITIONS,
+    export_1099b_xlsx,
+    split_1099b_input,
+)
 from .workbook_audit import (
     WORKBOOK_TOOL_DEFINITIONS,
     inspect_workbook,
@@ -54,6 +61,7 @@ LEDGER_WRITE_TOOLS = {
     "ledger_post_budget",
     "ledger_encumber",
     "ledger_liquidate_encumbrance",
+    "export_1099b_workpaper",
 }
 
 LEDGER_AND_RAG_TOOLS: List[Dict[str, Any]] = [
@@ -259,7 +267,13 @@ LEDGER_AND_RAG_TOOLS: List[Dict[str, Any]] = [
     },
 ]
 
-MCP_TOOLS: List[Dict[str, Any]] = CALC_TOOLS + LEDGER_AND_RAG_TOOLS + INTAKE_TOOL_DEFINITIONS + WORKBOOK_TOOL_DEFINITIONS
+MCP_TOOLS: List[Dict[str, Any]] = (
+    CALC_TOOLS
+    + LEDGER_AND_RAG_TOOLS
+    + INTAKE_TOOL_DEFINITIONS
+    + WORKBOOK_TOOL_DEFINITIONS
+    + TAX_1099B_TOOL_DEFINITIONS
+)
 _CALC_NAMES = {t["name"] for t in CALC_TOOLS}
 
 
@@ -325,6 +339,49 @@ def resolve_confined_workbook_path(
                 f"Access denied: path '{raw}' must stay inside LOCAL_CPA_HOME ({root})."
             ) from exc
     return cand
+
+
+def resolve_confined_1099b_export_path(
+    filename: Optional[str],
+    *,
+    data_dir: Optional[Path] = None,
+) -> Path:
+    """
+    Confine MCP 1099-B Excel workpaper exports strictly to plain `.xlsx` basenames
+    inside `LOCAL_CPA_HOME/exports/1099b/`. Prevents overwriting SQLite ledgers,
+    workspaces.json, or any path outside the dedicated export leaf directory.
+    """
+    if not filename or not isinstance(filename, str):
+        raise ValueError("Missing required argument: 'output_filename'.")
+    raw = filename.strip()
+    if (
+        not raw
+        or "/" in raw
+        or "\\" in raw
+        or ".." in raw
+        or "\x00" in raw
+        or raw.startswith(".")
+    ):
+        raise ValueError(
+            "Invalid output_filename: must be a plain basename (no '/', '\\\\', '..', or leading '.')."
+        )
+    if not raw.lower().endswith(".xlsx"):
+        raise ValueError("Invalid output_filename: must end with '.xlsx'.")
+
+    root = (Path(data_dir).expanduser() if data_dir is not None else get_data_dir()).resolve()
+    export_dir = (root / "exports" / "1099b").resolve()
+    try:
+        export_dir.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("Export directory escaped LOCAL_CPA_HOME.") from exc
+
+    dest = export_dir / raw
+    if dest.is_symlink():
+        raise ValueError("Refusing to write through a symlinked export path.")
+    resolved_dest = dest.resolve()
+    if resolved_dest.parent != export_dir:
+        raise ValueError("Export destination escaped LOCAL_CPA_HOME/exports/1099b/.")
+    return resolved_dest
 
 
 def handle_tool_call(
@@ -557,6 +614,55 @@ def handle_tool_call(
         except Exception as exc:
             return {"error": f"{type(exc).__name__}: {exc}"}
 
+    if name in ("split_1099b_statement", "export_1099b_workpaper"):
+        try:
+            fp_arg = args.get("file_path")
+            confined_fp: Optional[Path] = None
+            if fp_arg is not None:
+                confined_fp = resolve_confined_workbook_path(
+                    fp_arg, allow_unconfined=allow_unconfined_paths, data_dir=eff_data_dir
+                )
+                if confined_fp.suffix.lower() not in ALLOWED_1099B_EXTENSIONS:
+                    raise ValueError(
+                        f"Access denied: file_path extension '{confined_fp.suffix}' not in allowed 1099-B extensions "
+                        f"({', '.join(sorted(ALLOWED_1099B_EXTENSIONS))})."
+                    )
+            tax_yr_raw = args.get("tax_year")
+            tax_yr = int(tax_yr_raw) if tax_yr_raw is not None else None
+            res = split_1099b_input(
+                lots_data=args.get("lots"),
+                csv_text=args.get("csv_text"),
+                txf_text=args.get("txf_text"),
+                file_path=confined_fp,
+                broker=str(args.get("broker") or "auto"),
+                tax_year=tax_yr,
+                broker_summary_data=args.get("broker_summary"),
+                source_trust_override=args.get("source_trust"),
+            )
+            if name == "split_1099b_statement":
+                return res
+            dest = resolve_confined_1099b_export_path(
+                args.get("output_filename"),
+                data_dir=eff_data_dir,
+            )
+            xlsx_bytes = export_1099b_xlsx(
+                res,
+                dest_path=dest,
+                summary_only=to_bool(args.get("summary_only", False)),
+            )
+            return {
+                "exported_path": str(dest),
+                "bytes_written": len(xlsx_bytes),
+                "overall_status": res["overall_status"],
+                "derivation_hash": res["derivation_hash"],
+                "totals": res["totals"],
+                "pickups": res["pickups"],
+                "tie_out": res["tie_out"],
+                "warnings": res["warnings"],
+            }
+        except Exception as exc:
+            return {"error": f"{type(exc).__name__}: {exc}"}
+
     return {"error": f"Unknown tool: {name}"}
 
 
@@ -681,13 +787,13 @@ def main(argv: Optional[List[str]] = None) -> None:
         "--enable-smb",
         action="store_true",
         default=False,
-        help="Enable opt-in Zero-Screen SMB Agent tools alongside the 45 core tools (sets profile=full).",
+        help="Enable opt-in Zero-Screen SMB Agent tools alongside the 47 core tools (sets profile=full).",
     )
     parser.add_argument(
         "--profile",
         choices=["core", "smb-agent", "full"],
         default=None,
-        help="MCP tool profile: 'core' (default 45 tools), 'smb-agent' (25 zero-screen SMB tools), or 'full' (all 70).",
+        help="MCP tool profile: 'core' (default 47 tools), 'smb-agent' (25 zero-screen SMB tools), or 'full' (all 72).",
     )
     parser.add_argument(
         "--transport",

@@ -75,6 +75,14 @@ from .roll_forward import roll_forward_workspace, set_prior_year_k1_tieout, veri
 from .smb_chat_tools import seed_demo_workspace
 from .smb_intake import import_bank_csv, import_bank_feed_json, list_import_batches
 from .tax_1099 import compute_1099_nec_worksheet, export_ask_client_sheet
+from .tax_1099b import (
+    SUPPORTED_BROKERS,
+    export_1099b_csv_bundle,
+    export_1099b_txf,
+    export_1099b_xlsx,
+    render_1099b_markdown,
+    split_1099b_input,
+)
 from .web import serve_web
 from .workspaces import (
     _UNSET,
@@ -176,13 +184,13 @@ def main(argv: Optional[List[str]] = None) -> None:
     sp_mcp.add_argument(
         "--enable-smb",
         action="store_true",
-        help="Enable opt-in Zero-Screen SMB Agent tools alongside the 45 core tools",
+        help="Enable opt-in Zero-Screen SMB Agent tools alongside the 47 core tools",
     )
     sp_mcp.add_argument(
         "--profile",
         choices=["core", "smb-agent", "full"],
         default=None,
-        help="MCP tool profile: core (default 45), smb-agent (25 zero-screen SMB tools), or full (all 70)",
+        help="MCP tool profile: core (default 47), smb-agent (25 zero-screen SMB tools), or full (all 72)",
     )
     sp_mcp.add_argument(
         "--transport",
@@ -786,6 +794,45 @@ def main(argv: Optional[List[str]] = None) -> None:
     sp.add_argument("--db", type=Path, default=get_default_ledger_path())
     sp.add_argument("--csv-file", type=Path, default=None)
     sp.add_argument("--round-threshold", default="1000")
+
+    # --- 1099b ---
+    p_1099b = sub.add_parser(
+        "1099b",
+        help="Deterministic Consolidated 1099-B -> Schedule D / Form 8949 splitter & tie-out workpapers",
+    )
+    b1099_sub = p_1099b.add_subparsers(dest="b1099_cmd", required=True)
+    sp = b1099_sub.add_parser(
+        "split",
+        help="Split 1099-B dispositions into Schedule D Lines 1a/8a vs. Form 8949 Boxes A-F & Exceptions",
+    )
+    sp.add_argument("input_file", type=Path, help="Broker .csv, .xlsx, .txf, or structured .json file")
+    sp.add_argument(
+        "--broker",
+        default="auto",
+        choices=sorted(SUPPORTED_BROKERS),
+        help="Broker format preset (default: auto)",
+    )
+    sp.add_argument("--tax-year", type=int, default=None, help="Target tax year (flags out-of-period sales)")
+    sp.add_argument(
+        "--summary-json",
+        type=Path,
+        default=None,
+        help="Optional JSON file with official broker 1099-B summary totals for Level 3 $0.00 tie-out",
+    )
+    sp.add_argument("--out", type=Path, default=None, help="Write standardized 4-tab live-formula .xlsx workpaper")
+    sp.add_argument(
+        "--summary-only-xlsx",
+        action="store_true",
+        help="Omit individual lot rows from Tabs 2-3 in .xlsx (for huge HFT files > 25,000 lots)",
+    )
+    sp.add_argument("--csv-dir", type=Path, default=None, help="Write split CSV bundle (sched_d_direct, form_8949_itemized, exceptions)")
+    sp.add_argument("--txf-out", type=Path, default=None, help="Write lossless TXF v042 export (refuses non-wash-sale adjustment codes)")
+    sp.add_argument(
+        "--txf-include-sched-d",
+        action="store_true",
+        help="Also include clean Schedule D Lines 1a/8a lots in --txf-out",
+    )
+    sp.add_argument("--json", dest="as_json", action="store_true", help="Output structured JSON instead of Markdown summary")
 
     args = p.parse_args(argv)
 
@@ -1507,6 +1554,43 @@ def main(argv: Optional[List[str]] = None) -> None:
             else:
                 res = audit_gl_anomalies(db_path=args.db, round_dollar_threshold=args.round_threshold)
         print(json.dumps(res, indent=2))
+        return
+
+    if args.group == "1099b":
+        summary_data = None
+        if args.summary_json is not None:
+            summary_data = json.loads(args.summary_json.expanduser().read_text(encoding="utf-8-sig"))
+        res = split_1099b_input(
+            file_path=args.input_file.expanduser(),
+            broker=args.broker,
+            tax_year=args.tax_year,
+            broker_summary_data=summary_data,
+        )
+        exports: dict = {}
+        if args.out is not None:
+            xlsx_dest = args.out.expanduser()
+            xlsx_bytes = export_1099b_xlsx(res, dest_path=xlsx_dest, summary_only=args.summary_only_xlsx)
+            exports["xlsx_path"] = str(xlsx_dest)
+            exports["xlsx_bytes"] = len(xlsx_bytes)
+        if args.csv_dir is not None:
+            exports["csv_bundle"] = export_1099b_csv_bundle(res, args.csv_dir.expanduser())
+        if args.txf_out is not None:
+            txf_text, refused = export_1099b_txf(res, include_sched_d_clean=args.txf_include_sched_d)
+            txf_dest = args.txf_out.expanduser()
+            txf_dest.parent.mkdir(parents=True, exist_ok=True)
+            txf_dest.write_text(txf_text, encoding="utf-8")
+            exports["txf_path"] = str(txf_dest)
+            exports["txf_refused_lots"] = refused
+        if exports:
+            res["exports"] = exports
+        if args.as_json:
+            print(json.dumps(res, indent=2))
+        else:
+            sys.stdout.write(render_1099b_markdown(res))
+            if exports:
+                sys.stdout.write("\n## Exports\n\n")
+                sys.stdout.write(json.dumps(exports, indent=2) + "\n")
+        return
 
 
 if __name__ == "__main__":

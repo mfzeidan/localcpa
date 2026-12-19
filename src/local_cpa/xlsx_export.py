@@ -54,7 +54,7 @@ STYLE_CURRENCY_BOLD = 4  # Bold $#,##0.00;($#,##0.00);"-" w/ top+double-bottom b
 
 @dataclass(frozen=True)
 class XlsxCell:
-    kind: str  # "str", "cents", "int", "formula_cents", "blank"
+    kind: str  # "str", "cents", "int", "formula_cents", "formula_int", "blank"
     value: Any = ""
     formula: str = ""
     style: int = STYLE_DEFAULT
@@ -94,6 +94,16 @@ def formula_cents_cell(formula: str, cached_cents: int, *, bold: bool = True) ->
         value=int(cached_cents),
         formula=clean_f,
         style=STYLE_CURRENCY_BOLD if bold else STYLE_CURRENCY,
+    )
+
+
+def formula_int_cell(formula: str, cached_int: int, *, bold: bool = False) -> XlsxCell:
+    clean_f = formula.lstrip("=").strip()
+    return XlsxCell(
+        kind="formula_int",
+        value=int(cached_int),
+        formula=clean_f,
+        style=STYLE_BOLD if bold else STYLE_DEFAULT,
     )
 
 
@@ -153,6 +163,11 @@ def _render_sheet_xml(rows: Sequence[Sequence[XlsxCell]], col_widths: Optional[S
                 f_esc = _xml_escape(cell.formula)
                 parts.append(
                     f'<c r="{ref}"{s_attr}><f>{f_esc}</f><v>{_cents_to_dec_str(int(cell.value))}</v></c>'
+                )
+            elif cell.kind == "formula_int":
+                f_esc = _xml_escape(cell.formula)
+                parts.append(
+                    f'<c r="{ref}"{s_attr}><f>{f_esc}</f><v>{int(cell.value)}</v></c>'
                 )
         parts.append("</row>")
     parts.append("</sheetData></worksheet>")

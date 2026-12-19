@@ -1089,7 +1089,7 @@ class TestStdioProfilesAndBackwardCompatibility(unittest.TestCase):
 
     def test_stdio_default_core_profile_is_38_tools(self) -> None:
         tools = self._query_stdio_tools_list([])
-        self.assertEqual(len(tools), 45)
+        self.assertEqual(len(tools), 47)
 
     def test_stdio_smb_agent_profile_is_25_tools(self) -> None:
         tools = self._query_stdio_tools_list(["--profile", "smb-agent", "--data-dir", str(self.data_dir)])
@@ -1103,7 +1103,7 @@ class TestStdioProfilesAndBackwardCompatibility(unittest.TestCase):
 
     def test_stdio_enable_smb_profile_is_63_tools(self) -> None:
         tools = self._query_stdio_tools_list(["--enable-smb", "--data-dir", str(self.data_dir)])
-        self.assertEqual(len(tools), 70)
+        self.assertEqual(len(tools), 72)
 
 
 class TestHeadlessCliParity(unittest.TestCase):
