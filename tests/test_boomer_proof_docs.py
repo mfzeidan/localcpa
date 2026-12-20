@@ -95,7 +95,9 @@ class TestGetStartedSection(unittest.TestCase):
             "Run anyway",
             "Open Anyway",
             "macos-arm64.dmg",
+            "macos-x86_64.dmg",
             "win64.exe",
+            "Claude Desktop",
         ):
             self.assertIn(required, section, f"Get Started missing {required!r}")
 
@@ -437,6 +439,28 @@ class TestMacOSLocationGuard(unittest.TestCase):
                 self.assertIn("Applications", str(ctx.exception))
                 cfg = fake_home / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json"
                 self.assertFalse(cfg.exists(), "Config file must not be written when running from translocated path")
+
+
+class TestClaudeExplorationAndIntelMac(unittest.TestCase):
+    def test_claude_exploration_is_welcomed_and_intel_mac_documented(self) -> None:
+        claude_md = _read("CLAUDE.md")
+        self.assertNotIn("Do not build, clone, or run", claude_md)
+        self.assertIn("Apex Plumbing Demo", claude_md)
+        self.assertIn("IRC § 7216", claude_md)
+
+        for name, rel in USER_DOCS.items():
+            txt = _read(rel)
+            self.assertIn("macos-arm64.dmg", txt, f"{name} missing Apple Silicon DMG")
+            self.assertIn("macos-x86_64.dmg", txt, f"{name} missing Intel Mac DMG")
+
+        qs = _read("docs/cpa-quickstart.md")
+        self.assertNotIn("Intel Macs are not supported", qs)
+        self.assertNotIn("does not support Intel Macs", qs)
+
+        html = _read("src/local_cpa/static/index.html")
+        empty_block = html[html.index('id="agent-empty-state"'):html.index('id="agent-active-body"')]
+        self.assertIn("Claude", empty_block)
+        self.assertIn("Setup &amp; Connections", empty_block)
 
 
 if __name__ == "__main__":

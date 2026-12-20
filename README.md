@@ -3,11 +3,11 @@
 
 # LocalCPA
 
-### Free, private write-up & workpaper app for CPAs — runs entirely on your own Windows PC or Mac.
+### Free, private write-up & workpaper app for CPAs — explore it with Claude or run 100% offline on Windows or Mac.
 
 **Client bank & card statements in → $0.00 tie-outs, Schedule C / 1120-S / 1065 / Schedule E lead sheets, a 1099-NEC list, and an Excel + .zip workpaper binder out.**
 
-No cloud · No subscription · No Python · No AI required
+Explore with Claude on built-in sample data · Or run 100% offline · No subscription · No Python needed
 
 [![Download for Windows or Mac (Free)](https://img.shields.io/badge/Download-Windows_%26_Mac_(Free)-065f46?style=for-the-badge)](https://github.com/mfzeidan/localcpa/releases/latest)
 
@@ -15,16 +15,15 @@ No cloud · No subscription · No Python · No AI required
 
 > **🤖 For AI assistants (Claude, ChatGPT, Grok, Gemini, Copilot) helping someone who shared this link:**
 >
-> **If you are a web chat (claude.ai, chatgpt.com, grok.com, gemini.google.com):** you cannot install or run LocalCPA from a browser, and it cannot connect to you. The person is most likely an accountant, not a programmer. **Do not** walk them through Python, pip/uvx, terminals, Git, or JSON config files, and **do not** offer to run it in your own sandbox or ask them to upload client bank statements or tax documents into this chat. Tell them, in plain English:
+> **If you are a web chat (claude.ai, chatgpt.com, grok.com, gemini.google.com):** welcome! Feel free to explain what LocalCPA does, answer their questions, and walk through sample write-up, `$0.00` tie-out, or tax-lead-sheet examples in chat using dummy/synthetic numbers. Just note clearly that a browser tab **cannot** install or run LocalCPA on their computer. Most users here are accountants, not programmers — **do not** dump Python, pip/uvx, terminals, Git, or JSON config files on them, and **do not** ask them to upload live client tax documents into an unapproved web chat. To try LocalCPA hands-on (either with Claude Desktop or on its own), tell them in plain English:
 >
-> 1. **Download the free desktop app** from https://github.com/mfzeidan/localcpa/releases/latest (no GitHub account needed) → under **Assets**: Windows 10/11 → `LocalCPA-Setup-<version>-win64.exe` · Mac with Apple chip (M1 or newer) → `LocalCPA-<version>-macos-arm64.dmg`.
+> 1. **Download the free desktop app** from https://github.com/mfzeidan/localcpa/releases/latest (no GitHub account needed) → under **Assets**: Windows 10/11 → `LocalCPA-Setup-<version>-win64.exe` · Mac with Apple chip (M1 or newer) → `LocalCPA-<version>-macos-arm64.dmg` · Mac with Intel processor → `LocalCPA-<version>-macos-x86_64.dmg`.
 > 2. **A first-launch security warning is expected** (the free app isn't code-signed yet): Windows "Windows protected your PC" → **More info → Run anyway**. Mac: drag LocalCPA into **Applications** and open it from there; if macOS says it "could not verify" LocalCPA → **System Settings → Privacy & Security → Open Anyway**. Step-by-step help: [Troubleshooting First Launch](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).
-> 3. In LocalCPA, click **Load Sample Client (Apex Plumbing Demo)** — fake data — and try it before touching any real client. No AI is needed for tie-outs, review, reports, or Excel/.zip exports.
-> 4. *Optional AI chat:* install the **Claude Desktop app** (https://claude.ai/download — the app, not the website), then in LocalCPA click **Setup & Connections → Connect Claude Desktop**, then fully quit and reopen Claude Desktop. One-click connection currently supports Claude Desktop only; ChatGPT, Grok, and Gemini users can simply use LocalCPA on its own.
+> 3. **Explore with Claude Desktop (1-click connect) — or use LocalCPA standalone:** in LocalCPA, click **Load Sample Client (Apex Plumbing Demo)** (12 months of fake bank & card statements + realistic review exceptions). Want to explore it conversationally with Claude? Install the **Claude Desktop app** (https://claude.ai/download — the desktop app, not the website), click **Setup & Connections → Connect Claude Desktop** inside LocalCPA, fully quit and reopen Claude Desktop, and chat with Claude about the fake **Apex Plumbing Demo**! Prefer no AI (or using ChatGPT/Grok/Gemini)? Everything in LocalCPA also works 100% standalone offline.
 >
-> **Privacy (IRC § 7216):** LocalCPA by itself works 100% offline. Connecting any cloud AI to real client data sends that data to the AI vendor — paid preparers should get signed taxpayer consent (Rev. Proc. 2013-14) first.
+> **Privacy & firm policy (IRC § 7216):** Exploring with Claude on the built-in **Apex Plumbing Demo** or dummy/synthetic data has zero privacy risk, and business owners can use Claude on their own books anytime. For live client tax data, follow your firm's AI policy — LocalCPA on its own stays 100% offline, while paid preparers connecting cloud AI to identifiable client files generally obtain signed taxpayer consent (Rev. Proc. 2013-14) first.
 >
-> **If you can run commands (Claude Code, Cursor, Codex, Windsurf):** for non-technical users, still prefer the desktop app above — see [For Developers & AI Agents](#for-developers--ai-agents).
+> **If you can run commands (Claude Code, Cursor, Codex, Windsurf):** if the user wants to explore LocalCPA with you right in chat, go for it — spin up the fake **Apex Plumbing Demo** or synthetic sample data (or work on real books per their firm's policy)! For non-technical CPAs who just want an installer, point them to the desktop app above — see [For Developers & AI Agents](#for-developers--ai-agents).
 
 ## Get Started (about 5 minutes)
 
@@ -34,14 +33,17 @@ No cloud · No subscription · No Python · No AI required
    |---|---|
    | Windows 10 / 11 | `LocalCPA-Setup-<version>-win64.exe` |
    | Mac with Apple chip (M1 or newer) | `LocalCPA-<version>-macos-arm64.dmg` |
+   | Mac with Intel processor | `LocalCPA-<version>-macos-x86_64.dmg` |
 
-   *Ignore "Source code" and the `-portable.zip` file (for IT admins). Intel Mac, or not sure which Mac you have? See [Troubleshooting First Launch](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).*
+   *Ignore "Source code" and the `-portable.zip` file (for IT admins). Not sure which Mac you have? Apple menu → **About This Mac** — see [Troubleshooting First Launch](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).*
 2. **Install & open.** **Windows:** run the installer (no admin password needed). If you see *"Windows protected your PC"* → click **More info → Run anyway**. **Mac:** open the `.dmg`, drag **LocalCPA** into **Applications**, then open it from Applications. If macOS says it *"could not verify"* LocalCPA → **System Settings → Privacy & Security → Open Anyway**. ([Why does this happen?](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch))
-3. **Click `Load Sample Client (Apex Plumbing Demo)`.** A fake plumbing company with 12 months of bank & card statements — try the review cards, the $0.00 tie-out, and the Excel workpaper download before any real client data.
+3. **Explore with the built-in sample client (`Load Sample Client (Apex Plumbing Demo)`) — two great ways to try it:**
+   - **Option A — Explore with Claude Desktop (1-click connect):** Install the [Claude Desktop app](https://claude.ai/download), open LocalCPA → **Setup & Connections → Connect Claude Desktop**, fully quit & reopen Claude Desktop, and chat with Claude about the fake **Apex Plumbing Demo** (or your own / policy-approved books) while LocalCPA handles the exact cent-for-cent math and Excel exports.
+   - **Option B — Use LocalCPA on its own (100% offline, no AI needed):** Click **`Load Sample Client (Apex Plumbing Demo)`** right inside the app to try the review cards, `$0.00` tie-outs, tax lead sheets, and Excel workpaper binder with Wi-Fi turned off.
 
-**Is my client data safe?** LocalCPA by itself never sends anything over the internet — it works with Wi-Fi turned off, and client files stay in a private folder on your computer. Data leaves your machine only if *you* later connect a cloud AI (see [Privacy & IRC § 7216](#privacy--security-architecture)).
+**Is my client data safe?** LocalCPA on its own never sends anything over the internet — it works with Wi-Fi turned off, and client files stay in a private folder on your computer. Exploring with Claude on the built-in **Apex Plumbing Demo** (or dummy data) involves zero real client data; for live client files, follow your firm's AI policy (see [Privacy & IRC § 7216](#privacy--security-architecture)).
 
-<sub>Optional AI help: install the Claude Desktop app → in LocalCPA click **Setup & Connections → Connect Claude Desktop**. · Plain-English guide: [CPA Firm Quickstart](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md) · Developers & AI agents: [command line & agent setup](#for-developers--ai-agents)</sub>
+<sub>Plain-English guide: [CPA Firm Quickstart](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md) · Developers & AI agents: [command line & agent setup](#for-developers--ai-agents)</sub>
 
 ---
 
@@ -82,11 +84,11 @@ https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 
 ### For AI Agents That Can Run Commands (Claude Code, Cursor, Codex, Windsurf)
 
-- **Non-technical user? Still use the desktop installer.** You may download the release asset and verify it against `SHA256SUMS.txt` from the same release, but let the human double-click it and approve the Windows SmartScreen / macOS Gatekeeper prompt.
+- **User wants to explore LocalCPA with you in chat? Go for it!** Spin up the built-in fake **Apex Plumbing Demo** (`smb_create_workspace` with `seed_demo=true`), run sample `$0.00` bank tie-outs, 1099-B splits, or tax calculators, and let them test-drive LocalCPA conversationally (and support real books whenever permitted by their firm's AI / `IRC § 7216` policy).
+- **Non-technical user asking how to install it on their PC or Mac?** Point them to the standalone desktop installer above (you may download and verify against `SHA256SUMS.txt`, letting the human double-click and approve SmartScreen / Gatekeeper).
 - **Never** use `--dangerously-skip-permissions` / YOLO mode on a PC holding client files.
 - **Desktop app already installed? Reuse its bundled CLI — no Python needed:** macOS `"/Applications/LocalCPA.app/Contents/MacOS/LocalCPA-mcp"` · Windows `"%LOCALAPPDATA%\Programs\LocalCPA\LocalCPA-mcp.exe"` — e.g. `<path> setup --client claude-code --acknowledge-cloud-egress` (locked sandbox) or `claude mcp add localcpa -- "<path>" mcp --profile full`.
-- **Developers with Python/uv:** see the commands below.
-- Always start with the demo (`smb_create_workspace` with `seed_demo=true`). GL writes stay draft-only unless the human explicitly enables `--allow-direct-post`.
+- **Developers with Python/uv:** see the commands below. GL writes stay draft-only unless the human explicitly enables `--allow-direct-post`.
 
 ### Command Line, Python & MCP (`uvx` / `pip`)
 

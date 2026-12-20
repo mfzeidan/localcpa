@@ -19,8 +19,8 @@ deployments/test_macos_app.sh
 deployments/test_macos_app.sh --skip-build --open
 ```
 
-### 3. Pre-Release Windows CI Build (Before Tagging Release)
-Trigger `release-desktop.yml` via `workflow_dispatch` on your branch/commit and download the freshly built `LocalCPA-Setup-*-win64.exe` locally:
+### 3. Pre-Release Windows & macOS CI Build (Before Tagging Release)
+Trigger `release-desktop.yml` via `workflow_dispatch` on your branch/commit (builds Windows x64, macOS `arm64`, and macOS `x86_64` on `macos-15-intel`) and download the freshly built `LocalCPA-Setup-*-win64.exe` locally:
 ```bash
 deployments/fetch_ci_desktop_artifacts.sh --trigger --ref main
 ```

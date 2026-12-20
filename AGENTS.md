@@ -1,6 +1,6 @@
 # AGENTS.md — LocalCPA Engineering & Product Guide
 
-> **End users / AI assistants helping an accountant use LocalCPA:** follow the "For AI assistants" block at the top of `README.md` (desktop app first). This file is for maintainers developing LocalCPA.
+> **End users / AI assistants helping an accountant explore or use LocalCPA:** follow the "For AI assistants" block at the top of `README.md` (welcome exploring with Claude on the built-in `Apex Plumbing Demo` / per firm policy, or using the standalone desktop app offline). This file is for maintainers developing LocalCPA.
 
 This file captures the strategic positioning, architectural invariants, and competitive guardrails for agents working in this repository.
 
@@ -28,6 +28,7 @@ This file captures the strategic positioning, architectural invariants, and comp
    - Never pass `js_api=api` directly to `webview.create_window(...)` (`pywebview`'s `js_bridge_call` traverses `window._js_api` without blocking `_`-prefixed attributes). Always pass `js_api=None` and expose only plain closure wrappers (no `self` param) via `window.expose(...)`, enforce BOTH `X-LocalCPA-Token` (`hmac.compare_digest`) AND `http://127.0.0.1:<port>` origin checks, and set `ALLOW_FILE_URLS = False`.
    - Route every Web UI file download through `saveBlobFile()` in `src/local_cpa/static/app.js` (zero inline `style=`/`on*=`/`<script>` per `STRICT_CSP`, validated by `node --check`).
    - Preserve `_configure_utf8_stdio()` (Windows `cp1252` fix), `SO_EXCLUSIVEADDRUSE` (Windows port safety), and keeping `distutils`/`setuptools` un-excluded in `packaging/local_cpa.spec` whenever `webview` is bundled (Windows PyInstaller `hook-distutils` + `pythonnet`).
+   - Preserve `--only-binary=cryptography "cryptography<49"` on `macos-15-intel` (`x86_64`) desktop builds in `.github/workflows/release-desktop.yml`: `cryptography>=49` dropped prebuilt macOS `x86_64`/`universal2` wheels on PyPI, and compiling from source dynamically links runner Homebrew OpenSSL (`/usr/local/opt/openssl@3/lib/libssl.3.dylib`), breaking `pdf_intake_installed` inside the frozen Intel `.app`.
    - Keep `skills/` strictly for **end-user CPA skills**; place **repo-maintainer/developer skills** in `.agents/skills/`.
 
 ## 3. Verification & Desktop Deployment Standard

@@ -43,6 +43,7 @@
       <button type="button" class="btn-pop" id="agent-btn-seed-demo" data-action="seed-demo">Load Sample Client (Apex Plumbing Demo)</button>
       <button type="button" class="btn-pop-sec" id="agent-btn-new-client">+ New Client Workspace</button>
     </div>
+    <p class="hint">Want to explore with Claude? Load the fake Apex Plumbing Demo first, or click <strong>Setup &amp; Connections</strong> above to connect the Claude Desktop app in one click.</p>
   </div>
 
   <div id="agent-active-body" class="hidden">
@@ -1090,15 +1091,15 @@
       <p class="hint">Checking your local LocalCPA vault, PDF support, offline AI, and Claude Desktop status...</p>
     </div>
     <div class="banner banner-warn mb-10" role="note">
-      <strong>Privacy Rule ("Local Hands, Cloud Brain"):</strong> Working right here in LocalCPA (or with a local offline model on <code>127.0.0.1</code>) keeps 100% of data on your computer. Connecting <strong>Claude, ChatGPT, or Grok</strong> sends files they read to cloud servers — paid tax preparers need signed <strong>Rev. Proc. 2013-14 (IRC § 7216)</strong> taxpayer consent before using cloud AI on real client files.
+      <strong>Privacy Note ("Local Hands, Cloud Brain"):</strong> Exploring with Claude on the built-in <strong>Apex Plumbing Demo</strong> (or dummy data) involves zero real client data! Working right here in LocalCPA (or with a local offline model on <code>127.0.0.1</code>) keeps 100% of data on your computer. When connecting <strong>Claude, ChatGPT, or Grok</strong> to live client files, follow your firm's AI policy (paid tax preparers generally need signed <strong>Rev. Proc. 2013-14 / IRC § 7216</strong> taxpayer consent).
     </div>
     <div class="card mb-10">
-      <h3>Optional: Connect Claude Desktop (No Terminal or JSON Editing)</h3>
-      <p class="hint">Use the installed <strong>Claude Desktop app</strong> — not <code>claude.ai</code> in Chrome (web chat cannot save local files or reach LocalCPA). One-click connection currently supports the Claude Desktop app only. Using ChatGPT, Grok, or Gemini? Just use LocalCPA on its own — no AI is needed.</p>
+      <h3>Explore &amp; Work With Claude Desktop (1-Click Connect — No Terminal or JSON)</h3>
+      <p class="hint">Use the installed <strong>Claude Desktop app</strong> — not <code>claude.ai</code> in Chrome (web chat cannot save local files or reach LocalCPA). Great for exploring the fake <strong>Apex Plumbing Demo</strong> or policy-approved books conversationally while LocalCPA does exact cent-for-cent math. Using ChatGPT, Grok, or Gemini? You can also use LocalCPA standalone right here with zero AI needed.</p>
       <div id="setup-claude-status" class="hint mb-10"></div>
       <label class="inline-check mb-10">
         <input id="setup-ack-cloud" type="checkbox" />
-        I understand Claude sends chat &amp; file data to Anthropic's cloud (IRC § 7216 applies to live client tax data).
+        I understand Claude sends chat &amp; tool data to Anthropic's cloud (great for the Apex Plumbing Demo, dummy data, or policy/IRC § 7216-authorized work).
       </label>
       <div class="btn-row">
         <button type="button" class="btn btn-primary" id="btn-setup-connect-claude">Connect Claude Desktop</button>

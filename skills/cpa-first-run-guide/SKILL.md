@@ -19,34 +19,35 @@ description: Friendly, zero-jargon first-time setup and onboarding guide for CPA
 
 ---
 
-## Step 1 — Mandatory Privacy Reality Check ("Local Hands, Cloud Brain")
+## Step 1 — Quick Privacy & Policy Check ("Local Hands, Cloud Brain")
 
-Before the user uploads or points you at **any** real client file (bank statement, 1099, K-1, W-9, or trial balance), explain this clearly in plain English:
+Welcome the user to explore LocalCPA with you! Before looking at **real client files** (bank statements, 1099s, K-1s, W-9s, or trial balances), explain how data flows in plain English — without discouraging dummy-data or policy-approved exploration:
 
-- **Using Claude (Web, Desktop, OR Claude Code CLI), ChatGPT, or Grok:**
-  - Even when Claude Code or Claude Desktop runs on the user's PC, **its hands are local (saving files on the PC), but its brain is still in the cloud (Anthropic / OpenAI / xAI servers).**
-  - Any client PDF, CSV, or financial data you read or pass into a cloud AI leaves the PC.
-  - **For paid tax preparers / CPA firms (`IRC § 7216` / `§ 6713`):** Sending identifiable client Tax Return Information to any cloud AI triggers third-party disclosure rules and requires **standalone signed written taxpayer consent (`Rev. Proc. 2013-14`)** before proceeding.
-  - **For business owners working on their own company's books:** `IRC § 7216` does not restrict you from working on your own business data, though local-only mode is still more private.
-- **For 100% Offline, Zero-Consent CPA Firm Work:**
-  - Recommend **LocalCPA's built-in Offline Browser App** (`LocalCPA.exe` / `localcpa web` on `127.0.0.1`) — works with **zero AI needed** for exact `$0.00` tie-outs, review queues, and Excel/zip workpapers, and pairs with local offline AI models (e.g., Ollama / `llama.cpp` running on `127.0.0.1`) so zero bytes ever leave the machine.
+- **Exploring on dummy / sample data (e.g., the built-in `Apex Plumbing Demo` or sample 1099-B lots):**
+  - Zero real client data is involved — dive right in and explore LocalCPA conversationally with Claude!
+- **Business owners working on their own company's books:**
+  - `IRC § 7216` does not restrict working on your own business data, so use Claude Desktop/Code or offline mode whichever you prefer.
+- **Paid tax preparers / CPA firms handling live client files (`IRC § 7216` / `§ 6713`):**
+  - Even when Claude Desktop or Claude Code runs on the user's PC, **its hands are local (saving files on the PC), while its brain is in the cloud (Anthropic / OpenAI / xAI servers).**
+  - Follow your firm's AI policy: sending identifiable client Tax Return Information to a cloud AI generally requires **standalone signed written taxpayer consent (`Rev. Proc. 2013-14`)**, OR you can keep live client files 100% offline using **LocalCPA's Standalone Desktop App** (which needs zero AI for `$0.00` tie-outs, review queues, and Excel/.zip workpapers, and also pairs with local Ollama / `llama.cpp` models on `127.0.0.1`).
 
-**Ask the user directly:** *"Are we testing today with fake/sample data (recommended for your first run), working on your own business books, or handling live client tax documents?"*
-- If **live client tax documents** and you are a cloud AI (Claude / ChatGPT / Grok): stop and remind them to either switch to **LocalCPA Offline App** (or a local offline model) OR confirm they have signed `Rev. Proc. 2013-14` consent on file before sharing any client PII.
+**Ask the user warmly:** *"Are we exploring today with the built-in fake Apex Plumbing Demo / sample data, working on your own business books, or handling live client tax documents?"*
+- If **sample/dummy data** or **their own business books** (or **firm-policy / `Rev. Proc. 2013-14`-authorized work**): proceed enthusiastically!
+- If **unconsented live client tax documents** and you are a cloud AI (Claude / ChatGPT / Grok): pause and let them choose between switching to **LocalCPA Standalone Offline Mode** (or a local offline model) or confirming firm policy / signed `Rev. Proc. 2013-14` consent before sharing client PII.
 
 ---
 
 ## Step 2 — Verify You Are Actually Connected Locally (Kill the "Cloud-Only" Trap)
 
-Many first-time users open `claude.ai` or `chatgpt.com` in Chrome and wonder why nothing saves to their PC or why Python/LocalCPA isn't found.
+Many first-time users open `claude.ai` or `chatgpt.com` in Chrome and wonder why nothing saves to their PC or why LocalCPA tools aren't visible yet.
 
 Run a live self-check right now:
-0. **If you are a web chat (`claude.ai`, `chatgpt.com`, `grok.com`, `gemini.google.com`):** you cannot connect to LocalCPA on the user's PC — say so immediately, route them to the standalone desktop app below, and never ask them to upload client files into web chat.
+0. **If you are a web chat (`claude.ai`, `chatgpt.com`, `grok.com`, `gemini.google.com`):** welcome them and feel free to explain LocalCPA or walk through synthetic examples in chat! Just note clearly that a browser tab cannot connect to LocalCPA on their PC, never ask them to upload live client files into an unapproved web chat, and share the desktop app + 1-click Claude Desktop setup below when they want to try it hands-on.
 1. Check whether `local-cpa` MCP tools (e.g., `split_1099b_statement`, `smb_list_workspaces`, `calc_schedule_se`) are actually available in your current session.
-2. **If NO LocalCPA tools are visible:** Stop immediately and tell the user clearly:
-   > *"I am currently running in **cloud-only mode** — I am NOT connected to LocalCPA on your computer yet. Don't upload real client files here."*
-   Then guide them to the right path:
-   - **Easiest (zero terminal, zero Python, 100% offline):** Download the LocalCPA Desktop App from [GitHub Releases (Latest)](https://github.com/mfzeidan/localcpa/releases/latest) (`LocalCPA-Setup-<version>-win64.exe` on Windows 10/11 or `LocalCPA-<version>-macos-arm64.dmg` on Mac with Apple chip M1+) and double-click to install. It opens in its own private window, fully offline, and includes a 1-click **"Setup & Connections"** button to connect Claude Desktop automatically. A first-launch security warning is expected because the free app is not code-signed yet — see [Troubleshooting First Launch](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).
+2. **If NO LocalCPA tools are visible:** Let the user know clearly:
+   > *"I'm currently running in **cloud-only mode** — I'm not connected to LocalCPA on your computer yet, so we can talk through synthetic examples here, or connect LocalCPA in 60 seconds so I can run real tie-outs and Excel exports locally."*
+   Then guide them to the easiest setup:
+   - **Easiest (zero terminal, zero Python — works standalone OR with 1-click Claude Desktop):** Download the LocalCPA Desktop App from [GitHub Releases (Latest)](https://github.com/mfzeidan/localcpa/releases/latest) (`LocalCPA-Setup-<version>-win64.exe` on Windows 10/11, `LocalCPA-<version>-macos-arm64.dmg` on Mac with Apple chip M1+, or `LocalCPA-<version>-macos-x86_64.dmg` on Mac with Intel processor) and double-click to install. It opens in its own private window and includes a 1-click **"Setup & Connections → Connect Claude Desktop"** button. A first-launch security warning is expected because the free app is not code-signed yet — see [Troubleshooting First Launch](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).
    - **Already have LocalCPA installed?** Open the LocalCPA app → click **Setup & Connections** → click **Connect Claude Desktop** (which automatically handles Windows Store/MSIX vs. standard install paths), then **right-click Claude in the Windows system tray (bottom-right `^` arrow) → Quit**, and reopen Claude Desktop.
 3. **If LocalCPA tools ARE visible:** Confirm the connection by listing workspaces (`smb_list_workspaces` or checking `localcpa doctor`) and showing the user the exact folder path on their PC where files are stored.
 

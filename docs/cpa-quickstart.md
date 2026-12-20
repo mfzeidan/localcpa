@@ -3,7 +3,7 @@
 > **Plain-English Guide for CPAs, EAs, Bookkeepers & Firm Owners.**  
 > No Python knowledge, terminal expertise, Claude account, or GitHub account required to get started.
 >
-> **Tip if you asked Claude or ChatGPT to help you install this:** You do **not** need to "point Claude at GitHub or PyPI" — `claude.ai` in a browser cannot install apps or save workpapers to your PC. Download the standalone Windows/Mac Desktop App below first (takes 60 seconds, works 100% offline), and if you want Claude Desktop connected later, click **Setup & Connections** inside the app.
+> **Tip if you asked Claude or ChatGPT to help you explore this:** Feel free to chat with Claude about LocalCPA or walk through synthetic examples! Just note that `claude.ai` in a web browser cannot install apps or save workpapers to your PC. Download the standalone Windows/Mac Desktop App below (takes 60 seconds), then either **click Setup & Connections → Connect Claude Desktop** to explore conversationally with Claude on the built-in fake **Apex Plumbing Demo**, or use LocalCPA 100% offline on its own.
 
 ---
 
@@ -18,10 +18,10 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 | **Claude.ai / ChatGPT.com (Website)** | In your web browser | Uploaded to Anthropic / OpenAI servers | **YES** *(and nothing saves to your PC automatically)* |
 | **Claude Desktop / Claude Code CLI / Grok / Codex** | Installed on your PC (**local hands**) | **Streamed to Anthropic / xAI / OpenAI cloud APIs (cloud brain)** | **YES — triggers `IRC § 7216` for paid preparers** |
 
-> **Critical `IRC § 7216` / `§ 6713` Rule for Paid Preparers:**  
-> Under `Treas. Reg. § 301.7216-1(b)(5)`, sending identifiable client Tax Return Information (bank statements, 1099s, W-9s, K-1s, trial balances) to **any** cloud AI (Claude, ChatGPT, or Grok — even via a local CLI!) is a third-party disclosure requiring **standalone signed written taxpayer consent (`Rev. Proc. 2013-14`)**.  
-> - **Want zero cloud consent headaches?** Use **Track 1 (LocalCPA Offline App)** — zero AI is required for `$0.00` bank tie-outs, review queues, and Excel/.zip workpapers.  
-> - **Closing your own company's books (not a paid preparer)?** `IRC § 7216` does not restrict your own business data, though local-only mode is still more private.
+> **Privacy & Firm Policy (`IRC § 7216` / `§ 6713`):**  
+> - **Exploring with Claude on dummy data (`Apex Plumbing Demo`)?** Zero real client data is involved — go ahead and explore freely!  
+> - **Closing your own company's books (not a paid preparer)?** `IRC § 7216` does not restrict your own business data, so use Claude or offline mode whichever you prefer.  
+> - **Paid tax preparers handling live client files:** Under `Treas. Reg. § 301.7216-1(b)(5)`, sending identifiable client Tax Return Information (bank statements, 1099s, W-9s, K-1s, trial balances) to **any** cloud AI (Claude, ChatGPT, or Grok — even via a local CLI!) is a third-party disclosure that generally requires **standalone signed written taxpayer consent (`Rev. Proc. 2013-14`)** or following your firm's AI policy. Want zero cloud consent headaches? **Track 1 (LocalCPA Offline App)** runs `$0.00` bank tie-outs, review queues, and Excel/.zip workpapers with zero AI required.
 
 ---
 
@@ -36,14 +36,14 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 
 ## 3. Pick Your Starting Track
 
-### Track 1 (Recommended Default — Zero Coding, 100% Offline)
-*Best for CPA firms wanting zero `IRC § 7216` third-party cloud exposure and zero terminal commands.*
+### Track 1 (100% Offline Standalone App — Zero Coding)
+*Great for CPA firms wanting zero `IRC § 7216` third-party cloud exposure and zero terminal commands.*
 
 1. **Install LocalCPA:**
    - **Windows / Mac Desktop App (Zero Python, Zero Terminal, No GitHub Account Required):** Download the latest installer from **[GitHub Releases (Latest)](https://github.com/mfzeidan/localcpa/releases/latest)**:
      - **Windows 10/11:** `LocalCPA-Setup-*-win64.exe` (standard per-user installer — no admin prompt needed)
      - **Mac with Apple chip (M1 or newer):** `LocalCPA-*-macos-arm64.dmg` (open it and drag **LocalCPA** into Applications, then open it from Applications)
-     - Intel Macs are not supported by the desktop app yet.
+     - **Mac with Intel processor:** `LocalCPA-*-macos-x86_64.dmg` (open it and drag **LocalCPA** into Applications, then open it from Applications)
    - Seeing a security warning on first launch? That's expected — see [Troubleshooting First Launch](#troubleshooting-first-launch).
    - *(Or if you already have Python / `uv` installed: run `uvx localcpa web` or `pip install localcpa && localcpa web`.)*
 2. **Run the 3-Minute Fake Client Test Drive (Before Any Real Client Data):**
@@ -55,8 +55,8 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 
 ---
 
-### Track 2 (Guided Claude Desktop + LocalCPA Connector)
-*Best for users who already pay for Claude Desktop and want conversational Q&A + standardized Excel workpapers (use synthetic data first, or ensure `Rev. Proc. 2013-14` consent for live client files).*
+### Track 2 (Explore & Work With Claude Desktop — 1-Click Connect)
+*Great if you want to explore LocalCPA conversationally with Claude right away — try it risk-free on the fake **Apex Plumbing Demo** or dummy data, or use it on your own / firm-policy-approved books (with `Rev. Proc. 2013-14` consent for live client tax files).*
 
 1. Install **LocalCPA** (Track 1) and install the official **[Claude Desktop app](https://claude.ai/download)** — **not** `claude.ai` in Chrome.
 2. Open the LocalCPA app → click **Setup & Connections** in the top bar → check the `IRC § 7216` acknowledgement box → click **Connect Claude Desktop**.
@@ -104,14 +104,15 @@ LocalCPA is free, open-source software that is not yet code-signed by Apple or M
 5. **Windows 10 opens LocalCPA in Chrome or Edge instead of its own window:** normal on PCs without Microsoft Edge WebView2 installed — everything works the same.
 
 ### Mac
-1. **Which Mac do I have?** Open the Apple menu → **About This Mac**. If it says **Chip: Apple M1 / M2 / M3 / M4**, download `LocalCPA-*-macos-arm64.dmg`. If it says **Processor: Intel**, the desktop app does not support Intel Macs yet (developers can run `uvx localcpa web` instead).
+1. **Which Mac do I have?** Open the Apple menu → **About This Mac**. If it says **Chip: Apple M1 / M2 / M3 / M4**, download `LocalCPA-*-macos-arm64.dmg`. If it says **Processor: Intel**, download `LocalCPA-*-macos-x86_64.dmg`.
 2. **Install:** open the `.dmg` and drag **LocalCPA** into **Applications**. If the disk window has no Applications shortcut, open a new Finder window (`Cmd+N`) → **Applications** and drag it there. Eject the disk image, then open LocalCPA **from Applications** (not from the disk image or Downloads — otherwise the Claude Desktop connection breaks after a restart).
 3. **"Apple could not verify 'LocalCPA' is free of malware":** click **Done** → open **System Settings → Privacy & Security** → scroll down to *"LocalCPA was blocked…"* → click **Open Anyway** → enter your Mac password → **Open Anyway**. You only do this once. *(macOS 14 and earlier: Control-click LocalCPA in Applications → **Open** → **Open**.)*
 4. **"LocalCPA is damaged and can't be opened":** this is the same unsigned-app check worded confusingly by macOS. Delete the copy, re-download from Releases using Safari or Chrome, and repeat step 3. If it persists and you're comfortable with Terminal: `xattr -dr com.apple.quarantine /Applications/LocalCPA.app`.
 
 ### Verify your download (optional)
 - **Windows PowerShell:** `Get-FileHash $HOME\Downloads\LocalCPA-Setup-<version>-win64.exe`
-- **Mac Terminal:** `shasum -a 256 ~/Downloads/LocalCPA-<version>-macos-arm64.dmg`
+- **Mac Terminal (Apple Silicon):** `shasum -a 256 ~/Downloads/LocalCPA-<version>-macos-arm64.dmg`
+- **Mac Terminal (Intel):** `shasum -a 256 ~/Downloads/LocalCPA-<version>-macos-x86_64.dmg`
 - Confirm the output matches the corresponding line in `SHA256SUMS.txt` on the Releases page.
 
 ### Where is my data?

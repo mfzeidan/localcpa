@@ -44,7 +44,7 @@ Commit and push to `main` (or release branch) **without tagging yet**, then trig
 ```bash
 deployments/fetch_ci_desktop_artifacts.sh --trigger --ref main --out-dir /tmp/localcpa-ci-artifacts
 ```
-Verify both `Windows x64 Installer (PyInstaller + Inno Setup)` and `macOS arm64 App & DMG (PyInstaller)` pass `[window=native]`.
+Verify `Windows x64 Installer (PyInstaller + Inno Setup)`, `macOS arm64 App & DMG (PyInstaller)`, and `macOS x86_64 App & DMG (PyInstaller)` all pass `[window=native]` and `pdf_intake_installed=True`.
 
 ## Step 5: Gate 4 — Real Zero-Python Windows 11 Verification in UTM VM
 Confirm the local UTM VM is running (`utmctl status "Windows 11"` → `started`), then run:
@@ -63,6 +63,7 @@ Release notes **MUST** start with this plain-English download block (filled in w
 |---|---|
 | Windows 10/11 | `LocalCPA-Setup-X.Y.Z-win64.exe` |
 | Mac with Apple chip (M1+) | `LocalCPA-X.Y.Z-macos-arm64.dmg` |
+| Mac with Intel processor | `LocalCPA-X.Y.Z-macos-x86_64.dmg` |
 
 Ignore "Source code" and `portable.zip` (IT admins only). First launch shows a security warning because the app isn't code-signed yet — click-through steps: https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch
 ```
@@ -71,11 +72,11 @@ Create the GitHub Release (which triggers both `Publish to PyPI & MCP Registry` 
 ```bash
 gh release create vX.Y.Z --target main --title "LocalCPA vX.Y.Z — <Summary>" --notes "<Release Notes>"
 ```
-Watch BOTH triggered runs with `gh run watch <run_id> --exit-status`, then verify all 4 release assets are attached:
+Watch BOTH triggered runs with `gh run watch <run_id> --exit-status`, then verify all 5 release assets are attached:
 ```bash
 gh release view vX.Y.Z --json tagName,url,assets --jq '{tag: .tagName, url: .url, assets: [.assets[] | {name: .name, size: .size}]}'
 ```
-Expected assets: `LocalCPA-Setup-X.Y.Z-win64.exe`, `LocalCPA-X.Y.Z-win64-portable.zip`, `LocalCPA-X.Y.Z-macos-arm64.dmg`, `SHA256SUMS.txt`.
+Expected assets: `LocalCPA-Setup-X.Y.Z-win64.exe`, `LocalCPA-X.Y.Z-win64-portable.zip`, `LocalCPA-X.Y.Z-macos-arm64.dmg`, `LocalCPA-X.Y.Z-macos-x86_64.dmg`, `SHA256SUMS.txt`.
 
 ## Step 7: Chain Into End-of-Session Handoff
 After publishing, activate and run the `end-of-session-handoff` skill (`.agents/skills/end-of-session-handoff/SKILL.md`) to clean temporary files, check repo hygiene, update `AGENTS.md` for any newly discovered quirks, and write a handoff artifact.
