@@ -51,8 +51,6 @@ excludes = [
     "pydoc",
     "doctest",
     "lib2to3",
-    "distutils",
-    "setuptools",
     "pip",
     "pytest",
     "numpy",
@@ -65,6 +63,10 @@ excludes = [
 # Only exclude Pillow when optional MIT pdfplumber is not installed in the build env
 if importlib.util.find_spec("pdfplumber") is None:
     excludes.append("PIL")
+# Only exclude distutils/setuptools when pywebview/pythonnet is absent (Windows PyInstaller
+# hook-distutils aliases setuptools._distutils -> distutils when pythonnet/cffi is analyzed).
+if importlib.util.find_spec("webview") is None:
+    excludes.extend(["distutils", "setuptools"])
 
 hiddenimports = [
     "local_cpa",
