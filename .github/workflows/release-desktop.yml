@@ -187,7 +187,13 @@ jobs:
         run: |
           python3 -m pip install --upgrade pip pyinstaller "pywebview>=5.0"
           if [[ "${{ inputs.bundle_pdf_intake }}" != "false" ]]; then
-            python3 -m pip install "pdfplumber>=0.11.0"
+            if [[ "${{ matrix.arch }}" == "x86_64" ]]; then
+              # cryptography>=49 dropped prebuilt macOS x86_64/universal2 wheels on PyPI;
+              # pin <49 (48.0.1 universal2) so OpenSSL stays statically linked inside LocalCPA.app.
+              python3 -m pip install --only-binary=cryptography "cryptography<49" "pdfplumber>=0.11.0"
+            else
+              python3 -m pip install "pdfplumber>=0.11.0"
+            fi
           fi
 
       - name: Build LocalCPA.app and .dmg
