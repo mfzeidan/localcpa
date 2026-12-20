@@ -22,6 +22,11 @@ This file captures the strategic positioning, architectural invariants, and comp
 4. **Ledger Schema v2 compatibility:** Preserve `SCHEMA_VERSION = "2"` hash-chain compatibility (`verify_chain`) and append-only triggers. New SMB workflow state belongs in sidecar tables inside the per-client `books.sqlite` (and never name a sidecar table `documents` due to RAG DB detection in `open_ledger()`).
 5. **Preserve within-statement repeat vs. cross-batch duplicate separation:** Both `src/local_cpa/intake.py` (`audit_bank_csv`) and `src/local_cpa/smb_intake.py` (`import_bank_csv`) separate legitimate same-day repeat charges (`duplicate_ordinal` / `within_batch_repeat`, non-blocking) from cross-batch duplicates (`cross_batch_duplicate`, excluded) so `opening + Σ == closing` `$0.00` tie-outs never deadlock draft posting.
 6. **Small-model (`4B–8B`) ergonomics:** Keep `SMB_ASK_TOOLS` (`src/local_cpa/smb_chat_tools.py`) compact (`<= 8` read-only tools, `<900` schema tokens, `slug`/`db_path` bound server-side) and preserve Ollama native `/api/chat` (`think: false`, `"reason"` ordered before `"choice"` in `classifier.py`) so 16 GB laptops run accurately in seconds.
+7. **Native desktop window & bridge security (`v0.5.6+`):**
+   - Never pass `js_api=api` directly to `webview.create_window(...)` (`pywebview`'s `js_bridge_call` traverses `window._js_api` without blocking `_`-prefixed attributes). Always pass `js_api=None` and expose only plain closure wrappers (no `self` param) via `window.expose(...)`, enforce BOTH `X-LocalCPA-Token` (`hmac.compare_digest`) AND `http://127.0.0.1:<port>` origin checks, and set `ALLOW_FILE_URLS = False`.
+   - Route every Web UI file download through `saveBlobFile()` in `src/local_cpa/static/app.js` (zero inline `style=`/`on*=`/`<script>` per `STRICT_CSP`, validated by `node --check`).
+   - Preserve `_configure_utf8_stdio()` (Windows `cp1252` fix), `SO_EXCLUSIVEADDRUSE` (Windows port safety), and keeping `distutils`/`setuptools` un-excluded in `packaging/local_cpa.spec` whenever `webview` is bundled (Windows PyInstaller `hook-distutils` + `pythonnet`).
+   - Keep `skills/` strictly for **end-user CPA skills**; place **repo-maintainer/developer skills** in `.agents/skills/`.
 
 ## 3. Verification & Desktop Deployment Standard
 
@@ -36,3 +41,19 @@ Before releasing any desktop packaging, Web UI, onboarding, or MCP/CLI update, a
 1. **macOS native `.app` smoke test:** `deployments/test_macos_app.sh`
 2. **Pre-release Windows CI build:** `deployments/fetch_ci_desktop_artifacts.sh --trigger --ref <branch>`
 3. **Zero-Python Windows 11 VM verification (UTM):** `deployments/test_windows_utm.sh <path-to-LocalCPA-Setup.exe> --require-native --launch-gui`
+
+## 4. Release Version Sync & Maintainer Skill Chain
+
+Every version bump must stay synchronized across all 8 files:
+1. `src/local_cpa/__init__.py` (`__version__`)
+2. `pyproject.toml` (`version`)
+3. `server.json` (both top-level `version` and `packages[0].version`)
+4. `.claude-plugin/plugin.json` (`version`)
+5. `.claude-plugin/marketplace.json` (`metadata.version` and `plugins[0].version`)
+6. `packaging/localcpa_windows.iss` (`#define AppVersion`)
+7. `tests/test_v03_m1_foundation.py`
+8. `tests/test_v05_m4_packaging.py`
+
+Use the workspace maintainer skills in `.agents/skills/` for repeatable release and wrap-up discipline:
+- **`desktop-release-ship`** (`.agents/skills/desktop-release-ship/SKILL.md`): End-to-end 8-file bump → 4-gate verification (`unittest`, macOS `.app`, CI build, Windows 11 UTM VM) → GitHub Release + PyPI/MCP/Desktop asset watch.
+- **`end-of-session-handoff`** (`.agents/skills/end-of-session-handoff/SKILL.md`): End-of-session repo hygiene (git status, stale worktrees, orphan processes), test proof, `AGENTS.md` drift audit, and structured handoff artifact for the next agent.

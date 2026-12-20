@@ -5,6 +5,7 @@ dist/
 build/
 .pytest_cache/
 .venv/
+uv.lock
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
