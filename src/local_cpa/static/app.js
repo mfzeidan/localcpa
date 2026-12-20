@@ -3463,12 +3463,164 @@
         await runAgentAsk(q);
       });
     });
+
+    // Setup & Connections Modal (Plain-English CPA Health Check + 1-Click Claude Setup)
+    const btnOpenSetup = $("btn-open-setup");
+    if (btnOpenSetup) {
+      btnOpenSetup.addEventListener("click", async () => {
+        const m = $("modal-setup");
+        if (m) m.classList.remove("hidden");
+        await loadSetupDoctor();
+      });
+    }
+    const btnSetupRefresh = $("btn-setup-refresh");
+    if (btnSetupRefresh) {
+      btnSetupRefresh.addEventListener("click", () => loadSetupDoctor());
+    }
+    const btnSetupClaude = $("btn-setup-connect-claude");
+    if (btnSetupClaude) {
+      btnSetupClaude.addEventListener("click", () => runSetupAction("/api/setup/claude"));
+    }
+    const btnSetupSandbox = $("btn-setup-claude-sandbox");
+    if (btnSetupSandbox) {
+      btnSetupSandbox.addEventListener("click", () => runSetupAction("/api/setup/claude-code"));
+    }
+    const btnCopyDiag = $("btn-setup-copy-diag");
+    if (btnCopyDiag) {
+      btnCopyDiag.addEventListener("click", async () => {
+        const txt = STATE.lastSupportReport || "";
+        if (!txt) return;
+        try {
+          await navigator.clipboard.writeText(txt);
+          showSetupResult("ok", "Copied redacted support diagnostics to clipboard (no client names or username included).");
+        } catch (_e) {
+          showSetupResult("info", txt);
+        }
+      });
+    }
+    const btnCopyPrompt = $("btn-setup-copy-prompt");
+    if (btnCopyPrompt) {
+      btnCopyPrompt.addEventListener("click", async () => {
+        const el = $("setup-check-prompt");
+        if (!el) return;
+        try {
+          await navigator.clipboard.writeText(el.textContent || "");
+          showSetupResult("ok", "Copied 10-second Local Check prompt. Paste it into Claude Desktop.");
+        } catch (_e) {
+          showSetupResult("info", "Select and copy the prompt box below.");
+        }
+      });
+    }
+    const btnStop = $("btn-stop-server");
+    if (btnStop) {
+      btnStop.addEventListener("click", async () => {
+        try {
+          await api("/api/shutdown", {});
+          document.body.innerHTML =
+            '<div class="agent-empty">' +
+            "<h2>LocalCPA Stopped</h2>" +
+            "<p>Your local server on 127.0.0.1 has shut down cleanly. You can close this browser tab.</p>" +
+            "</div>";
+        } catch (err) {
+          showBanner("Could not stop server: " + err.message, "err");
+        }
+      });
+    }
+  }
+
+  function showSetupResult(kind, msg) {
+    const el = $("setup-action-result");
+    if (!el) return;
+    el.className = "mt-10 banner " + (kind === "err" ? "banner-err" : kind === "warn" ? "banner-warn" : "banner-ok");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
+  async function loadSetupDoctor() {
+    const sumEl = $("setup-doctor-summary");
+    const claudeEl = $("setup-claude-status");
+    if (!sumEl) return;
+    sumEl.innerHTML = '<p class="hint">Checking local vault, PDF support, offline AI, and Claude Desktop...</p>';
+    try {
+      const doc = await api("/api/doctor");
+      STATE.lastSupportReport = doc.redacted_support_report || "";
+      const syncHtml = doc.cloud_sync_warning
+        ? '<div class="banner banner-err mt-10">' + esc(doc.cloud_sync_warning) + "</div>"
+        : '<div class="banner banner-ok mt-10">Local Vault Safe: <code>' + esc(doc.data_dir) + "</code> (not inside OneDrive/Dropbox/iCloud)</div>";
+      const pdfBadge = doc.pdf_intake_installed
+        ? "Ready (MIT pdfplumber installed)"
+        : "CSV Ready · Bank PDFs require optional pdfplumber";
+      const llmCount = (doc.local_llms || []).length;
+      const llmBadge = llmCount > 0
+        ? "Online (" + esc(doc.local_llms.map((x) => x.name).join(", ")) + ")"
+        : "Not running (Tier 0 works 100% offline without AI; optional Ollama supported)";
+      sumEl.innerHTML =
+        "<p><strong>Version:</strong> v" + esc(doc.version) + " · <strong>PDF Intake:</strong> " + esc(pdfBadge) + " · <strong>Offline Local AI:</strong> " + llmBadge + "</p>" +
+        syncHtml +
+        (doc.windows_ntfs_notice ? '<p class="hint mt-10">' + esc(doc.windows_ntfs_notice) + "</p>" : "");
+
+      const cd = doc.claude_desktop || {};
+      if (claudeEl) {
+        const statusTxt = cd.has_local_cpa_entry
+          ? "Claude Desktop detected & LocalCPA connector is already configured at: " + cd.active_config_path
+          : cd.installed
+            ? "Claude Desktop detected (config: " + cd.active_config_path + "). Click below to wire all 72 LocalCPA tools automatically."
+            : "Claude Desktop app not detected on this PC yet. Download Claude Desktop first — or skip Claude and work 100% offline right here.";
+        claudeEl.textContent = statusTxt + (cd.stale_command_warning ? " WARNING: " + cd.stale_command_warning : "");
+      }
+      const btnStop = $("btn-stop-server");
+      if (btnStop && doc.allow_shutdown) {
+        btnStop.classList.remove("hidden");
+      }
+    } catch (err) {
+      sumEl.innerHTML = '<div class="banner banner-err">Diagnostics failed: ' + esc(err.message) + "</div>";
+    }
+  }
+
+  async function runSetupAction(endpoint) {
+    const ackEl = $("setup-ack-cloud");
+    const ack = Boolean(ackEl && ackEl.checked);
+    if (!ack) {
+      showSetupResult("warn", "Please check the IRC § 7216 cloud-disclosure acknowledgement box first.");
+      return;
+    }
+    try {
+      const res = await api(endpoint, { acknowledge_cloud_egress: true });
+      if (endpoint === "/api/setup/claude") {
+        showSetupResult(
+          "ok",
+          "Connected Claude Desktop (" + (res.config_path || "") + "). " + (res.restart_instruction || "Quit and reopen Claude Desktop.")
+        );
+      } else {
+        showSetupResult(
+          "ok",
+          "Created safe Claude Code sandbox at " + (res.sandbox_dir || "") + ". Open your terminal there and run plain `claude` (never use --dangerously-skip-permissions)."
+        );
+      }
+      await loadSetupDoctor();
+    } catch (err) {
+      showSetupResult("err", err.message);
+    }
+  }
+
+  async function checkDesktopShutdownSupport() {
+    try {
+      const r = await fetch("/api/health", { credentials: "same-origin" });
+      if (!r.ok) return;
+      const h = await r.json();
+      const btnStop = $("btn-stop-server");
+      if (btnStop && h && h.allow_shutdown) {
+        btnStop.classList.remove("hidden");
+      }
+    } catch (_e) {
+      /* ignore */
+    }
   }
 
   async function boot() {
     bindEvents();
     updateClientVisibility();
-    await Promise.all([loadFirmOverview(), initCalcTab(), detectLlms()]);
+    await Promise.all([loadFirmOverview(), initCalcTab(), detectLlms(), checkDesktopShutdownSupport()]);
     let savedSlug = "";
     try {
       savedSlug = sessionStorage.getItem("local_cpa_active_slug") || "";

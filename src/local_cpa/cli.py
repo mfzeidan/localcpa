@@ -161,9 +161,10 @@ def main(argv: Optional[List[str]] = None) -> None:
     sp_doc.add_argument("--no-probe", action="store_true", help="Skip localhost LLM port probing")
 
     # --- setup ---
-    sp_set = sub.add_parser("setup", help="Auto-configure an MCP client (Claude, Cursor, Grok Bot/CLI, Codex, omp) with LocalCPA")
-    sp_set.add_argument("--client", required=True, choices=["claude", "cursor", "grok", "codex", "omp", "print"])
+    sp_set = sub.add_parser("setup", help="Auto-configure an MCP client (Claude Desktop, Claude Code sandbox, Cursor, Grok, Codex, omp) with LocalCPA")
+    sp_set.add_argument("--client", required=True, choices=["claude", "claude-code", "cursor", "grok", "codex", "omp", "print"])
     sp_set.add_argument("--dry-run", action="store_true", help="Preview changes without writing config file")
+    sp_set.add_argument("--sandbox-dir", type=Path, default=None, help="Optional folder for --client claude-code locked sandbox")
     sp_set.add_argument(
         "--acknowledge-cloud-egress",
         action="store_true",
@@ -869,6 +870,8 @@ def main(argv: Optional[List[str]] = None) -> None:
             args.client,
             dry_run=args.dry_run,
             acknowledge_cloud_egress=args.acknowledge_cloud_egress,
+            sandbox_dir=args.sandbox_dir,
+            data_dir=args.data_dir,
         )
         if isinstance(setup_res, str):
             print(setup_res)

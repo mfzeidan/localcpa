@@ -7,19 +7,27 @@ Build:
 
 Design invariants:
   - Core LocalCPA has ZERO third-party dependencies (pure Python stdlib).
-  - Bundles only static UI assets, system prompts, and the Open US Merchant Pack.
-  - Excludes unused GUI/test/doc stdlib modules to minimize binary size and attack surface.
-  - Launches strictly on 127.0.0.1 via packaging/desktop_launcher.py (IRC § 7216 safe).
+  - Bundles static UI assets, system prompts, and the Open US Merchant Pack (plus optional MIT pdfplumber if installed).
+  - Excludes unused GUI/test/doc stdlib modules and AGPL pymupdf to minimize binary size and attack surface.
+  - Emits two tiny executables sharing one `_internal/` folder:
+      1. `LocalCPA` (`console=False`): windowed double-click launcher for the 127.0.0.1 Web UI (no scary black cmd window!)
+      2. `LocalCPA-mcp` (`console=True`): headless stdio JSON-RPC MCP server & CLI entrypoint for Claude Desktop / agents.
 """
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).resolve().parent  # noqa: F821
 SRC = ROOT / "src"
 PKG = SRC / "local_cpa"
+
+# Dynamically read __version__ so bundle metadata never drifts from pyproject.toml
+_init_text = (PKG / "__init__.py").read_text(encoding="utf-8")
+_m_ver = re.search(r'__version__\s*=\s*"([^"]+)"', _init_text)
+APP_VERSION = _m_ver.group(1) if _m_ver else "0.5.4"
 
 datas = [
     (str(PKG / "static"), "local_cpa/static"),
@@ -61,6 +69,9 @@ hiddenimports = [
     "local_cpa.receipts",
     "local_cpa.csv_formats",
     "local_cpa.setup_wizard",
+    "local_cpa.tax_1099",
+    "local_cpa.tax_1099b",
+    "local_cpa.workbook_audit",
 ]
 
 a = Analysis(  # noqa: F821
@@ -78,7 +89,8 @@ a = Analysis(  # noqa: F821
 
 pyz = PYZ(a.pure)  # noqa: F821
 
-exe = EXE(  # noqa: F821
+# 1. Windowed desktop launcher (console=False so Windows CPAs never see/close a black cmd box)
+exe_gui = EXE(  # noqa: F821
     pyz,
     a.scripts,
     [],
@@ -88,12 +100,28 @@ exe = EXE(  # noqa: F821
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
-    console=(sys.platform != "darwin"),
+    console=False,
+    disable_windowed_traceback=False,
+)
+
+# 2. Console stdio MCP / CLI binary sharing the exact same `_internal/` runtime
+exe_mcp = EXE(  # noqa: F821
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="LocalCPA-mcp",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=True,
     disable_windowed_traceback=False,
 )
 
 coll = COLLECT(  # noqa: F821
-    exe,
+    exe_gui,
+    exe_mcp,
     a.binaries,
     a.datas,
     strip=False,
@@ -109,8 +137,8 @@ if sys.platform == "darwin":
         bundle_identifier="org.localcpa.workbench",
         info_plist={
             "CFBundleDisplayName": "LocalCPA",
-            "CFBundleShortVersionString": "0.5.0",
-            "CFBundleVersion": "0.5.0",
+            "CFBundleShortVersionString": APP_VERSION,
+            "CFBundleVersion": APP_VERSION,
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "12.0",
         },

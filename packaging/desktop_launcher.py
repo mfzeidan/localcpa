@@ -7,17 +7,35 @@ for IRC § 7216 zero-cloud-egress compliance.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import signal
 import socket
 import sys
 import threading
+import urllib.request
 import webbrowser
 from pathlib import Path
 from typing import Optional, Sequence
 
 from local_cpa import __version__
 from local_cpa.web import create_server
+
+
+def _is_localcpa_running(host: str, port: int, timeout: float = 0.6) -> bool:
+    """Return True if a LocalCPA instance is already serving `/api/health` on `host:port`."""
+    if port <= 0:
+        return False
+    url = f"http://{host}:{port}/api/health"
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(url, timeout=timeout) as resp:
+            if resp.status != 200:
+                return False
+            data = json.loads(resp.read(8192).decode("utf-8"))
+            return isinstance(data, dict) and data.get("ok") is True and data.get("name") == "local-cpa"
+    except Exception:
+        return False
 
 
 def find_available_port(preferred: int = 8742, host: str = "127.0.0.1") -> int:
@@ -37,6 +55,7 @@ def find_available_port(preferred: int = 8742, host: str = "127.0.0.1") -> int:
 _CLI_SUBCOMMANDS = frozenset({
     "mcp",
     "smb",
+    "1099b",
     "ledger",
     "setup",
     "doctor",
@@ -85,8 +104,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(raw_argv)
 
     host = "127.0.0.1"
+
+    # Single-instance guard: if LocalCPA is already running on the preferred port,
+    # simply reopen the existing browser tab instead of spawning a second server.
+    if not args.check_only and args.port > 0 and _is_localcpa_running(host, args.port):
+        existing_url = f"http://{host}:{args.port}/"
+        if not args.no_browser and not os.environ.get("LOCAL_CPA_NO_BROWSER"):
+            webbrowser.open(existing_url)
+        print(f"LocalCPA v{__version__} is already running at {existing_url} (reopened browser)", flush=True)
+        return 0
+
     port = find_available_port(args.port, host=host)
-    srv = create_server(host=host, port=port, data_dir=args.data_dir)
+    srv = create_server(host=host, port=port, data_dir=args.data_dir, allow_shutdown=True)
     actual_port = int(srv.server_address[1])
     url = f"http://{host}:{actual_port}/"
 

@@ -1,0 +1,138 @@
+name: Build Desktop Installers (Windows & macOS)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      bundle_pdf_intake:
+        description: "Bundle optional MIT pdfplumber for out-of-the-box bank PDF intake"
+        type: boolean
+        default: true
+
+jobs:
+  build-windows:
+    name: Windows x64 Installer (PyInstaller + Inno Setup)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build-only dependencies (PyInstaller + optional MIT pdfplumber)
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          if ("${{ inputs.bundle_pdf_intake }}" -ne "false") {
+            python -m pip install "pdfplumber>=0.11.0"
+          }
+
+      - name: Build dual-EXE bundle and Inno Setup installer
+        shell: pwsh
+        run: |
+          $env:LOCAL_CPA_NO_BROWSER = "1"
+          .\packaging\build_windows.ps1
+
+      - name: Smoke-test frozen MCP JSON-RPC and 1099-B CLI
+        shell: pwsh
+        run: |
+          $McpExe = ".\dist\LocalCPA\LocalCPA-mcp.exe"
+          & $McpExe doctor --no-probe | Out-Host
+          $initFrame = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"1.0"}}}'
+          $listFrame = '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
+          $out = @($initFrame, $listFrame) | & $McpExe mcp --profile full
+          $joined = $out -join "`n"
+          if ($joined -notmatch "split_1099b_statement" -or $joined -notmatch "smb_import_feed") {
+            Write-Error "Frozen MCP smoke test missing expected tools! Output: $joined"
+            exit 1
+          }
+          Write-Host "Windows frozen MCP smoke test PASSED (split_1099b_statement + smb_import_feed verified)."
+
+      - name: Package portable Windows ZIP fallback
+        shell: pwsh
+        run: |
+          $ver = (python -c "import sys; sys.path.insert(0, 'src'); import local_cpa; print(local_cpa.__version__)").Trim()
+          Compress-Archive -Path ".\dist\LocalCPA" -DestinationPath ".\dist\LocalCPA-$ver-win64-portable.zip" -Force
+
+      - name: Upload Windows desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: localcpa-windows-desktop
+          path: |
+            dist/LocalCPA-Setup-*-win64.exe
+            dist/LocalCPA-*-win64-portable.zip
+
+  build-macos:
+    name: macOS App & DMG (PyInstaller)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build-only dependencies (PyInstaller + optional MIT pdfplumber)
+        run: |
+          python3 -m pip install --upgrade pip pyinstaller
+          if [[ "${{ inputs.bundle_pdf_intake }}" != "false" ]]; then
+            python3 -m pip install "pdfplumber>=0.11.0"
+          fi
+
+      - name: Build LocalCPA.app and .dmg
+        env:
+          LOCAL_CPA_NO_BROWSER: "1"
+          BUILD_DMG: "1"
+        run: |
+          bash packaging/build_macos.sh
+
+      - name: Smoke-test frozen macOS MCP JSON-RPC
+        run: |
+          MCP_BIN="./dist/LocalCPA.app/Contents/MacOS/LocalCPA-mcp"
+          "$MCP_BIN" doctor --no-probe
+          OUT=$(printf '%s\n%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"1.0"}}}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
+            | "$MCP_BIN" mcp --profile full)
+          echo "$OUT" | grep -q "split_1099b_statement"
+          echo "$OUT" | grep -q "smb_import_feed"
+          echo "macOS frozen MCP smoke test PASSED."
+
+      - name: Upload macOS desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: localcpa-macos-desktop
+          path: |
+            dist/LocalCPA-*-macos.dmg
+
+  attach-release-assets:
+    name: Attach Desktop Installers & SHA256SUMS to GitHub Release
+    if: github.event_name == 'release'
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all desktop artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" release-assets/* --clobber

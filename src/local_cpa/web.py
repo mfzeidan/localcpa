@@ -21,6 +21,7 @@ import re
 import secrets
 import socket
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -106,7 +107,12 @@ from .schema_smb import (
     set_period_lock,
     set_workspace_policy,
 )
-from .setup_wizard import detect_local_llm_endpoints
+from .setup_wizard import (
+    CloudEgressPermissionError,
+    configure_mcp_client,
+    detect_local_llm_endpoints,
+    run_doctor,
+)
 from .smb_chat_tools import (
     SMB_ASK_TOOLS,
     SMB_SMALL_MODEL_SYSTEM_PROMPT,
@@ -1236,6 +1242,7 @@ def create_server(
     rag_path: Optional[Path] = None,
     allow_remote_unsafe: bool = False,
     data_dir: Optional[Path] = None,
+    allow_shutdown: bool = False,
 ) -> LocalCPAServer:
     if not allow_remote_unsafe and not is_loopback_host(host):
         raise ValueError(
@@ -1371,7 +1378,14 @@ def create_server(
                     self._serve_static(p)
                     return
                 if p == "/api/health":
-                    self._send_json({"ok": True, "name": "local-cpa", "version": __version__})
+                    self._send_json(
+                        {
+                            "ok": True,
+                            "name": "local-cpa",
+                            "version": __version__,
+                            "allow_shutdown": bool(allow_shutdown),
+                        }
+                    )
                     return
                 if not self._check_token():
                     return
@@ -1401,6 +1415,10 @@ def create_server(
                     self._send_json(rag_stats(rdb))
                 elif p == "/api/llms":
                     self._send_json({"endpoints": detect_local_llm_endpoints()})
+                elif p == "/api/doctor":
+                    doc = run_doctor(probe_llms=True, data_dir=ddir)
+                    doc["allow_shutdown"] = bool(allow_shutdown)
+                    self._send_json(doc)
 
                 # --- v0.3 SMB CPA Workbench routes (strictly slug-confined) ---
                 elif p == "/api/smb/firm-overview":
@@ -2360,10 +2378,38 @@ def create_server(
                             data_dir=ddir,
                         )
                     )
+                elif p == "/api/setup/claude":
+                    res = configure_mcp_client(
+                        "claude",
+                        dry_run=bool(body.get("dry_run", False)),
+                        acknowledge_cloud_egress=bool(body.get("acknowledge_cloud_egress", False)),
+                        data_dir=ddir,
+                    )
+                    self._send_json(res)
+                elif p == "/api/setup/claude-code":
+                    res = configure_mcp_client(
+                        "claude-code",
+                        dry_run=bool(body.get("dry_run", False)),
+                        acknowledge_cloud_egress=bool(body.get("acknowledge_cloud_egress", False)),
+                        data_dir=ddir,
+                    )
+                    self._send_json(res)
+                elif p == "/api/shutdown":
+                    if not allow_shutdown:
+                        self._send_json(
+                            {"error": "Shutdown is only enabled when launched via the LocalCPA Desktop App."},
+                            HTTPStatus.FORBIDDEN,
+                        )
+                        return
+                    self._send_json({"ok": True, "stopping": True})
+                    threading.Thread(target=self.server.shutdown, daemon=True).start()
+                    return
                 else:
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
             except _PayloadTooLargeError as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+            except CloudEgressPermissionError as exc:
+                self._send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
             except (_UnsupportedMediaTypeError, PermissionError) as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
             except PdfStatementIdentityMismatchError as exc:

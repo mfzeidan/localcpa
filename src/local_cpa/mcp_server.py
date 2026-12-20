@@ -904,6 +904,12 @@ def main(argv: Optional[List[str]] = None) -> None:
         return
 
     if profile == "core" and parsed.data_dir is None and parsed.inbox_dir is None:
+        print(
+            f"LocalCPA MCP v{__version__} ready (profile=core, tools={len(MCP_TOOLS)}, "
+            f"writes={'enabled' if allow_writes else 'read-only'}, data_dir={get_data_dir()})",
+            file=sys.stderr,
+            flush=True,
+        )
         for line in sys.stdin:
             line = line.strip()
             if not line:
@@ -918,7 +924,16 @@ def main(argv: Optional[List[str]] = None) -> None:
                 _send(resp)
         return
 
-    from .agent_mcp import handle_agent_jsonrpc_message
+    from .agent_mcp import SMB_AGENT_MCP_TOOLS, handle_agent_jsonrpc_message
+
+    eff_tool_count = len(SMB_AGENT_MCP_TOOLS) if profile == "smb-agent" else (len(MCP_TOOLS) + len(SMB_AGENT_MCP_TOOLS))
+    eff_dir = parsed.data_dir or get_data_dir()
+    print(
+        f"LocalCPA MCP v{__version__} ready (profile={profile}, tools={eff_tool_count}, "
+        f"writes={'enabled' if allow_writes else 'read-only'}, data_dir={eff_dir})",
+        file=sys.stderr,
+        flush=True,
+    )
 
     for line in sys.stdin:
         line = line.strip()

@@ -46,6 +46,8 @@ https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 
 ## 30-Second Quickstart
 
+> **New to terminals, Python, or AI connectors?** Start with the **[Plain-English CPA Firm Quickstart (Windows & Mac — No Coding Required)](docs/cpa-quickstart.md)** — includes the 30-second *"Where Does Client Data Go?"* (`IRC § 7216`) chart, zero-terminal desktop guide, and 10-second Claude connection check.
+
 **Zero third-party Python packages required.** Runs out of the box on Python `3.10+` via [PyPI](https://pypi.org/project/localcpa/) or the [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa) (`io.github.mfzeidan/localcpa`):
 
 ```bash

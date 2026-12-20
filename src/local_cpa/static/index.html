@@ -22,9 +22,11 @@
     </div>
   </div>
   <div class="topbar-pills">
-    <span class="pill pill-ok">100% Local · IRC § 7216 Safe</span>
+    <span class="pill pill-ok">Offline · On This PC Only (IRC § 7216 Safe)</span>
     <span class="pill pill-neutral" id="pill-ai-status">Tier 0: Deterministic</span>
     <span class="pill pill-neutral" id="pill-chain-status">Firm View</span>
+    <button type="button" class="btn-view-toggle" id="btn-open-setup">Setup &amp; Connections</button>
+    <button type="button" class="btn-view-toggle hidden" id="btn-stop-server">Stop LocalCPA</button>
     <button type="button" class="btn-view-toggle" id="btn-toggle-theme">Dark Mode</button>
     <button type="button" class="btn-view-toggle" id="btn-toggle-view-mode">Classic View</button>
   </div>
@@ -1067,6 +1069,47 @@
       <button type="button" class="btn-close" data-close-modal="modal-gl" aria-label="Close">×</button>
     </div>
     <div id="gl-modal-body"></div>
+  </div>
+</div>
+
+<!-- MODAL: SETUP & CONNECTIONS (PLAIN-ENGLISH CPA ONBOARDING) -->
+<div id="modal-setup" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-setup-title">
+  <div class="modal-card modal-wide">
+    <div class="card-head">
+      <h2 id="modal-setup-title">Setup &amp; Connections (Plain-English Health Check)</h2>
+      <button type="button" class="btn-close" data-close-modal="modal-setup" aria-label="Close">×</button>
+    </div>
+    <div id="setup-doctor-summary" class="mb-10">
+      <p class="hint">Checking your local LocalCPA vault, PDF support, offline AI, and Claude Desktop status...</p>
+    </div>
+    <div class="banner banner-warn mb-10" role="note">
+      <strong>Privacy Rule ("Local Hands, Cloud Brain"):</strong> Working right here in LocalCPA (or with a local offline model on <code>127.0.0.1</code>) keeps 100% of data on your computer. Connecting <strong>Claude, ChatGPT, or Grok</strong> sends files they read to cloud servers — paid tax preparers need signed <strong>Rev. Proc. 2013-14 (IRC § 7216)</strong> taxpayer consent before using cloud AI on real client files.
+    </div>
+    <div class="card mb-10">
+      <h3>Optional: Connect Claude Desktop (No Terminal or JSON Editing)</h3>
+      <p class="hint">Use the installed <strong>Claude Desktop app</strong> — not <code>claude.ai</code> in Chrome (web chat cannot save local files or reach LocalCPA).</p>
+      <div id="setup-claude-status" class="hint mb-10"></div>
+      <label class="inline-check mb-10">
+        <input id="setup-ack-cloud" type="checkbox" />
+        I understand Claude sends chat &amp; file data to Anthropic's cloud (IRC § 7216 applies to live client tax data).
+      </label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btn-setup-connect-claude">Connect Claude Desktop</button>
+        <button type="button" class="btn btn-sec" id="btn-setup-claude-sandbox">Create Safe Claude Code Sandbox</button>
+        <button type="button" class="btn btn-sec" id="btn-setup-copy-diag">Copy Redacted Support Report</button>
+        <button type="button" class="btn btn-sec" id="btn-setup-refresh">Re-Check</button>
+      </div>
+      <div id="setup-action-result" class="mt-10 hidden"></div>
+    </div>
+    <div class="card">
+      <h3>10-Second Local Check Prompt (Paste Into Claude Desktop After Connecting)</h3>
+      <p class="hint">Paste this into Claude Desktop to confirm it is truly connected to LocalCPA on your computer:</p>
+      <pre id="setup-check-prompt" class="code-block">Before we look at any files, check whether you have LocalCPA tools connected (smb_list_workspaces or split_1099b_statement) and tell me the exact folder path on my PC where LocalCPA stores data. Do NOT make up an answer or create a web artifact. If you do not see LocalCPA tools, stop and tell me: "NOT CONNECTED — running in cloud-only mode."</pre>
+      <div class="btn-row mt-10">
+        <button type="button" class="btn btn-sec" id="btn-setup-copy-prompt">Copy Check Prompt</button>
+        <button type="button" class="btn btn-sec" data-close-modal="modal-setup">Close</button>
+      </div>
+    </div>
   </div>
 </div>
 </body>

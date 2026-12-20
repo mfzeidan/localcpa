@@ -7,13 +7,17 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 PYTHON_BIN="${PYTHON_BIN:-python3}"
+APP_VERSION="$("$PYTHON_BIN" -c "import sys; sys.path.insert(0, 'src'); import local_cpa; print(local_cpa.__version__)")"
+echo "Building LocalCPA v${APP_VERSION} for macOS..."
+
 "$PYTHON_BIN" -m PyInstaller --clean --noconfirm packaging/local_cpa.spec
 
 APP_PATH="dist/LocalCPA.app"
 echo "Built $APP_PATH"
 
-# Smoke-test loopback startup without opening a browser
-"$APP_PATH/Contents/MacOS/LocalCPA" --check-only
+# Smoke-test loopback startup and MCP CLI without opening a browser
+"$APP_PATH/Contents/MacOS/LocalCPA-mcp" --check-only
+"$APP_PATH/Contents/MacOS/LocalCPA-mcp" 1099b --help >/dev/null
 
 if [[ -n "${CODESIGN_IDENTITY:-}" ]]; then
   codesign --deep --force --options runtime --timestamp \
@@ -22,7 +26,7 @@ if [[ -n "${CODESIGN_IDENTITY:-}" ]]; then
 fi
 
 if [[ "${BUILD_DMG:-0}" == "1" ]]; then
-  DMG_PATH="dist/LocalCPA-0.5.0-macos.dmg"
+  DMG_PATH="dist/LocalCPA-${APP_VERSION}-macos.dmg"
   hdiutil create -volname "LocalCPA" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
   shasum -a 256 "$DMG_PATH"
 fi
