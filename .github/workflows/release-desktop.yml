@@ -23,9 +23,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Ensure Inno Setup 6 is installed
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -and -not (Test-Path "${env:ProgramFiles}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y
+          }
+
       - name: Install build-only dependencies (PyInstaller + optional MIT pdfplumber)
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install --upgrade pip pyinstaller
           if ("${{ inputs.bundle_pdf_intake }}" -ne "false") {
             python -m pip install "pdfplumber>=0.11.0"
@@ -35,22 +44,56 @@ jobs:
         shell: pwsh
         run: |
           $env:LOCAL_CPA_NO_BROWSER = "1"
+          $env:REQUIRE_INNO_SETUP = "1"
           .\packaging\build_windows.ps1
+          if (-not (Test-Path ".\dist\LocalCPA-Setup-*-win64.exe")) {
+            throw "Windows Inno Setup installer was not produced!"
+          }
 
-      - name: Smoke-test frozen MCP JSON-RPC and 1099-B CLI
+      - name: Smoke-test windowed LocalCPA.exe, bundled pdfplumber, and UTF-8 MCP JSON-RPC
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $GuiExe = ".\dist\LocalCPA\LocalCPA.exe"
           $McpExe = ".\dist\LocalCPA\LocalCPA-mcp.exe"
-          & $McpExe doctor --no-probe | Out-Host
-          $initFrame = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"1.0"}}}'
+
+          # 1. Verify doctor reports frozen_binary=true and pdf_intake_installed=true (when bundled)
+          $docJson = (& $McpExe doctor --no-probe) -join "`n"
+          $doc = $docJson | ConvertFrom-Json
+          if (-not $doc.frozen_binary) { throw "Expected frozen_binary=true in doctor output" }
+          if ("${{ inputs.bundle_pdf_intake }}" -ne "false" -and -not $doc.pdf_intake_installed) {
+            throw "Expected pdf_intake_installed=true in Windows desktop build!"
+          }
+
+          # 2. Launch the real windowed LocalCPA.exe (console=False) and verify /api/health + /static/favicon.ico
+          $proc = Start-Process -FilePath $GuiExe -ArgumentList "--no-browser", "--port", "18742" -PassThru
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 40; $i++) {
+              try {
+                $h = Invoke-RestMethod -Uri "http://127.0.0.1:18742/api/health" -TimeoutSec 2
+                if ($h.ok -and $h.allow_shutdown) { $ready = $true; break }
+              } catch { Start-Sleep -Milliseconds 250 }
+            }
+            if (-not $ready) { throw "Windowed LocalCPA.exe failed to respond on http://127.0.0.1:18742/api/health" }
+            $fav = Invoke-WebRequest -Uri "http://127.0.0.1:18742/static/favicon.ico" -UseBasicParsing -TimeoutSec 2
+            if ($fav.StatusCode -ne 200) { throw "Expected HTTP 200 for /static/favicon.ico, got $($fav.StatusCode)" }
+            Write-Host "Windowed LocalCPA.exe live HTTP + favicon smoke test PASSED."
+          } finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+          # 3. Verify UTF-8 JSON-RPC over stdio (including smart quote + em-dash that crashes cp1252!)
+          [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+          $initFrame = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci—smoke’s","version":"1.0"}}}'
           $listFrame = '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
           $out = @($initFrame, $listFrame) | & $McpExe mcp --profile full
           $joined = $out -join "`n"
           if ($joined -notmatch "split_1099b_statement" -or $joined -notmatch "smb_import_feed") {
-            Write-Error "Frozen MCP smoke test missing expected tools! Output: $joined"
-            exit 1
+            throw "Frozen MCP smoke test missing expected tools! Output: $joined"
           }
-          Write-Host "Windows frozen MCP smoke test PASSED (split_1099b_statement + smb_import_feed verified)."
+          Write-Host "Windows frozen UTF-8 MCP smoke test PASSED (split_1099b_statement + smb_import_feed verified)."
 
       - name: Package portable Windows ZIP fallback
         shell: pwsh
@@ -67,7 +110,7 @@ jobs:
             dist/LocalCPA-*-win64-portable.zip
 
   build-macos:
-    name: macOS App & DMG (PyInstaller)
+    name: macOS arm64 App & DMG (PyInstaller)
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -92,10 +135,24 @@ jobs:
         run: |
           bash packaging/build_macos.sh
 
-      - name: Smoke-test frozen macOS MCP JSON-RPC
+      - name: Smoke-test frozen macOS LocalCPA.app daemon launch, pdfplumber, and MCP JSON-RPC
         run: |
+          set -euo pipefail
+          GUI_BIN="./dist/LocalCPA.app/Contents/MacOS/LocalCPA"
           MCP_BIN="./dist/LocalCPA.app/Contents/MacOS/LocalCPA-mcp"
-          "$MCP_BIN" doctor --no-probe
+
+          # 1. Verify doctor reports frozen_binary=true and pdf_intake_installed=true
+          DOC_JSON=$("$MCP_BIN" doctor --no-probe)
+          echo "$DOC_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["frozen_binary"] is True; assert d["pdf_intake_installed"] is True, d'
+
+          # 2. Exercise real macOS detached daemon launch via LocalCPA.app main executable
+          LOCAL_CPA_NO_BROWSER=1 "$GUI_BIN" --no-browser --port 18742
+          curl --noproxy '*' -fsS http://127.0.0.1:18742/api/health | grep -q '"allow_shutdown": true'
+          curl --noproxy '*' -fsS -o /dev/null -w "%{http_code}" http://127.0.0.1:18742/static/favicon.ico | grep -q '^200$'
+          pkill -f "LocalCPA-mcp --daemon --port 18742" || true
+          echo "macOS LocalCPA.app detached daemon + favicon smoke test PASSED."
+
+          # 3. Verify 72-tool MCP JSON-RPC
           OUT=$(printf '%s\n%s\n' \
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"1.0"}}}' \
             '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
@@ -109,7 +166,7 @@ jobs:
         with:
           name: localcpa-macos-desktop
           path: |
-            dist/LocalCPA-*-macos.dmg
+            dist/LocalCPA-*-macos-*.dmg
 
   attach-release-assets:
     name: Attach Desktop Installers & SHA256SUMS to GitHub Release
@@ -128,11 +185,13 @@ jobs:
       - name: Generate SHA256SUMS.txt
         run: |
           cd release-assets
-          sha256sum * > SHA256SUMS.txt
+          LC_ALL=C sha256sum * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt ./SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Upload assets to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release upload "${{ github.event.release.tag_name }}" release-assets/* --clobber

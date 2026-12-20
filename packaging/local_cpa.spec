@@ -29,6 +29,14 @@ _init_text = (PKG / "__init__.py").read_text(encoding="utf-8")
 _m_ver = re.search(r'__version__\s*=\s*"([^"]+)"', _init_text)
 APP_VERSION = _m_ver.group(1) if _m_ver else "0.5.4"
 
+ICON_DIR = ROOT / "packaging" / "icons"
+if sys.platform == "darwin":
+    APP_ICON = str(ICON_DIR / "localcpa.icns") if (ICON_DIR / "localcpa.icns").is_file() else None
+elif sys.platform == "win32":
+    APP_ICON = str(ICON_DIR / "localcpa.ico") if (ICON_DIR / "localcpa.ico").is_file() else None
+else:
+    APP_ICON = str(ICON_DIR / "localcpa.png") if (ICON_DIR / "localcpa.png").is_file() else None
+
 datas = [
     (str(PKG / "static"), "local_cpa/static"),
     (str(PKG / "prompts"), "local_cpa/prompts"),
@@ -96,6 +104,7 @@ exe_gui = EXE(  # noqa: F821
     [],
     exclude_binaries=True,
     name="LocalCPA",
+    icon=APP_ICON,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -111,6 +120,7 @@ exe_mcp = EXE(  # noqa: F821
     [],
     exclude_binaries=True,
     name="LocalCPA-mcp",
+    icon=APP_ICON,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -133,12 +143,13 @@ if sys.platform == "darwin":
     app = BUNDLE(  # noqa: F821
         coll,
         name="LocalCPA.app",
-        icon=None,
+        icon=APP_ICON,
         bundle_identifier="org.localcpa.workbench",
         info_plist={
             "CFBundleDisplayName": "LocalCPA",
             "CFBundleShortVersionString": APP_VERSION,
             "CFBundleVersion": APP_VERSION,
+            "LSBackgroundOnly": False,
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "12.0",
         },

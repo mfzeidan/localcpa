@@ -225,7 +225,16 @@ def resolve_mcp_command(*, profile: str = "full", data_dir: Optional[Path] = Non
         exe_path = Path(sys.executable).resolve()
         sibling_name = "LocalCPA-mcp.exe" if platform.system() == "Windows" else "LocalCPA-mcp"
         sibling = exe_path.parent / sibling_name
-        chosen = sibling if sibling.is_file() else exe_path
+        if sibling.is_file():
+            chosen = sibling
+        elif platform.system() == "Windows" and exe_path.name.lower() == "localcpa.exe":
+            # Never silently wire the windowless console=False LocalCPA.exe into stdio MCP!
+            raise FileNotFoundError(
+                f"Expected console MCP helper '{sibling}' alongside '{exe_path}', but it is missing "
+                "(check Windows Defender quarantine or reinstall LocalCPA)."
+            )
+        else:
+            chosen = exe_path
         return {
             "command": str(chosen),
             "args": ["mcp", "--profile", profile],
@@ -286,18 +295,21 @@ def detect_claude_desktop_configs() -> Dict[str, Any]:
         candidates.append(("linux", Path.home() / ".config" / "Claude" / "claude_desktop_config.json"))
 
     existing_dirs = [(kind, p) for kind, p in candidates if p.parent.is_dir() or p.is_file()]
-    msix_entries = [(kind, p) for kind, p in existing_dirs if kind == "msix"]
+    # On Windows, any detected MSIX Claude package (Packages\Claude_*) is an installed MSIX build
+    # even before LocalCache\Roaming\Claude has been created on first launch!
+    msix_entries = [(kind, p) for kind, p in candidates if kind == "msix"]
     roaming_entries = [(kind, p) for kind, p in existing_dirs if kind == "roaming"]
 
-    # Prefer MSIX if installed via Microsoft Store and Roaming config doesn't exist; else first existing or default
-    if msix_entries and not any(p.is_file() for _, p in roaming_entries):
+    # Prefer MSIX whenever a Windows Store/MSIX Claude package exists (current official installer);
+    # otherwise fall back to first existing config dir or platform default.
+    if msix_entries:
         active_path = msix_entries[0][1]
     elif existing_dirs:
         active_path = existing_dirs[0][1]
     else:
         active_path = candidates[0][1]
 
-    installed = bool(existing_dirs)
+    installed = bool(existing_dirs or msix_entries)
     if sys_name == "Darwin" and Path("/Applications/Claude.app").is_dir():
         installed = True
 
@@ -305,7 +317,8 @@ def detect_claude_desktop_configs() -> Dict[str, Any]:
     stale_warning: Optional[str] = None
     if active_path.is_file():
         try:
-            cfg = json.loads(active_path.read_text(encoding="utf-8"))
+            raw_txt = active_path.read_text(encoding="utf-8-sig").strip()
+            cfg = json.loads(raw_txt) if raw_txt else {}
             servers = cfg.get("mcpServers") if isinstance(cfg, dict) else None
             if isinstance(servers, dict):
                 lc_entry = servers.get("local-cpa") or servers.get("localcpa")
@@ -364,14 +377,23 @@ def _build_locked_claude_code_settings() -> Dict[str, Any]:
         "permissions": {
             "allow": [
                 "mcp__local-cpa__*",
+                "mcp__local_cpa__*",
                 "mcp__localcpa__*",
             ],
             "deny": [
+                "Bash",
                 "Bash(*)",
+                "Write",
                 "Write(*)",
+                "Edit",
                 "Edit(*)",
+                "MultiEdit",
+                "MultiEdit(*)",
+                "NotebookEdit",
                 "NotebookEdit(*)",
+                "WebFetch",
                 "WebFetch(*)",
+                "WebSearch",
                 "WebSearch(*)",
             ],
         }
@@ -496,10 +518,12 @@ def configure_mcp_client(
     cfg_path = client_config_path(client)
     existing: Dict[str, Any] = {}
     if cfg_path.is_file():
-        existing = json.loads(cfg_path.read_text(encoding="utf-8"))
+        raw_cfg = cfg_path.read_text(encoding="utf-8-sig").strip()
+        existing = json.loads(raw_cfg) if raw_cfg else {}
     if not isinstance(existing, dict):
         raise ValueError(f"Expected JSON object in {cfg_path}")
-    existing.setdefault("mcpServers", {})
+    if not isinstance(existing.get("mcpServers"), dict):
+        existing["mcpServers"] = {}
     existing["mcpServers"]["local-cpa"] = entry
 
     result: Dict[str, Any] = {

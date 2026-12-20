@@ -17,6 +17,7 @@ from __future__ import annotations
 import hmac
 import ipaddress
 import json
+import os
 import re
 import secrets
 import socket
@@ -161,6 +162,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_FILES: Dict[str, str] = {
     "styles.css": "text/css; charset=utf-8",
     "app.js": "application/javascript; charset=utf-8",
+    "favicon.ico": "image/x-icon",
 }
 STRICT_CSP = (
     "default-src 'self'; "
@@ -1230,6 +1232,7 @@ def _read_bounded_resp(r: Any, limit: int = 16 * 1024 * 1024) -> bytes:
 
 
 class LocalCPAServer(ThreadingHTTPServer):
+    allow_reuse_address = (os.name != "nt")
     daemon_threads = True
     session_token: str = ""
     allowed_hosts: set[str] = set()
@@ -2402,15 +2405,15 @@ def create_server(
                         )
                         return
                     self._send_json({"ok": True, "stopping": True})
-                    threading.Thread(target=self.server.shutdown, daemon=True).start()
+                    threading.Timer(0.15, self.server.shutdown).start()
                     return
                 else:
                     self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
             except _PayloadTooLargeError as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-            except CloudEgressPermissionError as exc:
+            except (CloudEgressPermissionError, PermissionError) as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
-            except (_UnsupportedMediaTypeError, PermissionError) as exc:
+            except _UnsupportedMediaTypeError as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
             except PdfStatementIdentityMismatchError as exc:
                 self._send_json(

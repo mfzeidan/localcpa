@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="local-cpa-token" content="__LOCAL_CPA_TOKEN__" />
 <title>LocalCPA — Offline Small Business CPA Write-Up, Audit &amp; Tax Workbench</title>
+<link rel="icon" href="/static/favicon.ico" />
 <link rel="stylesheet" href="/static/styles.css" />
 <script src="/static/app.js" defer></script>
 </head>
@@ -1104,7 +1105,7 @@
     <div class="card">
       <h3>10-Second Local Check Prompt (Paste Into Claude Desktop After Connecting)</h3>
       <p class="hint">Paste this into Claude Desktop to confirm it is truly connected to LocalCPA on your computer:</p>
-      <pre id="setup-check-prompt" class="code-block">Before we look at any files, check whether you have LocalCPA tools connected (smb_list_workspaces or split_1099b_statement) and tell me the exact folder path on my PC where LocalCPA stores data. Do NOT make up an answer or create a web artifact. If you do not see LocalCPA tools, stop and tell me: "NOT CONNECTED — running in cloud-only mode."</pre>
+      <pre id="setup-check-prompt" class="code-out">Before we look at any files, check whether you have LocalCPA tools connected (smb_list_workspaces or split_1099b_statement) and tell me the exact folder path on my PC where LocalCPA stores data. Do NOT make up an answer or create a web artifact. If you do not see LocalCPA tools, stop and tell me: "NOT CONNECTED — running in cloud-only mode."</pre>
       <div class="btn-row mt-10">
         <button type="button" class="btn btn-sec" id="btn-setup-copy-prompt">Copy Check Prompt</button>
         <button type="button" class="btn btn-sec" data-close-modal="modal-setup">Close</button>

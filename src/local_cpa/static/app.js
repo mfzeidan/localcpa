@@ -3516,14 +3516,14 @@
       btnStop.addEventListener("click", async () => {
         try {
           await api("/api/shutdown", {});
-          document.body.innerHTML =
-            '<div class="agent-empty">' +
-            "<h2>LocalCPA Stopped</h2>" +
-            "<p>Your local server on 127.0.0.1 has shut down cleanly. You can close this browser tab.</p>" +
-            "</div>";
-        } catch (err) {
-          showBanner("Could not stop server: " + err.message, "err");
+        } catch (_err) {
+          // Server may close the loopback socket right after queuing shutdown
         }
+        document.body.innerHTML =
+          '<div class="agent-empty">' +
+          "<h2>LocalCPA Stopped</h2>" +
+          "<p>Your local server on 127.0.0.1 has shut down cleanly. You can close this browser tab.</p>" +
+          "</div>";
       });
     }
   }
@@ -3531,7 +3531,12 @@
   function showSetupResult(kind, msg) {
     const el = $("setup-action-result");
     if (!el) return;
-    el.className = "mt-10 banner " + (kind === "err" ? "banner-err" : kind === "warn" ? "banner-warn" : "banner-ok");
+    const cls =
+      kind === "err" ? "banner-err"
+      : kind === "warn" ? "banner-warn"
+      : kind === "info" ? "banner-info"
+      : "banner-ok";
+    el.className = "mt-10 banner " + cls;
     el.textContent = msg;
     el.classList.remove("hidden");
   }
@@ -3561,12 +3566,16 @@
 
       const cd = doc.claude_desktop || {};
       if (claudeEl) {
+        const msixTag = cd.msix_detected ? " [Windows Store / MSIX detected]" : "";
+        const conflictNote = cd.conflict_detected
+          ? " NOTE: Both Windows Store (MSIX) and legacy Roaming Claude folders exist; wiring the active MSIX config."
+          : "";
         const statusTxt = cd.has_local_cpa_entry
-          ? "Claude Desktop detected & LocalCPA connector is already configured at: " + cd.active_config_path
+          ? "Claude Desktop detected" + msixTag + " & LocalCPA connector is already configured at: " + cd.active_config_path
           : cd.installed
-            ? "Claude Desktop detected (config: " + cd.active_config_path + "). Click below to wire all 72 LocalCPA tools automatically."
+            ? "Claude Desktop detected" + msixTag + " (config: " + cd.active_config_path + "). Click below to wire all 72 LocalCPA tools automatically."
             : "Claude Desktop app not detected on this PC yet. Download Claude Desktop first — or skip Claude and work 100% offline right here.";
-        claudeEl.textContent = statusTxt + (cd.stale_command_warning ? " WARNING: " + cd.stale_command_warning : "");
+        claudeEl.textContent = statusTxt + conflictNote + (cd.stale_command_warning ? " WARNING: " + cd.stale_command_warning : "");
       }
       const btnStop = $("btn-stop-server");
       if (btnStop && doc.allow_shutdown) {

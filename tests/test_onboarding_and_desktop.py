@@ -83,14 +83,14 @@ class TestOnboardingGuardrailsAndPackaging(unittest.TestCase):
                 self.assertEqual(cmd["args"], ["mcp", "--profile", "full"])
                 self.assertNotIn("-m", cmd["args"])
 
-            # Fallback to sys.executable when sibling does not exist (still NO -m!)
+            # On frozen Windows GUI LocalCPA.exe, missing sibling LocalCPA-mcp.exe MUST raise FileNotFoundError
+            # (never silently wire the windowless console=False GUI binary into stdio MCP!)
             fake_mcp.unlink()
             with mock.patch.object(sys, "frozen", True, create=True), \
                  mock.patch.object(sys, "executable", str(fake_gui)), \
                  mock.patch("local_cpa.setup_wizard.platform.system", return_value="Windows"):
-                cmd2 = resolve_mcp_command(data_dir=tdir / "data")
-                self.assertEqual(Path(cmd2["command"]).name, "LocalCPA.exe")
-                self.assertEqual(cmd2["args"], ["mcp", "--profile", "full"])
+                with self.assertRaises(FileNotFoundError):
+                    resolve_mcp_command(data_dir=tdir / "data")
 
     def test_windows_claude_desktop_msix_detection_and_conflict_flag(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -112,12 +112,22 @@ class TestOnboardingGuardrailsAndPackaging(unittest.TestCase):
                 self.assertIsNotNone(info["stale_command_warning"])
                 self.assertIn("system tray", info["restart_instruction"].lower())
 
-            # Now also create Roaming directory -> conflict_detected MUST flip True!
-            (roaming / "Claude").mkdir(parents=True, exist_ok=True)
+            # Now also create a stale Roaming config FILE with UTF-8 BOM -> MSIX MUST STILL win and conflict_detected=True!
+            roaming_cfg = roaming / "Claude" / "claude_desktop_config.json"
+            roaming_cfg.parent.mkdir(parents=True, exist_ok=True)
+            roaming_cfg.write_text("\ufeff{\"mcpServers\": null}", encoding="utf-8")
             with mock.patch("local_cpa.setup_wizard.platform.system", return_value="Windows"), \
                  mock.patch.dict(os.environ, {"APPDATA": str(roaming), "LOCALAPPDATA": str(local)}):
                 info2 = detect_claude_desktop_configs()
                 self.assertTrue(info2["conflict_detected"])
+                self.assertEqual(Path(info2["active_config_path"]), msix_cfg)
+
+            # Writing to a Windows Notepad UTF-8 BOM config with `"mcpServers": null` succeeds cleanly!
+            with mock.patch("local_cpa.setup_wizard.client_config_path", return_value=roaming_cfg):
+                res_bom = configure_mcp_client("claude", dry_run=False, acknowledge_cloud_egress=True, data_dir=tdir)
+                self.assertTrue(res_bom["written"])
+                parsed_bom = json.loads(roaming_cfg.read_text(encoding="utf-8"))
+                self.assertIn("local-cpa", parsed_bom["mcpServers"])
 
     def test_locked_claude_code_sandbox_enforces_7216_gate_and_denies_bash(self) -> None:
         self.assertIn("claude-code", CLOUD_MCP_CLIENTS)
@@ -157,7 +167,8 @@ class TestOnboardingGuardrailsAndPackaging(unittest.TestCase):
             settings_obj = json.loads(set_path.read_text(encoding="utf-8"))
             perms = settings_obj["permissions"]
             self.assertIn("mcp__local-cpa__*", perms["allow"])
-            for denied in ("Bash(*)", "Write(*)", "Edit(*)", "WebFetch(*)", "WebSearch(*)"):
+            self.assertIn("mcp__local_cpa__*", perms["allow"])
+            for denied in ("Bash", "Bash(*)", "Write", "Write(*)", "Edit", "Edit(*)", "MultiEdit", "MultiEdit(*)", "WebFetch(*)", "WebSearch(*)"):
                 self.assertIn(denied, perms["deny"])
 
     def test_doctor_detects_onedrive_cloud_sync_and_redacts_support_report(self) -> None:
@@ -320,11 +331,22 @@ class TestOnboardingGuardrailsAndPackaging(unittest.TestCase):
         self.assertNotIn('"0.5.0"', spec_txt)
 
         self.assertIn("PrivilegesRequired=lowest", iss_txt)
+        self.assertNotIn("PrivilegesRequiredOverridesAllowed=dialog", iss_txt)
+        self.assertIn("taskkill.exe", iss_txt)
+        self.assertIn("restartreplace", iss_txt)
+        self.assertIn("{app}\\_internal", iss_txt)
         self.assertIn("LocalCPA.exe", iss_txt)
+        self.assertIn("SetupIconFile=icons\\localcpa.ico", iss_txt)
+        self.assertTrue((REPO_ROOT / "packaging" / "icons" / "localcpa.icns").is_file())
+        self.assertTrue((REPO_ROOT / "packaging" / "icons" / "localcpa.ico").is_file())
+        self.assertTrue((REPO_ROOT / "src" / "local_cpa" / "static" / "favicon.ico").is_file())
 
         self.assertIn("windows-latest", wf_txt)
         self.assertIn("macos-latest", wf_txt)
         self.assertIn("split_1099b_statement", wf_txt)
+        self.assertIn("GH_REPO:", wf_txt)
+        self.assertIn("REQUIRE_INNO_SETUP", wf_txt)
+        self.assertIn("LocalCPA.exe", wf_txt)
 
 
 if __name__ == "__main__":

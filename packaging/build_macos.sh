@@ -8,7 +8,8 @@ cd "$ROOT_DIR"
 
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 APP_VERSION="$("$PYTHON_BIN" -c "import sys; sys.path.insert(0, 'src'); import local_cpa; print(local_cpa.__version__)")"
-echo "Building LocalCPA v${APP_VERSION} for macOS..."
+ARCH="$(uname -m)"
+echo "Building LocalCPA v${APP_VERSION} for macOS (${ARCH})..."
 
 "$PYTHON_BIN" -m PyInstaller --clean --noconfirm packaging/local_cpa.spec
 
@@ -26,7 +27,7 @@ if [[ -n "${CODESIGN_IDENTITY:-}" ]]; then
 fi
 
 if [[ "${BUILD_DMG:-0}" == "1" ]]; then
-  DMG_PATH="dist/LocalCPA-${APP_VERSION}-macos.dmg"
+  DMG_PATH="dist/LocalCPA-${APP_VERSION}-macos-${ARCH}.dmg"
   hdiutil create -volname "LocalCPA" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
   shasum -a 256 "$DMG_PATH"
 fi

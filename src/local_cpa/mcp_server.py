@@ -765,6 +765,13 @@ def handle_jsonrpc_message(
 
 
 def main(argv: Optional[List[str]] = None) -> None:
+    # Force UTF-8 stdio so Windows cp1252 never crashes JSON-RPC on smart quotes/em-dashes/Unicode
+    for _stream, _err_mode in ((sys.stdin, "strict"), (sys.stdout, "strict"), (sys.stderr, "replace")):
+        if _stream is not None and hasattr(_stream, "reconfigure"):
+            try:
+                _stream.reconfigure(encoding="utf-8", errors=_err_mode)
+            except Exception:
+                pass
     raw_argv = list(sys.argv[1:]) if argv is None else list(argv)
     # When launched via `localcpa mcp`, sys.argv[1] is the parent subcommand "mcp"
     if argv is None and raw_argv and raw_argv[0] == "mcp":
