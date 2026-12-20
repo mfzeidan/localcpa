@@ -5,12 +5,14 @@
 
 ### The 100% Local, `IRC § 7216`-Safe Write-Up, Audit & Tax-Planning Workbench for CPAs
 
+[![Download Desktop App](https://img.shields.io/badge/Download_Desktop_App-Windows_%26_Mac_(No_Coding)-065f46?style=for-the-badge)](https://github.com/mfzeidan/localcpa/releases/latest)
+
 [![PyPI](https://img.shields.io/pypi/v/localcpa?color=0f4c81)](https://pypi.org/project/localcpa/)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.mfzeidan%2Flocalcpa-0f4c81.svg)](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa)
 [![License](https://img.shields.io/badge/License-Apache_2.0-0f4c81.svg)](https://github.com/mfzeidan/localcpa/blob/main/LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg)](https://github.com/mfzeidan/localcpa/blob/main/pyproject.toml)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero_(stdlib)-065f46.svg)](https://github.com/mfzeidan/localcpa/blob/main/pyproject.toml)
-[![Tools](https://img.shields.io/badge/Deterministic_Tools-45_Core_+_25_SMB_(70_Total)-111827.svg)](#45-core-deterministic-tools)
+[![Tools](https://img.shields.io/badge/Deterministic_Tools-47_Core_+_25_SMB_(72_Total)-111827.svg)](#47-core-deterministic-tools)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25_Local_%7C_IRC_7216_Safe-065f46.svg)](#privacy--security-architecture)
 
 *Turn messy client bank & card statements into reconciled, tied-out, tax-mapped workpaper binders on `127.0.0.1` — with zero cloud disclosure, zero third-party dependencies, and zero per-client SaaS fees.*
@@ -25,7 +27,7 @@ https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 
 <br />
 
-[30-Second Quickstart](#30-second-quickstart) · [Zero-Screen Agent Mode (Grok Bot / MCP)](#zero-screen-agent-mode-grok-bot-claude-code--mcp) · [How It Works](#how-it-works-statements-in--signed-workpaper-binder-out) · [Benchmarks](#reproducible-benchmarks-26--99-across-8-local-models--external-close-evals) · [45 Core / 70 Total Tools](#45-core-deterministic-tools) · [How LocalCPA Compares](#how-localcpa-compares) · [FAQ](#frequently-asked-questions) · [Privacy & IRC § 7216](#privacy--security-architecture)
+[Download App (No Coding)](#30-second-quickstart) · [Zero-Screen Agent Mode (Grok Bot / MCP)](#zero-screen-agent-mode-grok-bot-claude-code--mcp) · [How It Works](#how-it-works-statements-in--signed-workpaper-binder-out) · [Benchmarks](#reproducible-benchmarks-26--99-across-8-local-models--external-close-evals) · [47 Core / 72 Total Tools](#47-core-deterministic-tools) · [How LocalCPA Compares](#how-localcpa-compares) · [FAQ](#frequently-asked-questions) · [Privacy & IRC § 7216](#privacy--security-architecture)
 
 </div>
 
@@ -34,7 +36,7 @@ https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 ## Why CPAs & Finance Teams Use LocalCPA
 
 1. **Zero Cloud Disclosure (`IRC § 7216`-Safe by Architecture):** Under `Treas. Reg. § 301.7216-1(b)(5)`, sending identifiable client Tax Return Information (bank statements, K-1s, SSNs, trial balances) to *any* third-party cloud LLM API triggers standalone written taxpayer consent (`Rev. Proc. 2013-14`). LocalCPA runs strictly on `127.0.0.1` with isolated per-client SQLite files (`0600` permissions) — **zero bytes ever leave your machine**.
-2. **Keep the Math Out of the AI's Head:** Even frontier cloud LLMs score just **`33%–42%`** when asked to reconcile raw bank/card CSVs and propagate Schedule C profit into 1040-ES math. With LocalCPA's **45 core + 25 SMB (70 total) exact-`Decimal` / integer-cent tools**, local open-weight models hit **`12/12 (100.0%)`** — completely offline and `1.4×–9.2×` faster.
+2. **Keep the Math Out of the AI's Head:** Even frontier cloud LLMs score just **`33%–42%`** when asked to reconcile raw bank/card CSVs and propagate Schedule C profit into 1040-ES math. With LocalCPA's **47 core + 25 SMB (72 total) exact-`Decimal` / integer-cent tools**, local open-weight models hit **`12/12 (100.0%)`** — completely offline and `1.4×–9.2×` faster.
 3. **Small Business Write-Up + Institutional GASB & Single Audit in One Workbench:** Pairs a full catch-up & monthly CAS workbench (**Schedule C, S-Corp `1120-S`, Partnership `1065`, and `Schedule E`**) with the **only open-source deterministic toolset for GASB governmental fund accounting and OMB `2 CFR Part 200` Single Audits**.
 
 ### Who It's For / What It's Not
@@ -46,7 +48,18 @@ https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 
 ## 30-Second Quickstart
 
-> **New to terminals, Python, or AI connectors?** Start with the **[Plain-English CPA Firm Quickstart (Windows & Mac — No Coding Required)](docs/cpa-quickstart.md)** — includes the 30-second *"Where Does Client Data Go?"* (`IRC § 7216`) chart, zero-terminal desktop guide, and 10-second Claude connection check.
+### Option 1: Windows & Mac Desktop App (Easiest — No Python, No Terminal, No AI Needed)
+
+> **New to terminals, Python, GitHub, or Claude?** You do **not** need to "point Claude at GitHub/PyPI" or open a command prompt. Read the **[Plain-English CPA Firm Quickstart (Windows & Mac — No Coding Required)](docs/cpa-quickstart.md)** or follow these 3 clicks:
+
+1. **Download the Desktop App** from **[GitHub Releases (Latest)](https://github.com/mfzeidan/localcpa/releases/latest)** — no GitHub account required:
+   - **Windows 10/11:** `LocalCPA-Setup-*-win64.exe` *(standard installer, no admin/UAC prompt needed)*
+   - **Mac (Apple Silicon / Intel):** `LocalCPA-*-macos-*.dmg` *(drag **LocalCPA** to Applications)*
+2. **Double-click LocalCPA to open it.** It launches as a private desktop app strictly on your computer (`100%` offline — you can turn Wi-Fi off and it still works).
+3. **Click `Load Sample Client (Apex Plumbing Demo)`** to test 12 months of fake bank & credit-card statements, `$0.00` tie-outs, flagged CPA review items, `1099-NEC` chase lists, and real Excel (`.xlsx`) / `.zip` workpaper exports **without touching any real client data**.
+4. *(Optional — connect Claude Desktop in 1 click)* Click **Setup & Connections** in the top bar → **Connect Claude Desktop** (automatically configures all 72 tools with zero JSON editing; on Windows, right-click Claude in the bottom-right system tray → **Quit**, then reopen Claude Desktop). **Note:** `claude.ai` in Chrome/Edge runs in the cloud and cannot connect to LocalCPA on your PC — use the LocalCPA Desktop App directly (works 100% offline with zero AI) or the installed **Claude Desktop** app.
+
+### Option 2: Command Line, Python & MCP (`uvx` / `pip`)
 
 **Zero third-party Python packages required.** Runs out of the box on Python `3.10+` via [PyPI](https://pypi.org/project/localcpa/) or the [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa) (`io.github.mfzeidan/localcpa`):
 
@@ -57,7 +70,7 @@ uvx localcpa web
 # Or install via pip / pipx:
 pip install localcpa && localcpa web
 
-# Or run directly as a 70-tool stdio MCP server (Claude Code / Cursor / Codex / OpenClaw):
+# Or run directly as a 72-tool stdio MCP server (Claude Code / Cursor / Codex / OpenClaw):
 uvx localcpa mcp --profile full
 ```
 
@@ -213,9 +226,9 @@ Keeping all accounting math, statement tie-outs, and statutory tables inside **m
 |---|---|---|
 | **1. Offline Browser Workbench** | `localcpa web` | CPAs & staff — 7-tab offline UI on `http://127.0.0.1:8742` for the full multi-client SMB write-up workflow, read-only `Ask` (8-tool `SMB_ASK_TOOLS`), and institutional calculators. |
 | **2. Scriptable CLI** | `localcpa smb ...` / `localcpa calc ...` | Batch SMB catch-up automation (`localcpa smb`), GASB fund ledgers (`localcpa ledger`), standards RAG (`localcpa rag`), and CI/audit scripts. |
-| **3. Hardened MCP Server** | `localcpa mcp` / `localcpa setup --client omp` | Connecting AI agents over stdio or Streamable HTTP: `--profile core` (default **45** GAAP, GASB, Single Audit, Tax, Ledger, Workbook Audit, RAG & Audit tools), `--profile smb-agent` (**25** zero-screen SMB write-up tools), or `--profile full` / `--enable-smb` (**70** combined tools; GL writes blocked unless `--allow-direct-post`). |
+| **3. Hardened MCP Server** | `localcpa mcp` / `localcpa setup --client omp` | Connecting AI agents over stdio or Streamable HTTP: `--profile core` (default **47** GAAP, GASB, Single Audit, Tax & 1099-B, Ledger, Workbook Audit, RAG & Audit tools), `--profile smb-agent` (**25** zero-screen SMB write-up tools), or `--profile full` / `--enable-smb` (**72** combined tools; GL writes blocked unless `--allow-direct-post`). |
 
-> **Tool-surface note for agents:** Multi-client SMB write-up runs across `localcpa web` (which binds 8 read-only `SMB_ASK_TOOLS` server-side), the `localcpa smb` CLI, and `localcpa mcp --profile smb-agent` (**25** tiered tools); default `localcpa-mcp` (`--profile core`) exposes the **45** standalone calculator, ledger, workbook audit, RAG, and audit tools listed below (**70** total combined).
+> **Tool-surface note for agents:** Multi-client SMB write-up runs across `localcpa web` (which binds 8 read-only `SMB_ASK_TOOLS` server-side), the `localcpa smb` CLI, and `localcpa mcp --profile smb-agent` (**25** tiered tools); default `localcpa-mcp` (`--profile core`) exposes the **47** standalone calculator, 1099-B splitter, ledger, workbook audit, RAG, and audit tools listed below (**72** total combined).
 
 <details>
 <summary><b>View CLI &amp; MCP Command Examples</b></summary>
@@ -255,21 +268,21 @@ localcpa doctor
 
 ---
 
-## 45 Core Deterministic Tools
+## 47 Core Deterministic Tools
 
-*(Plus **25** zero-screen SMB write-up MCP tools under `--profile smb-agent` = **70 total** MCP tools.)*
+*(Plus **25** zero-screen SMB write-up MCP tools under `--profile smb-agent` = **72 total** MCP tools.)*
 
 | Suite | Count | Standards & Highlights |
 |---|---:|---|
 | **US GAAP & Bookkeeping** | `10` | ASC 842 Leases, ASC 835-30 Bonds, ASC 230 Cash Flow, ASC 326 CECL, ASC 805 M&A PPA, ASC 740 Income Tax, ASC 606 SSP, ASC 360 Depreciation, ASC 330 Inventory, Gross-to-Net Payroll |
 | **GASB & OMB Single Audit** | `4` | GASB 34 Gov-Wide Bridge, GASB 96 SBITAs, GASB 33 Property Tax, OMB `2 CFR Part 200` (`$1M` 2024 Rev. threshold & Type A/B coverage) |
-| **Federal Tax (2025 & 2026)** | `9` | IRC § 1 Ordinary Brackets & OBBBA SALT/`§ 68`, Schedule SE / Form 8959, IRC § 1(h) LTCG + 3.8% NIIT, IRC § 199A QBI, IRS Pub. 946 MACRS, S-Corp Comp & Basis (`Form 7203`), Marginal Cliffs, `IRC § 6654` Estimated Tax Penalty |
+| **Federal Tax (2025 & 2026) & 1099-B** | `11` | IRC § 1 Ordinary Brackets & OBBBA SALT/`§ 68`, Schedule SE / Form 8959, IRC § 1(h) LTCG + 3.8% NIIT, IRC § 199A QBI, IRS Pub. 946 MACRS, S-Corp Comp & Basis (`Form 7203`), Marginal Cliffs, `IRC § 6654` Estimated Tax Penalty, Consolidated `1099-B` → Schedule D / Form 8949 splitter & Excel workpaper |
 | **Audit Tie-Outs, Workbook Audit & Anomalies** | `9` | AU-C 500 Bank Recon & Zero-Trust CSV Tie-Out, AU-C 530 MUS Sampling, AU-C 240 GL Journal Entry Testing (Benford's Law, weekend/round-dollar), `check_je`, exact `Decimal` AST evaluator, pure-stdlib `.xlsx` `workbook_inspect` / `workbook_query` / `workbook_reconcile` |
 | **Append-Only Ledger & GASB Budget** | `11` | `gasb-municipal` / `commercial` / `schedule-c-cash` / `s-corp-1120s` / `partnership-1065` / `schedule-e-rental`, hash-chain verification, GASB encumbrances, Beancount/CSV/Markdown export |
 | **Local Hybrid Standards RAG** | `2` | Pure-stdlib SQLite FTS5 BM25 + TF-IDF cosine RRF over public-domain US Gov publications (`17 U.S.C. § 105`: eCFR `2 CFR Part 200`, SEC SABs, IRS Pubs & Instructions) |
 
 <details>
-<summary><b>Expand Full 45-Tool Core Reference Table</b></summary>
+<summary><b>Expand Full 47-Tool Core Reference Table</b></summary>
 
 #### Technical US GAAP & Bookkeeping (`10`)
 - `calc_lease` (**ASC 842 / GASB 87**): Ordinary & annuity-due Lease Liability, ROU Asset, amortization schedule & balanced commencement JE
@@ -289,7 +302,7 @@ localcpa doctor
 - `calc_gasb_tax` (**GASB 33**): 60-day modified-accrual property tax Revenue, Unavailable Deferred Inflows & General Fund JE
 - `calc_single_audit` (**OMB `2 CFR Part 200`**): 2024 Revision `$1,000,000` audit threshold (`§ 200.501`), Type A/B classification (`§ 200.518`), and `20%`/`40%` coverage check
 
-#### Federal Tax (`9` — Verified 2025 & 2026 IRS Tables)
+#### Federal Tax (`11` — Verified 2025 & 2026 IRS Tables + Consolidated 1099-B)
 - `calc_tax1040` (**IRC § 1**): 2025 & 2026 ordinary-income bracket tax, standard vs. itemized deduction, OBBBA SALT cap, mortgage debt cap, senior bonus, charitable rules & opt-in TY2026+ `IRC § 68` 35% cap
 - `calc_schedule_se` (**Schedule SE / Form 8959**): `92.35%` net SE earnings, `12.4%` OASDI cap, `2.9%` Medicare, 50% SE deduction & `0.9%` Additional Medicare
 - `calc_cap_gains` (**IRC § 1(h) / Form 8960**): `0% / 15% / 20%` LTCG & qualified dividend stacking + `3.8%` NIIT
@@ -299,6 +312,8 @@ localcpa doctor
 - `calc_scorp_basis` (**IRC § 1366 / Form 7203**): S-Corp shareholder stock & debt basis ordering, loss limitation & distribution gain
 - `calc_marginal_cliffs` (**IRC §§ 1/68/151/164/199A**): Effective marginal tax rate & OBBBA phaseout cliff analyzer
 - `calc_estimated_penalty` (**IRC § 6654 / Form 2210**): Safe-harbor & quarterly estimated tax underpayment penalty calculator
+- `split_1099b_statement` (**Schedule D Exception 1 / Form 8949 / IRC § 1276**): Deterministic Consolidated 1099-B lot splitter (JSON, CSV, `.xlsx`, `.txf`), Exception 1 disqualifiers, wash-sale / market-discount math & `$0.00` 3-level tie-out
+- `export_1099b_workpaper` (**Schedule D / Form 8949**): Confined 4-tab live-formula `.xlsx` / CSV / `.txf` Consolidated 1099-B tie-out workpaper exporter
 
 #### Audit Tie-Outs, Workbook Audit, Anomalies & Expression Evaluator (`9`)
 - `calc_bank_recon` (**AU-C 500**): Bank-to-book cash reconciliation & balanced adjusting JE
@@ -332,7 +347,7 @@ LocalCPA is designed to be **complementary** to tax-filing software and cloud ER
 
 | Tool | Best For | Zero Cloud Egress (`IRC § 7216`) | Double-Entry & `$0.00` Tie-Outs | Deterministic CPA / GAAP / GASB / Audit Tools | MCP Server | License & Stack |
 |---|---|---:|---:|---:|---:|---|
-| **LocalCPA** | Local CPA write-up, audit tie-outs, GASB/Single Audit & agentic close | **Yes (`127.0.0.1` only)** | **Yes (hash-chained SQLite)** | **Yes (70 exact-`Decimal` tools)** | **Yes (stdio & HTTP)** | **Apache-2.0 · Pure Python stdlib** |
+| **LocalCPA** | Local CPA write-up, audit tie-outs, GASB/Single Audit & agentic close | **Yes (`127.0.0.1` only)** | **Yes (hash-chained SQLite)** | **Yes (72 exact-`Decimal` tools)** | **Yes (stdio & HTTP)** | **Apache-2.0 · Pure Python stdlib** |
 | **QuickBooks Online** | Cloud day-to-day invoicing, AR/AP, Plaid feeds & payroll | No (cloud SaaS) | Yes | No GASB / Single Audit | Yes (OAuth 2.0 / Claude plugin) | Proprietary SaaS |
 | **Beancount / hledger** | Developer plain-text personal & small-biz ledgers | Yes (local text files) | Yes | No CPA guardrails, GASB, or tax lead sheets | Community plugins | GPL-2.0 / GPL-3.0 |
 | **`@invaro/opentax` & `filedcom/opentax`** | Full Form 1040 / state tax return & MeF XML calculation | Local engines (`@invaro` also has hosted API) | No (tax return engine only) | Tax forms only (no ledger, GAAP, GASB, or audit) | Yes (`@invaro`) | BSL 1.1 / AGPL-3.0 · TypeScript |
@@ -347,7 +362,7 @@ LocalCPA is designed to be **complementary** to tax-filing software and cloud ER
 Under `Treas. Reg. § 301.7216-1(b)(5)`, disclosing identifiable client Tax Return Information (bank statements, K-1s, trial balances, SSNs) to a third-party cloud LLM API generally requires standalone written taxpayer consent (`Rev. Proc. 2013-14`). **LocalCPA** avoids third-party disclosure by running strictly on `127.0.0.1` with zero external telemetry, isolated `0600` per-client SQLite databases, and loopback-only local LLM calls (Ollama / `llama.cpp`) with proxy bypass and redirect blocking.
 
 ### Does LocalCPA work as an accounting & bookkeeping MCP server for Claude Code, Cursor, or local LLMs?
-Yes. Run `localcpa-mcp` (stdio) or `localcpa mcp --transport http --port 8743 --profile smb-agent` (Streamable HTTP with a 256-bit Bearer token) to expose **45 core deterministic tools** (GAAP, GASB, Single Audit, Federal Tax, Audit Sampling/JET, `.xlsx` Workbook Audit, Append-Only Ledger, Standards RAG) and **25 zero-screen SMB write-up tools** (**70 total**). Ledger writes are blocked by default unless `--allow-direct-post` is passed, and cloud MCP client setup requires explicit `--acknowledge-cloud-egress`.
+Yes. Run `localcpa-mcp` (stdio) or `localcpa mcp --transport http --port 8743 --profile smb-agent` (Streamable HTTP with a 256-bit Bearer token) to expose **47 core deterministic tools** (GAAP, GASB, Single Audit, Federal Tax & Consolidated 1099-B, Audit Sampling/JET, `.xlsx` Workbook Audit, Append-Only Ledger, Standards RAG) and **25 zero-screen SMB write-up tools** (**72 total**). Ledger writes are blocked by default unless `--allow-direct-post` is passed, and cloud MCP client setup requires explicit `--acknowledge-cloud-egress`.
 
 ### Is LocalCPA a replacement for QuickBooks Online or Form 1040 e-filing software?
 No — it is **upstream and complementary**. LocalCPA intentionally omits live Plaid bank feeds, AR invoicing, AP bill-pay, payroll filing, and IRS MeF e-filing. It takes messy bank/card CSVs and digital PDFs and produces `$0.00`-reconciled double-entry books, Tax-Line Lead Sheets (`Schedule C`, `1120-S`, `1065`, `Schedule E`), `1099-NEC` prep worksheets, `1040-ES` estimates, and SHA-256-manifested `.zip` workpaper binders ready for Drake, Lacerte, ProConnect, UltraTax, or open tax-filing engines.

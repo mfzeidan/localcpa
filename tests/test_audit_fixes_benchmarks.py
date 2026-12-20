@@ -95,15 +95,37 @@ class TestSmbAbBenchmarkFairness(unittest.TestCase):
 
 class TestReadmeSync(unittest.TestCase):
     def test_readme_tool_counts_and_irc_68_sync(self) -> None:
+        from local_cpa.agent_mcp import get_tools_for_profile
+
+        core_n = len(get_tools_for_profile("core"))
+        smb_n = len(get_tools_for_profile("smb-agent"))
+        full_n = len(get_tools_for_profile("full"))
+        self.assertEqual((core_n, smb_n, full_n), (47, 25, 72))
+
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-        # Updated tool counts: 45 core + 25 SMB = 70 total
-        self.assertIn("45_Core_+_25_SMB_(70_Total)", readme)
-        self.assertIn("## 45 Core Deterministic Tools", readme)
-        self.assertIn("**45**", readme)
-        self.assertIn("**25**", readme)
-        self.assertIn("**70**", readme)
+        # Tool counts stay in sync with live MCP profiles: 47 core + 25 SMB = 72 total
+        self.assertIn(f"{core_n}_Core_+_{smb_n}_SMB_({full_n}_Total)", readme)
+        self.assertIn(f"## {core_n} Core Deterministic Tools", readme)
+        self.assertIn(f"**{core_n}**", readme)
+        self.assertIn(f"**{smb_n}**", readme)
+        self.assertIn(f"**{full_n}**", readme)
+        self.assertIn("split_1099b_statement", readme)
+        self.assertIn("export_1099b_workpaper", readme)
         self.assertNotIn("38_Typed_Tools", readme)
         self.assertNotIn("## 38 Deterministic Tools", readme)
+        self.assertNotIn("45_Core_+_25_SMB_(70_Total)", readme)
+        self.assertNotIn("## 45 Core Deterministic Tools", readme)
+
+        # Package, registry, plugin, and llms.txt metadata also stay synced to live total
+        for rel in (
+            "pyproject.toml",
+            "server.json",
+            ".claude-plugin/plugin.json",
+            ".claude-plugin/marketplace.json",
+            "llms.txt",
+        ):
+            text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn(str(full_n), text, f"{rel} missing total tool count {full_n}")
 
         # IRC § 68 accurately documented as opt-in apply_irc_68=True
         self.assertIn("apply_irc_68=True", readme)

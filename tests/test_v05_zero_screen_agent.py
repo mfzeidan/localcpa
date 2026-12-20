@@ -4,7 +4,7 @@ Comprehensive stdlib unittest suite for LocalCPA v0.5 Zero-Screen Agent Mode:
 - Streamable HTTP MCP server (`create_mcp_http_server`) for Grok Bot / remote-style clients,
   security controls (Bearer auth, Origin check, loopback enforcement, path confinement),
   MCP 2025-03-26 lifecycle, three-tier safety guardrails, and full end-to-end Zero-Screen Close
-- Stdio MCP profiles (`core` = 38, `smb-agent` = 22, `full` / `--enable-smb` = 60)
+- Stdio MCP profiles (`core` = 47, `smb-agent` = 25, `full` / `--enable-smb` = 72)
 - Headless CLI parity (`local-cpa smb ...` subcommands)
 """
 from __future__ import annotations

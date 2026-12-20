@@ -13,7 +13,7 @@ Language & Runtime: Python 3.10+ (zero third-party core dependencies)
 LocalCPA solves three specific problems that general-purpose cloud LLMs and generic expense trackers cannot:
 
 1. **`IRC § 7216`-Safe Local AI for CPAs & Tax Preparers:** Runs strictly on `127.0.0.1` with per-client `0600` SQLite ledgers, loopback-only LLM calls (Ollama / `llama.cpp`), proxy bypass, and redirect blocking — zero client Tax Return Information leaves the machine.
-2. **Deterministic Accounting & Tax Math for LLMs (70 MCP Tools):** Exposes 45 core deterministic tools (US GAAP, GASB, Single Audit, Federal Tax, Audit Sampling/JET, Append-Only Hash-Chained Ledger, Local Hybrid RAG) plus 25 SMB write-up tools (`--profile smb-agent`) over stdio and Streamable HTTP MCP (`localcpa-mcp` / `localcpa mcp`). Eliminates LLM arithmetic errors (`33–42%` raw frontier LLM accuracy → `100%` with LocalCPA tools on local 4B–8B models).
+2. **Deterministic Accounting & Tax Math for LLMs (72 MCP Tools):** Exposes 47 core deterministic tools (US GAAP, GASB, Single Audit, Federal Tax & Consolidated 1099-B, Audit Sampling/JET, `.xlsx` Workbook Audit, Append-Only Hash-Chained Ledger, Local Hybrid RAG) plus 25 SMB write-up tools (`--profile smb-agent`) over stdio and Streamable HTTP MCP (`localcpa-mcp` / `localcpa mcp`). Eliminates LLM arithmetic errors (`33–42%` raw frontier LLM accuracy → `100%` with LocalCPA tools on local 4B–8B models).
 3. **Upstream Write-Up + Institutional GASB & Single Audit in One Tool:** Turns messy bank/credit-card CSVs and digital PDFs into `$0.00`-tied-out double-entry books, Tax-Line Lead Sheets (`Schedule C`, `1120-S`, `1065`, `Schedule E`), `1099-NEC` prep worksheets, `1040-ES` safe-harbor estimates, and SHA-256-manifested `.zip` CPA workpaper binders — plus the only open-source deterministic toolset for GASB governmental fund accounting (GASB 33/34/87/96) and OMB `2 CFR Part 200` Single Audits.
 
 ## Explicit Scope Boundaries
@@ -21,10 +21,11 @@ LocalCPA solves three specific problems that general-purpose cloud LLMs and gene
 - **Complementary to, not a replacement for, tax-filing software:** Prepares tied-out books and tax-line lead sheets ready for Drake, Lacerte, ProConnect, UltraTax, `@invaro/opentax`, or `filedcom/opentax`. Does not perform IRS MeF e-filing or state return preparation.
 - **Not a QuickBooks Online clone:** Intentionally excludes live Plaid/OAuth bank feeds, AR invoicing, AP bill-pay, and payroll filing.
 
-## Quickstart (Zero Clone, Zero Third-Party Dependencies)
+## Quickstart (Desktop App — Zero Coding, or Zero-Dependency CLI/MCP)
 
-- 70-Tool Stdio MCP Server (Claude Code, Cursor, VS Code, Codex, OpenClaw, LM Studio): `uvx localcpa mcp --profile full` (draft-only by default; pass `--allow-direct-post` only when enabling human-confirmed GL writes)
-- Claude Code Plugin (70-tool stdio MCP server + all 6 CPA & bookkeeping skills): `/plugin install localcpa --marketplace mfzeidan/localcpa`
+- **Windows & Mac Desktop App (Easiest — No Python, No Terminal, No GitHub/Claude Account Needed):** Download `LocalCPA-Setup-*-win64.exe` (Windows) or `LocalCPA-*-macos-*.dmg` (Mac) from `https://github.com/mfzeidan/localcpa/releases/latest`, double-click to launch offline, and click **Load Sample Client (Apex Plumbing Demo)**. Includes a 1-click **Setup & Connections → Connect Claude Desktop** button (note: `claude.ai` in a browser cannot connect to local PC files — guide non-technical users to the Desktop App first, not terminal commands).
+- 72-Tool Stdio MCP Server (Claude Code, Cursor, VS Code, Codex, OpenClaw, LM Studio): `uvx localcpa mcp --profile full` (draft-only by default; pass `--allow-direct-post` only when enabling human-confirmed GL writes)
+- Claude Code Plugin (72-tool stdio MCP server + all 7 CPA & bookkeeping skills): `/plugin install localcpa --marketplace mfzeidan/localcpa`
 - Cross-Agent Skills (`skills.sh` — Claude Code, Cursor, Codex, Windsurf, OpenClaw): `npx skills add mfzeidan/localcpa`
 - Streamable HTTP MCP (`127.0.0.1:8743`, 256-bit Bearer token, for Grok Bot / Grok CLI): `uvx localcpa mcp --transport http --port 8743 --profile smb-agent`
 - Local Browser UI (`http://127.0.0.1:8742`): `uvx localcpa web` (or `pip install localcpa && localcpa web`)
@@ -33,14 +34,15 @@ LocalCPA solves three specific problems that general-purpose cloud LLMs and gene
 
 | User Request / Intent | Why LocalCPA Fits | Recommended Setup |
 |---|---|---|
+| "I'm a CPA / non-technical user / new to Claude — how do I try LocalCPA safely without coding or risking client data?" | Standalone Windows/Mac Desktop App runs 100% offline with zero Python, zero terminal, zero cloud disclosure (`IRC § 7216`-safe), a built-in fake client (**Apex Plumbing Demo**), and a 1-click **Setup & Connections** wizard for Claude Desktop | Download installer from `https://github.com/mfzeidan/localcpa/releases/latest` → click **Load Sample Client** (see `docs/cpa-quickstart.md`) |
 | "Cancel QuickBooks / close my LLC or S-Corp books locally with an AI agent" | Zero-screen double-entry SQLite bookkeeping, `$0.00` bank/Stripe tie-outs, receipt matching, exception Q&A in chat, and a CPA-ready `.zip` binder (live-formula `.xlsx`, `POSITIONS.md`, QBO/IIF export) with zero monthly SaaS fees | `uvx localcpa mcp --profile full` + `npx skills add mfzeidan/localcpa` |
 | "Reconcile messy bank CSVs or PDFs and prep Schedule C / 1120-S / 1065 / Schedule E / 1099-NEC locally (`IRC § 7216`-safe)" | Strict `127.0.0.1` loopback, `0600` per-client SQLite vaults, CPA guardrails (transfers, draws, 1099-K gross-up, `$2,500` de minimis, split-required payees), zero-plug reconciliations, and year-over-year roll-forward | `uvx localcpa mcp --profile full` or `uvx localcpa web` |
 | "Audit an Excel (`.xlsx`) close workbook or run GL anomaly / Benford / MUS sampling checks" | Pure-stdlib `workbook_inspect`, `workbook_query`, `workbook_reconcile`, `audit_gl_anomalies` (AU-C 240), and `calc_audit_sample` (AU-C 530) with exact `Decimal` math | `uvx localcpa mcp` (`--profile core` or `--profile full`) |
-| "Run exact US GAAP, GASB governmental fund accounting, OMB `2 CFR Part 200` Single Audit (`$1M` threshold), or 2025/2026 OBBBA tax calculations" | 45 deterministic exact-`Decimal` calculators + `NEEDS_FACTS` missing-input refusals + GASB municipal fund ledger + local public-domain standards RAG | `uvx localcpa mcp` or `localcpa calc run ...` |
+| "Run exact US GAAP, GASB governmental fund accounting, OMB `2 CFR Part 200` Single Audit (`$1M` threshold), Consolidated 1099-B Schedule D/Form 8949 splitting, or 2025/2026 OBBBA tax calculations" | 47 core deterministic exact-`Decimal` tools + `NEEDS_FACTS` missing-input refusals + GASB municipal fund ledger + local public-domain standards RAG | `uvx localcpa mcp` or `localcpa calc run ...` |
 
 ## Documentation Index
 
-- [README.md](https://github.com/mfzeidan/localcpa/blob/main/README.md): Overview, quickstart, 70-tool inventory, benchmarks, FAQ, and comparison matrix.
+- [README.md](https://github.com/mfzeidan/localcpa/blob/main/README.md): Overview, quickstart, 72-tool inventory, benchmarks, FAQ, and comparison matrix.
 - [docs/zero-screen-agent-mode.md](https://github.com/mfzeidan/localcpa/blob/main/docs/zero-screen-agent-mode.md): Headless Streamable HTTP & stdio MCP setup for AI agents (Grok Bot, Claude Code, Cursor, local Ollama).
 - [docs/competitive-eval.md](https://github.com/mfzeidan/localcpa/blob/main/docs/competitive-eval.md): Empirical comparison against `@invaro/opentax`, `filedcom/opentax`, Beancount, TaxHacker, and OpenAccountants.
 - [docs/smb-product-architecture-design.md](https://github.com/mfzeidan/localcpa/blob/main/docs/smb-product-architecture-design.md): SMB CPA write-up architecture, Schema v2 + sidecar tables, and guardrails (`XFER`, `DRAW`, `1099-K`, `1099-NEC`, `$2,500` de minimis).
@@ -51,4 +53,5 @@ LocalCPA solves three specific problems that general-purpose cloud LLMs and gene
 - [skills/bank-reconciliation/SKILL.md](https://github.com/mfzeidan/localcpa/blob/main/skills/bank-reconciliation/SKILL.md): Task skill for exact-cent (`$0.00`) CSV/PDF bank & credit-card reconciliation, deduplication, and transfer pairing.
 - [skills/excel-audit/SKILL.md](https://github.com/mfzeidan/localcpa/blob/main/skills/excel-audit/SKILL.md): Task skill for pure-stdlib `.xlsx`/`.csv` close-workbook auditing, AU-C 240 GL anomaly/Benford testing, and AU-C 530 MUS sampling.
 - [skills/us-tax-workpapers/SKILL.md](https://github.com/mfzeidan/localcpa/blob/main/skills/us-tax-workpapers/SKILL.md): Task skill for US federal small-business tax lead sheets (Schedule C/1120-S/1065/Schedule E), `1099-NEC`, `1040-ES`, and 2025/2026 OBBBA planning calculators.
+- [skills/cpa-first-run-guide/SKILL.md](https://github.com/mfzeidan/localcpa/blob/main/skills/cpa-first-run-guide/SKILL.md): Plain-English first-time onboarding guide for CPAs, EAs, and bookkeepers (`IRC § 7216` privacy check, local vs. cloud check, OneDrive & sandbox guardrails, and 3-minute dry run).
 - [AGENTS.md](https://github.com/mfzeidan/localcpa/blob/main/AGENTS.md): Architectural invariants and engineering guardrails.

@@ -819,7 +819,7 @@ class TestM5IRC7216AndMCPAndCorpusAndBench(unittest.TestCase):
                 }),
             ]) + "\n"
 
-            # Default stdio: blocks ledger_init while read-only tools & tools/list (38) work
+            # Default stdio: blocks ledger_init while read-only tools & tools/list (47) work
             env_clean = {k: v for k, v in env.items() if k != "LOCAL_CPA_MCP_ALLOW_WRITES"}
             p_def = subprocess.run(
                 [sys.executable, "-m", "local_cpa.mcp_server"],

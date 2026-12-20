@@ -1,7 +1,9 @@
 # CPA Firm Quickstart (Windows & Mac — No Coding Required)
 
 > **Plain-English Guide for CPAs, EAs, Bookkeepers & Firm Owners.**  
-> No Python knowledge, terminal expertise, or GitHub account required to get started.
+> No Python knowledge, terminal expertise, Claude account, or GitHub account required to get started.
+>
+> **Tip if you asked Claude or ChatGPT to help you install this:** You do **not** need to "point Claude at GitHub or PyPI" — `claude.ai` in a browser cannot install apps or save workpapers to your PC. Download the standalone Windows/Mac Desktop App below first (takes 60 seconds, works 100% offline), and if you want Claude Desktop connected later, click **Setup & Connections** inside the app.
 
 ---
 
@@ -11,7 +13,7 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 
 | Tool | Where the App Runs | Where Your Files & Chat Go | Sends Client Data to the Cloud? |
 |---|---|---|---|
-| **LocalCPA App (`127.0.0.1`)** | On your PC (opens in Edge/Chrome as a local screen) | Stays 100% on your hard drive | **NO — 100% Offline (`IRC § 7216`-Safe)** |
+| **LocalCPA Desktop App (`127.0.0.1`)** | On your PC (native desktop window, or local browser fallback) | Stays 100% on your hard drive | **NO — 100% Offline (`IRC § 7216`-Safe)** |
 | **LocalCPA + Local Offline AI** *(Ollama / `llama.cpp`)* | On your PC (`127.0.0.1`) | Stays 100% on your hard drive | **NO — 100% Offline (`IRC § 7216`-Safe)** |
 | **Claude.ai / ChatGPT.com (Website)** | In your web browser | Uploaded to Anthropic / OpenAI servers | **YES** *(and nothing saves to your PC automatically)* |
 | **Claude Desktop / Claude Code CLI / Grok / Codex** | Installed on your PC (**local hands**) | **Streamed to Anthropic / xAI / OpenAI cloud APIs (cloud brain)** | **YES — triggers `IRC § 7216` for paid preparers** |
@@ -38,10 +40,12 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 *Best for CPA firms wanting zero `IRC § 7216` third-party cloud exposure and zero terminal commands.*
 
 1. **Install LocalCPA:**
-   - **Windows / Mac Desktop App (Zero Python Required):** Download the latest installer from [GitHub Releases](https://github.com/mfzeidan/localcpa/releases) (`LocalCPA-Setup-...-win64.exe` on Windows or `LocalCPA-...-macos.zip` on Mac) and double-click to launch.
+   - **Windows / Mac Desktop App (Zero Python, Zero Terminal, No GitHub Account Required):** Download the latest installer from **[GitHub Releases (Latest)](https://github.com/mfzeidan/localcpa/releases/latest)**:
+     - **Windows 10/11:** `LocalCPA-Setup-*-win64.exe` (standard per-user installer — no admin prompt needed)
+     - **Mac:** `LocalCPA-*-macos-*.dmg` (open and drag **LocalCPA** into Applications)
    - *(Or if you already have Python / `uv` installed: run `uvx localcpa web` or `pip install localcpa && localcpa web`.)*
 2. **Run the 3-Minute Fake Client Test Drive (Before Any Real Client Data):**
-   - LocalCPA opens automatically in your browser with a green **`Offline · On This PC Only`** badge.
+   - Double-click **LocalCPA** — it opens in a native desktop app window with a green **`Offline · On This PC Only`** badge (unplug Wi-Fi and it still works).
    - Click **Load Sample Client (Apex Plumbing Demo)**.
    - Review the flagged items, inspect the `$0.00` tie-out, and export **`10_WORKPAPERS.xlsx`** to open in Microsoft Excel.
 3. **Optional Local Offline AI (Still 100% Offline):**
