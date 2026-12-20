@@ -306,6 +306,68 @@
     return data;
   }
 
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = String(reader.result || "");
+        const commaIdx = res.indexOf(",");
+        resolve(commaIdx >= 0 ? res.slice(commaIdx + 1) : res);
+      };
+      reader.onerror = () => reject(new Error("Failed to encode file for native save dialog"));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function saveBlobFile(blob, filename) {
+    const safeName = filename || "localcpa_export.bin";
+    const nativeApi = window.pywebview && window.pywebview.api;
+    if (nativeApi && typeof nativeApi.save_base64_file === "function") {
+      const b64 = await blobToBase64(blob);
+      const res = await nativeApi.save_base64_file(safeName, b64, SESSION_TOKEN);
+      if (res && res.ok === false) {
+        throw new Error(res.error || "Native save dialog failed");
+      }
+      if (res && res.saved) {
+        showBanner("Saved " + (res.filename || safeName) + (res.path ? " to " + res.path : "") + ".", "ok");
+      }
+      return res;
+    }
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objUrl;
+    a.download = safeName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+    return { ok: true, saved: true, filename: safeName };
+  }
+
+  async function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_e) {
+        // WKWebView on http://127.0.0.1 may block async clipboard API; try execCommand fallback
+      }
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "readonly");
+      ta.className = "sr-only";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return Boolean(ok);
+    } catch (_e) {
+      return false;
+    }
+  }
+
   function sourceBadge(src) {
     const map = {
       guardrail: ["Guardrail", "badge-warn"],
@@ -649,16 +711,7 @@
         throw new Error("Could not load receipt file (" + resp.status + ")");
       }
       const blob = await resp.blob();
-      const objUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = objUrl;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.download = filename || ("receipt_" + receiptId);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+      await saveBlobFile(blob, filename || ("receipt_" + receiptId));
     } catch (err) {
       setInlineError("queue-action-error", err.message);
     }
@@ -1552,16 +1605,33 @@
         throw new Error(errObj.error || "Download failed");
       }
       const blob = await resp.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = STATE.activeSlug + "_ty" + ty + "_cpa_packet.zip";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      await saveBlobFile(blob, STATE.activeSlug + "_ty" + ty + "_cpa_packet.zip");
     } catch (err) {
       showBanner("Packet download failed: " + err.message, "err");
+    }
+  }
+
+  async function downloadWorkpapersXlsx(explicitTaxYear) {
+    if (!STATE.activeSlug) return;
+    const ty = String(
+      explicitTaxYear ||
+      ($("packet-year") && $("packet-year").value) ||
+      ($("report-year") && $("report-year").value) ||
+      "2026"
+    );
+    try {
+      const resp = await fetch(
+        "/api/smb/reports/workpapers.xlsx?slug=" + encodeURIComponent(STATE.activeSlug) + "&tax_year=" + encodeURIComponent(ty),
+        { headers: { "X-LocalCPA-Token": SESSION_TOKEN } }
+      );
+      if (!resp.ok) {
+        const errObj = await resp.json().catch(() => ({ error: "HTTP " + resp.status }));
+        throw new Error(errObj.error || "Excel export failed");
+      }
+      const blob = await resp.blob();
+      await saveBlobFile(blob, STATE.activeSlug + "_ty" + ty + "_workpapers.xlsx");
+    } catch (err) {
+      showBanner("Excel workpaper download failed: " + err.message, "err");
     }
   }
 
@@ -2655,6 +2725,14 @@
     });
     $("btn-build-packet").addEventListener("click", buildPacket);
     $("btn-download-packet").addEventListener("click", downloadPacket);
+    const btnDlXlsx = $("btn-download-xlsx");
+    if (btnDlXlsx) {
+      btnDlXlsx.addEventListener("click", () => downloadWorkpapersXlsx($("packet-year") && $("packet-year").value));
+    }
+    const btnRepDlXlsx = $("btn-report-download-xlsx");
+    if (btnRepDlXlsx) {
+      btnRepDlXlsx.addEventListener("click", () => downloadWorkpapersXlsx($("report-year") && $("report-year").value));
+    }
     $("btn-export-ask-md").addEventListener("click", async () => {
       if (!STATE.activeSlug) return;
       const d = await api("/api/smb/ask-client/export?slug=" + encodeURIComponent(STATE.activeSlug) + "&format=markdown");
@@ -2669,6 +2747,19 @@
       pre.classList.remove("hidden");
       pre.textContent = d.content;
     });
+    const btnDlAskCsv = $("btn-download-ask-csv");
+    if (btnDlAskCsv) {
+      btnDlAskCsv.addEventListener("click", async () => {
+        if (!STATE.activeSlug) return;
+        try {
+          const d = await api("/api/smb/ask-client/export?slug=" + encodeURIComponent(STATE.activeSlug) + "&format=csv");
+          const blob = new Blob([String(d.content || "")], { type: "text/csv;charset=utf-8" });
+          await saveBlobFile(blob, STATE.activeSlug + "_ask_client.csv");
+        } catch (err) {
+          showBanner("Ask-client CSV download failed: " + err.message, "err");
+        }
+      });
+    }
 
     // Ask (Read-Only) chat
     $("chat-clear").addEventListener("click", () => {
@@ -3384,6 +3475,10 @@
     if (dlBtn) {
       dlBtn.addEventListener("click", () => downloadPacket());
     }
+    const agXlsxBtn = $("ag-btn-download-xlsx");
+    if (agXlsxBtn) {
+      agXlsxBtn.addEventListener("click", () => downloadWorkpapersXlsx($("ag-report-year") && $("ag-report-year").value));
+    }
 
     // Right-Pane Live Report Tabs
     const rTabs = $("ag-report-tabs");
@@ -3490,10 +3585,9 @@
       btnCopyDiag.addEventListener("click", async () => {
         const txt = STATE.lastSupportReport || "";
         if (!txt) return;
-        try {
-          await navigator.clipboard.writeText(txt);
+        if (await copyTextToClipboard(txt)) {
           showSetupResult("ok", "Copied redacted support diagnostics to clipboard (no client names or username included).");
-        } catch (_e) {
+        } else {
           showSetupResult("info", txt);
         }
       });
@@ -3503,10 +3597,9 @@
       btnCopyPrompt.addEventListener("click", async () => {
         const el = $("setup-check-prompt");
         if (!el) return;
-        try {
-          await navigator.clipboard.writeText(el.textContent || "");
+        if (await copyTextToClipboard(el.textContent || "")) {
           showSetupResult("ok", "Copied 10-second Local Check prompt. Paste it into Claude Desktop.");
-        } catch (_e) {
+        } else {
           showSetupResult("info", "Select and copy the prompt box below.");
         }
       });
@@ -3514,6 +3607,17 @@
     const btnStop = $("btn-stop-server");
     if (btnStop) {
       btnStop.addEventListener("click", async () => {
+        const nativeApi = window.pywebview && window.pywebview.api;
+        if (nativeApi && typeof nativeApi.quit_app === "function") {
+          try {
+            const qres = await nativeApi.quit_app(SESSION_TOKEN);
+            if (!qres || qres.ok !== false) {
+              return;
+            }
+          } catch (_err) {
+            // Fall through to HTTP shutdown if native bridge call failed
+          }
+        }
         try {
           await api("/api/shutdown", {});
         } catch (_err) {

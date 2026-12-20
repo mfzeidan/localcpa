@@ -35,11 +35,11 @@ jobs:
             choco install innosetup -y
           }
 
-      - name: Install build-only dependencies (PyInstaller + optional MIT pdfplumber)
+      - name: Install build-only dependencies (PyInstaller + pywebview + optional MIT pdfplumber)
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          python -m pip install --upgrade pip pyinstaller
+          python -m pip install --upgrade pip pyinstaller "pywebview>=5.0"
           if ("${{ inputs.bundle_pdf_intake }}" -ne "false") {
             python -m pip install "pdfplumber>=0.11.0"
           }
@@ -54,13 +54,20 @@ jobs:
             throw "Windows Inno Setup installer was not produced!"
           }
 
-      - name: Smoke-test windowed LocalCPA.exe, bundled pdfplumber, and UTF-8 MCP JSON-RPC
+      - name: Smoke-test windowed LocalCPA.exe, native pywebview, bundled pdfplumber, and UTF-8 MCP JSON-RPC
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $PSNativeCommandUseErrorActionPreference = $true
           $GuiExe = ".\dist\LocalCPA\LocalCPA.exe"
           $McpExe = ".\dist\LocalCPA\LocalCPA-mcp.exe"
+
+          # 0. Verify native pywebview platform backend resolved cleanly inside frozen build
+          $chk = (& $McpExe --check-only) -join "`n"
+          Write-Host $chk
+          if ($chk -notmatch "\[window=native\]") {
+            throw "Frozen Windows build missing native pywebview backend! Output: $chk"
+          }
 
           # 1. Verify doctor reports frozen_binary=true and pdf_intake_installed=true (when bundled)
           $docJson = (& $McpExe doctor --no-probe) -join "`n"
@@ -129,9 +136,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install build-only dependencies (PyInstaller + optional MIT pdfplumber)
+      - name: Install build-only dependencies (PyInstaller + pywebview + optional MIT pdfplumber)
         run: |
-          python3 -m pip install --upgrade pip pyinstaller
+          python3 -m pip install --upgrade pip pyinstaller "pywebview>=5.0"
           if [[ "${{ inputs.bundle_pdf_intake }}" != "false" ]]; then
             python3 -m pip install "pdfplumber>=0.11.0"
           fi
@@ -143,22 +150,42 @@ jobs:
         run: |
           bash packaging/build_macos.sh
 
-      - name: Smoke-test frozen macOS LocalCPA.app daemon launch, pdfplumber, and MCP JSON-RPC
+      - name: Smoke-test frozen macOS LocalCPA.app native pywebview, HTTP/favicon, pdfplumber, and MCP JSON-RPC
         run: |
           set -euo pipefail
           GUI_BIN="./dist/LocalCPA.app/Contents/MacOS/LocalCPA"
           MCP_BIN="./dist/LocalCPA.app/Contents/MacOS/LocalCPA-mcp"
 
+          # 0. Verify native pywebview (Cocoa/WKWebView) backend resolved cleanly inside frozen .app
+          CHK=$("$MCP_BIN" --check-only)
+          echo "$CHK"
+          echo "$CHK" | grep -q "\[window=native\]"
+
           # 1. Verify doctor reports frozen_binary=true and pdf_intake_installed=true
           DOC_JSON=$("$MCP_BIN" doctor --no-probe)
           echo "$DOC_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["frozen_binary"] is True; assert d["pdf_intake_installed"] is True, d'
 
-          # 2. Exercise real macOS detached daemon launch via LocalCPA.app main executable
-          LOCAL_CPA_NO_BROWSER=1 "$GUI_BIN" --no-browser --port 18742
-          curl --noproxy '*' -fsS http://127.0.0.1:18742/api/health | grep -q '"allow_shutdown": true'
+          # 2. Exercise real macOS LocalCPA.app main executable in headless mode and verify /api/health + favicon
+          LOCAL_CPA_NO_BROWSER=1 "$GUI_BIN" --no-browser --port 18742 &
+          GUI_PID=$!
+          trap 'kill "$GUI_PID" 2>/dev/null || true' EXIT
+          READY=0
+          for _ in $(seq 1 40); do
+            if curl --noproxy '*' -fsS http://127.0.0.1:18742/api/health 2>/dev/null | grep -q '"allow_shutdown": true'; then
+              READY=1
+              break
+            fi
+            sleep 0.2
+          done
+          if [[ "$READY" != "1" ]]; then
+            echo "macOS LocalCPA.app failed to answer /api/health" >&2
+            exit 1
+          fi
           curl --noproxy '*' -fsS -o /dev/null -w "%{http_code}" http://127.0.0.1:18742/static/favicon.ico | grep -q '^200$'
-          pkill -f "LocalCPA-mcp --daemon --port 18742" || true
-          echo "macOS LocalCPA.app detached daemon + favicon smoke test PASSED."
+          kill "$GUI_PID" 2>/dev/null || true
+          wait "$GUI_PID" 2>/dev/null || true
+          trap - EXIT
+          echo "macOS LocalCPA.app native check + HTTP/favicon smoke test PASSED."
 
           # 3. Verify 72-tool MCP JSON-RPC
           OUT=$(printf '%s\n%s\n' \

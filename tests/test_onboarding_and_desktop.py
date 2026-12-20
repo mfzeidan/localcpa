@@ -4,13 +4,17 @@ locked Claude Code sandbox, Web UI Setup & Connections APIs, and desktop lifecyc
 """
 from __future__ import annotations
 
+import base64
 import importlib.util
+import inspect
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
 import threading
+import types
 import unittest
 import urllib.error
 import urllib.request
@@ -347,6 +351,275 @@ class TestOnboardingGuardrailsAndPackaging(unittest.TestCase):
         self.assertIn("GH_REPO:", wf_txt)
         self.assertIn("REQUIRE_INNO_SETUP", wf_txt)
         self.assertIn("LocalCPA.exe", wf_txt)
+        self.assertIn("pywebview", wf_txt)
+        self.assertIn(r"\[window=native\]", wf_txt)
+        self.assertIn('find_spec("webview")', spec_txt)
+
+        app_js = (REPO_ROOT / "src" / "local_cpa" / "static" / "app.js").read_text(encoding="utf-8")
+        index_html = (REPO_ROOT / "src" / "local_cpa" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("window.pywebview", app_js)
+        self.assertIn("save_base64_file", app_js)
+        self.assertIn("saveBlobFile", app_js)
+        self.assertIn("downloadWorkpapersXlsx", app_js)
+        self.assertIn("/api/smb/reports/workpapers.xlsx", app_js)
+        self.assertIn("quit_app", app_js)
+        self.assertIn("ag-btn-download-xlsx", index_html)
+        self.assertIn("btn-download-xlsx", index_html)
+        self.assertIn("btn-report-download-xlsx", index_html)
+        self.assertIn("btn-download-ask-csv", index_html)
+        # Preserve v0.5.5 MSIX & conflict UI strings
+        self.assertIn("msix_detected", app_js)
+        self.assertIn("conflict_detected", app_js)
+        self.assertIn("banner-info", app_js)
+
+    def test_desktop_launcher_native_pywebview_mode_and_clean_shutdown(self) -> None:
+        launcher = _load_desktop_launcher()
+        captured = {}
+
+        class _FakeWindow:
+            def __init__(self) -> None:
+                self.destroyed = False
+                self.exposed = {}
+
+            def expose(self, *funcs) -> None:
+                for fn in funcs:
+                    self.exposed[fn.__name__] = fn
+
+            def get_current_url(self) -> str:
+                return captured["url"]
+
+            def create_file_dialog(self, *args, **kwargs):
+                return None
+
+            def destroy(self) -> None:
+                self.destroyed = True
+
+        fake_window = _FakeWindow()
+        fake_webview = types.SimpleNamespace(
+            settings={},
+            FileDialog=types.SimpleNamespace(SAVE=30),
+            SAVE_DIALOG=30,
+        )
+
+        def _fake_create_window(title, url, **kwargs):
+            captured["title"] = title
+            captured["url"] = url
+            captured["kwargs"] = kwargs
+            return fake_window
+
+        def _fake_start(**kwargs):
+            captured["start_kwargs"] = kwargs
+            # While native window event loop is running, 127.0.0.1 server MUST be live
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(captured["url"] + "api/health", timeout=2.0) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+                captured["health"] = body
+
+        fake_webview.create_window = _fake_create_window
+        fake_webview.start = _fake_start
+
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(launcher, "_try_import_webview", return_value=fake_webview), \
+                 mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("LOCAL_CPA_NO_BROWSER", None)
+                os.environ.pop("LOCAL_CPA_BROWSER", None)
+                rc = launcher.main(["--port", "0", "--data-dir", td])
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(captured["title"], "LocalCPA — Offline CPA Workbench")
+        self.assertTrue(captured["url"].startswith("http://127.0.0.1:"))
+        self.assertEqual(captured["kwargs"]["width"], 1360)
+        self.assertEqual(captured["kwargs"]["height"], 880)
+        self.assertEqual(captured["kwargs"]["min_size"], (960, 640))
+        # Zero _js_api attribute-traversal surface: js_api must be None and only explicit closures exposed
+        self.assertIsNone(captured["kwargs"]["js_api"])
+        self.assertEqual(set(fake_window.exposed.keys()), {"ping", "save_base64_file", "save_file", "quit_app"})
+        # Exposed functions MUST NOT include a `self` parameter (pywebview.Window.expose uses getfullargspec)
+        for fn_name, fn in fake_window.exposed.items():
+            self.assertNotIn("self", inspect.getfullargspec(fn).args, f"Exposed {fn_name} leaked self arg")
+        self.assertTrue(fake_window.exposed["ping"]()["ok"])
+        self.assertTrue(fake_webview.settings.get("ALLOW_DOWNLOADS"))
+        self.assertFalse(fake_webview.settings.get("ALLOW_FILE_URLS"))
+        self.assertTrue(fake_webview.settings.get("OPEN_EXTERNAL_LINKS_IN_BROWSER"))
+        self.assertTrue(captured["health"]["ok"])
+        self.assertTrue(captured["health"]["allow_shutdown"])
+
+        # After webview.start() returns, the 127.0.0.1 server MUST have shut down cleanly
+        port = int(captured["url"].rstrip("/").rsplit(":", 1)[1])
+        self.assertFalse(launcher._is_localcpa_running("127.0.0.1", port, timeout=0.3))
+
+    def test_desktop_launcher_browser_fallback_and_cli_passthrough_without_pywebview(self) -> None:
+        launcher = _load_desktop_launcher()
+
+        # 1. CLI subcommand pass-through MUST NEVER import pywebview
+        with mock.patch.object(launcher, "_try_import_webview", side_effect=AssertionError("must not import webview on CLI")), \
+             mock.patch("local_cpa.cli.main", return_value=0) as mock_cli:
+            rc = launcher.main(["mcp", "--profile", "full"])
+            self.assertEqual(rc, 0)
+            mock_cli.assert_called_once_with(["mcp", "--profile", "full"])
+
+        # 2. Browser fallback when pywebview is absent (None)
+        with tempfile.TemporaryDirectory() as td:
+            created_servers = []
+            orig_create = launcher.create_server
+
+            def _capturing_create(*args, **kwargs):
+                srv = orig_create(*args, **kwargs)
+                created_servers.append(srv)
+                srv.serve_forever = lambda: None
+                return srv
+
+            with mock.patch.object(launcher, "_try_import_webview", return_value=None), \
+                 mock.patch.object(launcher, "create_server", side_effect=_capturing_create), \
+                 mock.patch.object(launcher.webbrowser, "open"):
+                rc_fallback = launcher.main(["--port", "0", "--data-dir", td, "--no-browser"])
+            self.assertEqual(rc_fallback, 0)
+            self.assertEqual(len(created_servers), 1)
+
+        # 3. `--browser` flag bypasses pywebview even when pywebview is installed
+        with tempfile.TemporaryDirectory() as td:
+            orig_create = launcher.create_server
+
+            def _fast_create(*args, **kwargs):
+                srv = orig_create(*args, **kwargs)
+                srv.serve_forever = lambda: None
+                return srv
+
+            with mock.patch.object(launcher, "_try_import_webview", side_effect=AssertionError("--browser must bypass webview")), \
+                 mock.patch.object(launcher, "create_server", side_effect=_fast_create), \
+                 mock.patch.object(launcher.webbrowser, "open"), \
+                 mock.patch.object(launcher.threading, "Timer") as mock_timer:
+                mock_timer.return_value.start = lambda: None
+                rc_browser = launcher.main(["--port", "0", "--data-dir", td, "--browser"])
+            self.assertEqual(rc_browser, 0)
+
+    def test_desktop_bridge_save_file_validation_security_and_native_dialog(self) -> None:
+        launcher = _load_desktop_launcher()
+
+        # Filename sanitization blocks traversal, NULs, Windows reserved names, and empty values
+        self.assertEqual(launcher.sanitize_download_filename("../../etc/passwd"), "passwd")
+        self.assertEqual(launcher.sanitize_download_filename("..\\..\\evil.zip"), "evil.zip")
+        self.assertEqual(launcher.sanitize_download_filename("CON.zip"), "_CON.zip")
+        self.assertEqual(launcher.sanitize_download_filename("nul"), "_nul")
+        self.assertEqual(launcher.sanitize_download_filename("LPT1.csv"), "_LPT1.csv")
+        self.assertEqual(launcher.sanitize_download_filename("apex_ty2026_cpa_packet.zip"), "apex_ty2026_cpa_packet.zip")
+        self.assertEqual(launcher.sanitize_download_filename("   \x00   "), "localcpa_export.bin")
+        self.assertEqual(launcher.sanitize_download_filename(None), "localcpa_export.bin")
+
+        fake_wv = types.SimpleNamespace(FileDialog=types.SimpleNamespace(SAVE=30))
+        secret_tok = "tok_test_1234567890"
+        allowed_origin = "http://127.0.0.1:18742"
+        api = launcher.DesktopBridgeApi(
+            webview_mod=fake_wv,
+            max_bytes=1024,
+            session_token=secret_tok,
+            allowed_origin=allowed_origin,
+        )
+
+        # Public attributes on DesktopBridgeApi MUST only be safe callable methods
+        public_attrs = [k for k in api.__dict__.keys() if not k.startswith("_")]
+        self.assertEqual(public_attrs, [])
+
+        raw_zip = b"PK\x03\x04localcpa-test-zip"
+        b64_zip = base64.b64encode(raw_zip).decode("ascii")
+
+        # Without attached window (with valid token) -> clean error
+        no_win = api.save_base64_file("packet.zip", b64_zip, secret_tok)
+        self.assertFalse(no_win["ok"])
+        self.assertFalse(no_win["saved"])
+
+        with tempfile.TemporaryDirectory() as td:
+            dest_mac = Path(td) / "saved_packet.zip"
+            dest_win = Path(td) / "saved_workpapers.xlsx"
+            dialog_calls = []
+
+            class _DialogWindow:
+                def __init__(self, return_val, current_url="http://127.0.0.1:18742/"):
+                    self.return_val = return_val
+                    self.current_url = current_url
+                    self.destroyed = False
+
+                def get_current_url(self):
+                    return self.current_url
+
+                def create_file_dialog(self, dialog_type, **kwargs):
+                    dialog_calls.append((dialog_type, kwargs))
+                    return self.return_val
+
+                def destroy(self):
+                    self.destroyed = True
+
+            # 0a. Missing or wrong session token rejected BEFORE opening dialog
+            api._attach_window(_DialogWindow(str(dest_mac)))
+            no_tok = api.save_base64_file("packet.zip", b64_zip, "")
+            self.assertFalse(no_tok["ok"])
+            self.assertIn("token", no_tok["error"].lower())
+            bad_tok = api.save_base64_file("packet.zip", b64_zip, "wrong-token")
+            self.assertFalse(bad_tok["ok"])
+            bad_quit = api.quit_app("wrong-token")
+            self.assertFalse(bad_quit["ok"])
+            self.assertEqual(dialog_calls, [])
+
+            # 0b. Non-loopback or wrong-port WebView origin rejected BEFORE opening dialog
+            for evil_url in ("https://evil.example/", "http://127.0.0.1:9999/", "file:///etc/passwd", None):
+                api._attach_window(_DialogWindow(str(dest_mac), current_url=evil_url))
+                bad_orig = api.save_base64_file("packet.zip", b64_zip, secret_tok)
+                self.assertFalse(bad_orig["ok"], f"Origin {evil_url!r} should be rejected")
+                self.assertIn("origin", bad_orig["error"].lower())
+                bad_orig_quit = api.quit_app(secret_tok)
+                self.assertFalse(bad_orig_quit["ok"])
+            self.assertEqual(dialog_calls, [])
+
+            # 1. Invalid base64 rejected BEFORE opening dialog
+            api._attach_window(_DialogWindow(str(dest_mac)))
+            bad_b64 = api.save_base64_file("packet.zip", "!!!not-valid-base64!!!", secret_tok)
+            self.assertFalse(bad_b64["ok"])
+            self.assertEqual(dialog_calls, [])
+
+            # 2. Oversized payload rejected BEFORE opening dialog
+            too_big = api.save_base64_file("big.zip", base64.b64encode(b"x" * 2048).decode("ascii"), secret_tok)
+            self.assertFalse(too_big["ok"])
+            self.assertEqual(dialog_calls, [])
+
+            # 3. Valid macOS string dialog return writes exact bytes with 0600 on POSIX
+            res_mac = api.save_base64_file("../sneaky/packet.zip", b64_zip, secret_tok)
+            self.assertTrue(res_mac["ok"])
+            self.assertTrue(res_mac["saved"])
+            self.assertFalse(res_mac["cancelled"])
+            self.assertEqual(res_mac["bytes"], len(raw_zip))
+            self.assertEqual(dest_mac.read_bytes(), raw_zip)
+            self.assertEqual(dialog_calls[-1][0], 30)
+            self.assertEqual(dialog_calls[-1][1]["save_filename"], "packet.zip")
+            if os.name == "posix":
+                self.assertEqual(stat.S_IMODE(dest_mac.stat().st_mode), 0o600)
+
+            # 4. Valid Windows tuple dialog return via `save_file` alias
+            raw_xlsx = b"PK\x03\x04localcpa-test-xlsx"
+            api._attach_window(_DialogWindow((str(dest_win),)))
+            res_win = api.save_file("workpapers.xlsx", base64.b64encode(raw_xlsx).decode("ascii"), secret_tok)
+            self.assertTrue(res_win["ok"])
+            self.assertTrue(res_win["saved"])
+            self.assertEqual(dest_win.read_bytes(), raw_xlsx)
+
+            # 5. Directory destination rejected cleanly
+            api._attach_window(_DialogWindow(td))
+            res_dir = api.save_base64_file("packet.zip", b64_zip, secret_tok)
+            self.assertFalse(res_dir["ok"])
+            self.assertIn("directory", res_dir["error"].lower())
+
+            # 6. User cancels Save dialog (None or empty tuple)
+            api._attach_window(_DialogWindow(None))
+            res_cancel = api.save_base64_file("packet.zip", b64_zip, secret_tok)
+            self.assertTrue(res_cancel["ok"])
+            self.assertFalse(res_cancel["saved"])
+            self.assertTrue(res_cancel["cancelled"])
+
+            # 7. Valid quit_app with token + origin succeeds
+            quit_win = _DialogWindow(None)
+            api._attach_window(quit_win)
+            res_quit = api.quit_app(secret_tok)
+            self.assertTrue(res_quit["ok"])
+            self.assertTrue(res_quit["quitting"])
 
 
 if __name__ == "__main__":

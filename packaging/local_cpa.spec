@@ -42,6 +42,7 @@ datas = [
     (str(PKG / "prompts"), "local_cpa/prompts"),
     (str(PKG / "merchant_pack.json"), "local_cpa"),
 ]
+binaries = []
 
 excludes = [
     "tkinter",
@@ -82,10 +83,53 @@ hiddenimports = [
     "local_cpa.workbook_audit",
 ]
 
+# Optional native desktop window backend (pywebview) — strictly build-time optional.
+# When absent, LocalCPA builds cleanly and falls back to the system web browser.
+if importlib.util.find_spec("webview") is not None:
+    from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+
+    datas += collect_data_files("webview", subdir="js")
+    if sys.platform == "win32":
+        datas += collect_data_files("webview", subdir="lib")
+        binaries += collect_dynamic_libs("webview")
+
+    _webview_candidates = [
+        "webview",
+        "webview.dom",
+        "webview.platforms",
+        "bottle",
+        "proxy_tools",
+    ]
+    if sys.platform == "darwin":
+        _webview_candidates += [
+            "webview.platforms.cocoa",
+            "objc",
+            "Foundation",
+            "AppKit",
+            "WebKit",
+            "Quartz",
+            "Security",
+            "UniformTypeIdentifiers",
+            "PyObjCTools",
+            "PyObjCTools.AppHelper",
+        ]
+    elif sys.platform == "win32":
+        _webview_candidates += [
+            "webview.platforms.edgechromium",
+            "webview.platforms.winforms",
+            "webview.platforms.win32",
+            "clr",
+            "clr_loader",
+            "pythonnet",
+        ]
+    for _mod in _webview_candidates:
+        if importlib.util.find_spec(_mod) is not None:
+            hiddenimports.append(_mod)
+
 a = Analysis(  # noqa: F821
     [str(ROOT / "packaging" / "desktop_launcher.py")],
     pathex=[str(SRC)],
-    binaries=[],
+    binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],

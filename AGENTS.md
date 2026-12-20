@@ -23,10 +23,16 @@ This file captures the strategic positioning, architectural invariants, and comp
 5. **Preserve within-statement repeat vs. cross-batch duplicate separation:** Both `src/local_cpa/intake.py` (`audit_bank_csv`) and `src/local_cpa/smb_intake.py` (`import_bank_csv`) separate legitimate same-day repeat charges (`duplicate_ordinal` / `within_batch_repeat`, non-blocking) from cross-batch duplicates (`cross_batch_duplicate`, excluded) so `opening + Σ == closing` `$0.00` tie-outs never deadlock draft posting.
 6. **Small-model (`4B–8B`) ergonomics:** Keep `SMB_ASK_TOOLS` (`src/local_cpa/smb_chat_tools.py`) compact (`<= 8` read-only tools, `<900` schema tokens, `slug`/`db_path` bound server-side) and preserve Ollama native `/api/chat` (`think: false`, `"reason"` ordered before `"choice"` in `classifier.py`) so 16 GB laptops run accurately in seconds.
 
-## 3. Verification
+## 3. Verification & Desktop Deployment Standard
 
 Run the full test suite before finishing any code change:
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
+
+Before releasing any desktop packaging, Web UI, onboarding, or MCP/CLI update, also run the modular verification scripts in `deployments/` (see `deployments/README.md`):
+
+1. **macOS native `.app` smoke test:** `deployments/test_macos_app.sh`
+2. **Pre-release Windows CI build:** `deployments/fetch_ci_desktop_artifacts.sh --trigger --ref <branch>`
+3. **Zero-Python Windows 11 VM verification (UTM):** `deployments/test_windows_utm.sh <path-to-LocalCPA-Setup.exe> --require-native --launch-gui`
