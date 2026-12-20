@@ -41,12 +41,13 @@ Before the user uploads or points you at **any** real client file (bank statemen
 Many first-time users open `claude.ai` or `chatgpt.com` in Chrome and wonder why nothing saves to their PC or why Python/LocalCPA isn't found.
 
 Run a live self-check right now:
+0. **If you are a web chat (`claude.ai`, `chatgpt.com`, `grok.com`, `gemini.google.com`):** you cannot connect to LocalCPA on the user's PC — say so immediately, route them to the standalone desktop app below, and never ask them to upload client files into web chat.
 1. Check whether `local-cpa` MCP tools (e.g., `split_1099b_statement`, `smb_list_workspaces`, `calc_schedule_se`) are actually available in your current session.
 2. **If NO LocalCPA tools are visible:** Stop immediately and tell the user clearly:
    > *"I am currently running in **cloud-only mode** — I am NOT connected to LocalCPA on your computer yet. Don't upload real client files here."*
    Then guide them to the right path:
-   - **Easiest (zero terminal, zero Python, 100% offline):** Download the LocalCPA Desktop App (`LocalCPA-Setup.exe` on Windows or `LocalCPA.dmg` on Mac) from GitHub Releases and double-click it. It opens right in their browser offline, and includes a 1-click **"Setup & Connections"** button to connect Claude Desktop automatically.
-   - **Already have LocalCPA installed?** Open LocalCPA's browser app → click **Setup & Connections** → click **Connect Claude Desktop** (which automatically handles Windows Store/MSIX vs. standard install paths), then **right-click Claude in the Windows system tray (bottom-right `^` arrow) → Quit**, and reopen Claude Desktop.
+   - **Easiest (zero terminal, zero Python, 100% offline):** Download the LocalCPA Desktop App from [GitHub Releases (Latest)](https://github.com/mfzeidan/localcpa/releases/latest) (`LocalCPA-Setup-<version>-win64.exe` on Windows 10/11 or `LocalCPA-<version>-macos-arm64.dmg` on Mac with Apple chip M1+) and double-click to install. It opens in its own private window, fully offline, and includes a 1-click **"Setup & Connections"** button to connect Claude Desktop automatically. A first-launch security warning is expected because the free app is not code-signed yet — see [Troubleshooting First Launch](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).
+   - **Already have LocalCPA installed?** Open the LocalCPA app → click **Setup & Connections** → click **Connect Claude Desktop** (which automatically handles Windows Store/MSIX vs. standard install paths), then **right-click Claude in the Windows system tray (bottom-right `^` arrow) → Quit**, and reopen Claude Desktop.
 3. **If LocalCPA tools ARE visible:** Confirm the connection by listing workspaces (`smb_list_workspaces` or checking `localcpa doctor`) and showing the user the exact folder path on their PC where files are stored.
 
 ---
@@ -64,7 +65,7 @@ Before working with real data, check and explain these three rules:
      This creates a safe, locked sandbox folder (`.claude/settings.json`) that auto-allows **only** LocalCPA's tools while blocking shell execution (`Bash`), arbitrary file writes, and web access.
 2. **NEVER store LocalCPA client vaults inside OneDrive, Dropbox, Google Drive, or iCloud.**
    - Windows 11 auto-syncs `Desktop` and `Documents` to OneDrive by default. Putting SQLite books inside OneDrive both **silently uploads client books to the cloud** and **corrupts SQLite database files**.
-   - Keep `LOCAL_CPA_HOME` in a non-synced local folder (default `%USERPROFILE%\.local-cpa`, e.g., `C:\Users\<Name>\.local-cpa`). Run `localcpa doctor` (or click **Setup & Connections** in the LocalCPA Web UI) to verify zero cloud-sync warning.
+   - Keep `LOCAL_CPA_HOME` in a non-synced local folder (default `%USERPROFILE%\.local-cpa`, e.g., `C:\Users\<Name>\.local-cpa`). Click **Setup & Connections** in the LocalCPA app (or run `localcpa doctor` from a terminal) to verify zero cloud-sync warning.
 3. **Never do accounting math in chat prose — always export real files.**
    - Always invoke LocalCPA's exact-cent tools (`split_1099b_statement`, `smb_import_feed`, `smb_reconcile_preview`, `calc_*`) and save real Excel workpapers (`.xlsx`) or CPA `.zip` binders to disk rather than leaving numbers in temporary chat artifacts.
 
@@ -77,7 +78,7 @@ Walk every first-time user through a quick practice run on **fake data** before 
 - **For Bookkeeping / Write-Up:**
   1. Load the built-in fake client: **Apex Plumbing & Drain LLC** (`smb_create_workspace(seed_demo=true)` or click **Load Sample Client** in LocalCPA Web UI).
   2. Show them: (a) `$0.00` bank tie-out, (b) 2–3 flagged review items, and (c) exporting the **Excel workpaper (`10_WORKPAPERS.xlsx`)** and **`.zip` CPA binder** so they can open it in real Microsoft Excel and see the exact folder on their PC.
-- **For Consolidated 1099-B Splitting (Schedule D vs. Form 8949):**
+- **For Consolidated 1099-B Splitting (Schedule D vs. Form 8949)** *(Claude Desktop / Claude Code users only — the desktop app has no 1099-B screen yet)*:
   1. Run `split_1099b_statement` on 3 sample lots (one clean Box A covered lot → Schedule D Line 1a, one wash-sale lot → Form 8949 Box A, one non-covered lot → Form 8949 Box E).
   2. Show how LocalCPA proves a `$0.00` tie-out and exports a standardized 4-tab Excel workbook (`export_1099b_workpaper` or `localcpa 1099b split ... --out ...`).
 
@@ -85,6 +86,7 @@ Walk every first-time user through a quick practice run on **fake data** before 
 
 ## Quick Troubleshooting Checklist (Plain English)
 
-- **"Claude says Python isn't installed / `uvx` not found":** Either they are in Claude Web (`claude.ai` — cloud container, not their PC) OR Python isn't installed on Windows. Solution: Use the standalone **LocalCPA Desktop Installer** (zero Python needed) or install `uv` from `docs.astral.sh/uv`.
+- **"Windows says 'Windows protected your PC' / Mac says 'Apple could not verify LocalCPA'":** Expected because the free open-source app is not code-signed yet. On Windows click **More info → Run anyway**; on Mac drag LocalCPA into **Applications**, open it, then go to **System Settings → Privacy & Security → Open Anyway**. Full steps: [Troubleshooting First Launch](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).
+- **"Claude says Python isn't installed / `uvx` not found":** Either they are in Claude Web (`claude.ai` — cloud container, not their PC) OR Python isn't installed on Windows. Solution: Use the standalone **LocalCPA Desktop Installer** from [GitHub Releases (Latest)](https://github.com/mfzeidan/localcpa/releases/latest) (zero Python needed) (developers only: `uv` from `docs.astral.sh/uv`).
 - **"I connected Claude Desktop, but I don't see LocalCPA tools":** On Windows, clicking the red `X` only minimizes Claude Desktop to the taskbar tray. Right-click the Claude icon in the bottom-right system tray (`^`) → **Quit**, then reopen Claude Desktop. Also verify via LocalCPA's **Setup & Connections** modal (handles Windows Store/MSIX vs. standard config folder automatically).
 - **"Where did my Excel file go?":** Tell the user the exact full Windows/Mac file path (e.g., `C:\Users\<Name>\.local-cpa\exports\1099b\client_2025_1099b_split.xlsx`) so they can double-click it directly in File Explorer / Finder.

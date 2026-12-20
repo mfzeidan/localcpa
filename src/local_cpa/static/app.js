@@ -254,14 +254,20 @@
   }
 
   function showBanner(msg, kind = "info") {
-    const el = $("global-banner");
-    el.className = "banner banner-" + kind;
-    el.textContent = msg;
-    el.classList.remove("hidden");
+    ["global-banner", "agent-banner"].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.className = "banner banner-" + kind + (id === "agent-banner" ? " mb-10" : "");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    });
   }
 
   function hideBanner() {
-    $("global-banner").classList.add("hidden");
+    ["global-banner", "agent-banner"].forEach((id) => {
+      const el = $(id);
+      if (el) el.classList.add("hidden");
+    });
   }
 
   function setInlineError(id, msg) {
@@ -447,7 +453,7 @@
     if (scopeBadge) {
       if (hasClient) {
         scopeBadge.className = "badge-ok";
-        scopeBadge.textContent = "Scope: 7-Tool Read-Only SMB Ask (" + STATE.activeSlug + ")";
+        scopeBadge.textContent = "Scope: 8-Tool Read-Only SMB Ask (" + STATE.activeSlug + ")";
       } else {
         scopeBadge.className = "badge-info";
         scopeBadge.textContent = "Scope: Institutional / Firm View (click a demo chip to auto-load Apex Plumbing)";
@@ -1653,8 +1659,8 @@
       const nr = (res.counts_by_status && res.counts_by_status.needs_review) || 0;
       const ask = (res.counts_by_status && res.counts_by_status.ask_client) || 0;
       showBanner(
-        "Loaded '" + res.display_name + "' (" + res.batches_imported + " Q1–Q4 statements tied to $0.00, " +
-        res.posted_txns + " core txns posted, " + nr + " needs_review & " + ask + " ask_client ready on Tab 2).",
+        "Loaded the fake sample client '" + res.display_name + "': " +
+        res.batches_imported + " statements tied out to $0.00, and " + (nr + ask) + " items are waiting for your decision.",
         "ok"
       );
     } catch (err) {
@@ -1696,14 +1702,26 @@
       txt.innerHTML =
         "<strong>Local Ollama is online, but no models are pulled yet.</strong> " +
         "Run <code>ollama pull qwen3:8b</code> (or <code>ollama pull qwen3:4b</code> for lighter laptops) to enable Local AI Classification &amp; Ask. " +
-        "<em>Tier 0 Deterministic mode (CSV tie-outs, guardrails, Schedule C, 1099-NEC, 1040-ES) works 100% right now without AI.</em>";
+        "<em>Exact Math Mode (CSV tie-outs, guardrails, Schedule C, 1099-NEC, 1040-ES) works 100% right now without AI.</em>";
     } else {
       txt.innerHTML =
         "<strong>Optional Local AI not detected on localhost.</strong> " +
         "Install Ollama and run <code>ollama pull qwen3:8b</code> (or <code>ollama pull qwen3:4b</code>) for private offline AI. " +
-        "<em>Tier 0 Deterministic mode works immediately without AI.</em>";
+        "<em>Exact Math Mode works immediately without AI.</em>";
     }
     bar.classList.remove("hidden");
+  }
+
+  function applyLocalAiAvailability(ready) {
+    const hint = $("ag-ask-offline-hint");
+    if (hint) hint.classList.toggle("hidden", Boolean(ready));
+    ["ag-ask-send", "ag-ask-input", "ag-btn-ai-classify"].forEach((id) => {
+      const el = $(id);
+      if (el) el.disabled = !ready;
+    });
+    document.querySelectorAll(".ag-chip").forEach((chip) => {
+      chip.disabled = !ready;
+    });
   }
 
   async function detectLlms() {
@@ -1749,6 +1767,7 @@
           pill.className = "pill pill-ok";
           pill.textContent = "Local AI Ready: " + bestModel;
           renderOnboardingBar("ready");
+          applyLocalAiAvailability(true);
         } else {
           const names = endpoints.map((e) => e.name).join(", ");
           el.innerHTML =
@@ -1757,15 +1776,17 @@
           pill.className = "pill pill-warn";
           pill.textContent = "Local AI: Pull Model";
           renderOnboardingBar("ollama_no_models");
+          applyLocalAiAvailability(false);
         }
       } else {
-        el.textContent = "No local LLM detected on localhost yet (Tier 0 deterministic workbench works 100% without an LLM).";
+        el.textContent = "No local LLM detected on localhost yet (Exact Math Mode works 100% without an LLM).";
         pill.className = "pill pill-neutral";
-        pill.textContent = "Tier 0: Deterministic";
+        pill.textContent = "Exact Math Mode (No AI Needed)";
         renderOnboardingBar("offline");
+        applyLocalAiAvailability(false);
       }
     } catch (_err) {
-      // Non-fatal
+      applyLocalAiAvailability(false);
     }
   }
 
@@ -3657,15 +3678,16 @@
         ? '<div class="banner banner-err mt-10">' + esc(doc.cloud_sync_warning) + "</div>"
         : '<div class="banner banner-ok mt-10">Local Vault Safe: <code>' + esc(doc.data_dir) + "</code> (not inside OneDrive/Dropbox/iCloud)</div>";
       const pdfBadge = doc.pdf_intake_installed
-        ? "Ready (MIT pdfplumber installed)"
-        : "CSV Ready · Bank PDFs require optional pdfplumber";
+        ? "Ready (built in)"
+        : "CSV ready · bank PDF statements need the optional PDF add-on";
       const llmCount = (doc.local_llms || []).length;
       const llmBadge = llmCount > 0
         ? "Online (" + esc(doc.local_llms.map((x) => x.name).join(", ")) + ")"
-        : "Not running (Tier 0 works 100% offline without AI; optional Ollama supported)";
+        : "Not installed (optional — everything works without AI)";
       sumEl.innerHTML =
-        "<p><strong>Version:</strong> v" + esc(doc.version) + " · <strong>PDF Intake:</strong> " + esc(pdfBadge) + " · <strong>Offline Local AI:</strong> " + llmBadge + "</p>" +
+        "<p><strong>Version:</strong> v" + esc(doc.version) + " · <strong>Bank PDF Statements:</strong> " + esc(pdfBadge) + " · <strong>Offline Local AI:</strong> " + llmBadge + "</p>" +
         syncHtml +
+        (doc.app_location_warning ? '<div class="banner banner-warn mt-10">' + esc(doc.app_location_warning) + "</div>" : "") +
         (doc.windows_ntfs_notice ? '<p class="hint mt-10">' + esc(doc.windows_ntfs_notice) + "</p>" : "");
 
       const cd = doc.claude_desktop || {};
@@ -3678,7 +3700,7 @@
           ? "Claude Desktop detected" + msixTag + " & LocalCPA connector is already configured at: " + cd.active_config_path
           : cd.installed
             ? "Claude Desktop detected" + msixTag + " (config: " + cd.active_config_path + "). Click below to wire all 72 LocalCPA tools automatically."
-            : "Claude Desktop app not detected on this PC yet. Download Claude Desktop first — or skip Claude and work 100% offline right here.";
+            : "Claude Desktop app not detected on this PC yet. Download it from claude.ai/download — or skip Claude and work 100% offline right here.";
         claudeEl.textContent = statusTxt + conflictNote + (cd.stale_command_warning ? " WARNING: " + cd.stale_command_warning : "");
       }
       const btnStop = $("btn-stop-server");

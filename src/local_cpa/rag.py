@@ -208,7 +208,8 @@ def _chmod_0600(path: Path) -> None:
 
 
 def _open_rag_ro(path: Path) -> sqlite3.Connection:
-    uri = f"file:{urllib.parse.quote(str(path.resolve()), safe='/:\\')}?mode=ro"
+    quoted = urllib.parse.quote(str(path.resolve()), safe="/:\\")
+    uri = f"file:{quoted}?mode=ro"
     return sqlite3.connect(uri, uri=True)
 
 

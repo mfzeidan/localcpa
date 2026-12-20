@@ -1,5 +1,7 @@
 # AGENTS.md — LocalCPA Engineering & Product Guide
 
+> **End users / AI assistants helping an accountant use LocalCPA:** follow the "For AI assistants" block at the top of `README.md` (desktop app first). This file is for maintainers developing LocalCPA.
+
 This file captures the strategic positioning, architectural invariants, and competitive guardrails for agents working in this repository.
 
 ## 1. Strategic Positioning (What to Build vs. What Not to Build)

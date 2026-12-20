@@ -62,8 +62,9 @@ Use this skill when a business owner or bookkeeper wants to run a full monthly o
 # Install LocalCPA agent skills via skills.sh:
 npx skills add mfzeidan/localcpa
 
-# Or install the Claude Code plugin (72-tool stdio MCP server + skills):
-/plugin install localcpa --marketplace mfzeidan/localcpa
+# Or install the Claude Code plugin (72-tool stdio MCP server + skills; requires uv):
+/plugin marketplace add mfzeidan/localcpa
+/plugin install localcpa@localcpa
 
 # Run stdio MCP server directly (72 tools, or use --profile smb-agent for the 25 close tools):
 uvx localcpa mcp --profile full

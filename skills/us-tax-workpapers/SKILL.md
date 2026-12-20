@@ -65,8 +65,9 @@ localcpa calc run calc_qbi_199a --json '{"qbi": 150000, "taxable_income_before_q
 # Install LocalCPA agent skills via skills.sh:
 npx skills add mfzeidan/localcpa
 
-# Or install the Claude Code plugin (72-tool stdio MCP server + skills):
-/plugin install localcpa --marketplace mfzeidan/localcpa
+# Or install the Claude Code plugin (72-tool stdio MCP server + skills; requires uv):
+/plugin marketplace add mfzeidan/localcpa
+/plugin install localcpa@localcpa
 
 # Run stdio MCP server directly:
 uvx localcpa mcp --profile full   # Workpapers + 2025/2026 tax calculators & 1099-B (72 tools)

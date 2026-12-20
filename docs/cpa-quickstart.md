@@ -20,7 +20,7 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 
 > **Critical `IRC § 7216` / `§ 6713` Rule for Paid Preparers:**  
 > Under `Treas. Reg. § 301.7216-1(b)(5)`, sending identifiable client Tax Return Information (bank statements, 1099s, W-9s, K-1s, trial balances) to **any** cloud AI (Claude, ChatGPT, or Grok — even via a local CLI!) is a third-party disclosure requiring **standalone signed written taxpayer consent (`Rev. Proc. 2013-14`)**.  
-> - **Want zero cloud consent headaches?** Use **Track 1 (LocalCPA Offline App)** — zero AI is required for `$0.00` bank tie-outs, review queues, 1099-B splitting, and Excel/zip workpapers.  
+> - **Want zero cloud consent headaches?** Use **Track 1 (LocalCPA Offline App)** — zero AI is required for `$0.00` bank tie-outs, review queues, and Excel/.zip workpapers.  
 > - **Closing your own company's books (not a paid preparer)?** `IRC § 7216` does not restrict your own business data, though local-only mode is still more private.
 
 ---
@@ -42,7 +42,9 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 1. **Install LocalCPA:**
    - **Windows / Mac Desktop App (Zero Python, Zero Terminal, No GitHub Account Required):** Download the latest installer from **[GitHub Releases (Latest)](https://github.com/mfzeidan/localcpa/releases/latest)**:
      - **Windows 10/11:** `LocalCPA-Setup-*-win64.exe` (standard per-user installer — no admin prompt needed)
-     - **Mac:** `LocalCPA-*-macos-*.dmg` (open and drag **LocalCPA** into Applications)
+     - **Mac with Apple chip (M1 or newer):** `LocalCPA-*-macos-arm64.dmg` (open it and drag **LocalCPA** into Applications, then open it from Applications)
+     - Intel Macs are not supported by the desktop app yet.
+   - Seeing a security warning on first launch? That's expected — see [Troubleshooting First Launch](#troubleshooting-first-launch).
    - *(Or if you already have Python / `uv` installed: run `uvx localcpa web` or `pip install localcpa && localcpa web`.)*
 2. **Run the 3-Minute Fake Client Test Drive (Before Any Real Client Data):**
    - Double-click **LocalCPA** — it opens in a native desktop app window with a green **`Offline · On This PC Only`** badge (unplug Wi-Fi and it still works).
@@ -57,7 +59,7 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 *Best for users who already pay for Claude Desktop and want conversational Q&A + standardized Excel workpapers (use synthetic data first, or ensure `Rev. Proc. 2013-14` consent for live client files).*
 
 1. Install **LocalCPA** (Track 1) and install the official **[Claude Desktop app](https://claude.ai/download)** — **not** `claude.ai` in Chrome.
-2. Open LocalCPA in your browser → click **Setup & Connections** in the top bar → check the `IRC § 7216` acknowledgement box → click **Connect Claude Desktop**.
+2. Open the LocalCPA app → click **Setup & Connections** in the top bar → check the `IRC § 7216` acknowledgement box → click **Connect Claude Desktop**.
    - LocalCPA automatically detects both standard Windows installs (`%APPDATA%\Claude`) and Microsoft Store / MSIX installs (`LocalCache\Roaming\Claude`) and wires all 72 tools cleanly (zero manual JSON editing!).
    - *(Upstream reference if you want to inspect Anthropic's connector docs: [Model Context Protocol User Quickstart](https://modelcontextprotocol.io/quickstart/user).)*
 3. **Crucial Windows Step:** Clicking the `X` on Claude Desktop only minimizes it to the taskbar tray. **Right-click the Claude icon in the bottom-right Windows System Tray (`^`) → Quit**, then reopen Claude Desktop.
@@ -83,6 +85,48 @@ This creates a dedicated sandbox directory with `.mcp.json` (draft-only default)
 
 ## 4. Three Firm Safety Rules (Red Box)
 
-1. **Test on fake data first:** Always run the 3-minute **Apex Plumbing Demo** (or 3 fake 1099-B lots) before touching a real client's statements.
+1. **Test on fake data first:** Always run the 3-minute **Apex Plumbing Demo** before touching a real client's statements.
 2. **Keep LocalCPA out of OneDrive / Dropbox / Google Drive:** Windows 11 auto-syncs `Desktop` and `Documents` to OneDrive. Storing SQLite client vaults inside a cloud-synced folder both leaks client data to the cloud and corrupts SQLite files. Keep data in the default non-synced local folder (`C:\Users\<YourName>\.local-cpa`) and check **Setup & Connections** (or `localcpa doctor`) for a green check.
 3. **Verify `$0.00` tie-outs every time:** Never trust mental math from any AI chat. LocalCPA's deterministic engine proves `$0.00` tie-outs on bank statements and consolidated 1099-Bs and refuses to hide variances.
+
+---
+
+## Troubleshooting First Launch
+
+### Why do I see a security warning?
+LocalCPA is free, open-source software that is not yet code-signed by Apple or Microsoft (signing requires an annual certificate). The warning is about an **unverified publisher**, not malware detected in the file. For extra assurance, you can compare the file's SHA-256 fingerprint against `SHA256SUMS.txt` on the same Releases page (see [Verify your download](#verify-your-download-optional) below).
+
+### Windows
+1. **Browser says "isn't commonly downloaded" (Edge):** hover the download → **…** → **Keep** → **Show more** → **Keep anyway**. (Chrome: click **Keep**.)
+2. **"Windows protected your PC" (blue box):** click **More info** → **Run anyway**.
+3. **"Smart App Control blocked…" or no "Run anyway" button:** your PC (or your firm's IT policy) blocks unsigned apps. Do **not** disable security settings on a firm PC — ask IT to allow `%LOCALAPPDATA%\Programs\LocalCPA\LocalCPA.exe`, or try on another computer.
+4. **Antivirus quarantined a file / "LocalCPA-mcp.exe is missing":** restore it from **Windows Security → Protection history**, or reinstall LocalCPA.
+5. **Windows 10 opens LocalCPA in Chrome or Edge instead of its own window:** normal on PCs without Microsoft Edge WebView2 installed — everything works the same.
+
+### Mac
+1. **Which Mac do I have?** Open the Apple menu → **About This Mac**. If it says **Chip: Apple M1 / M2 / M3 / M4**, download `LocalCPA-*-macos-arm64.dmg`. If it says **Processor: Intel**, the desktop app does not support Intel Macs yet (developers can run `uvx localcpa web` instead).
+2. **Install:** open the `.dmg` and drag **LocalCPA** into **Applications**. If the disk window has no Applications shortcut, open a new Finder window (`Cmd+N`) → **Applications** and drag it there. Eject the disk image, then open LocalCPA **from Applications** (not from the disk image or Downloads — otherwise the Claude Desktop connection breaks after a restart).
+3. **"Apple could not verify 'LocalCPA' is free of malware":** click **Done** → open **System Settings → Privacy & Security** → scroll down to *"LocalCPA was blocked…"* → click **Open Anyway** → enter your Mac password → **Open Anyway**. You only do this once. *(macOS 14 and earlier: Control-click LocalCPA in Applications → **Open** → **Open**.)*
+4. **"LocalCPA is damaged and can't be opened":** this is the same unsigned-app check worded confusingly by macOS. Delete the copy, re-download from Releases using Safari or Chrome, and repeat step 3. If it persists and you're comfortable with Terminal: `xattr -dr com.apple.quarantine /Applications/LocalCPA.app`.
+
+### Verify your download (optional)
+- **Windows PowerShell:** `Get-FileHash $HOME\Downloads\LocalCPA-Setup-<version>-win64.exe`
+- **Mac Terminal:** `shasum -a 256 ~/Downloads/LocalCPA-<version>-macos-arm64.dmg`
+- Confirm the output matches the corresponding line in `SHA256SUMS.txt` on the Releases page.
+
+### Where is my data?
+All client books live in a private folder on your computer:
+- **Windows:** `C:\Users\<you>\.local-cpa`
+- **Mac:** `/Users/<you>/.local-cpa` *(hidden folder; in Finder press `Cmd+Shift+.` to reveal it)*
+
+Click **Setup & Connections** inside LocalCPA to see the exact path and confirm a green check. **Keep this folder out of OneDrive, Dropbox, iCloud, and Google Drive** — cloud syncing both uploads client data off your machine and can corrupt SQLite ledger files.
+
+### Quit, update, uninstall
+- **Quit:** close the LocalCPA window (on Mac, `Cmd+Q`). If LocalCPA opened in a browser tab, click **Stop LocalCPA** in the top bar.
+- **Update:** download and run the newer Windows installer, or drag the newer Mac app into **Applications** to replace the old one. Your client data in `.local-cpa` is kept.
+- **Uninstall:** Windows → **Settings → Apps → Installed apps → LocalCPA → Uninstall**. Mac → drag **LocalCPA** from **Applications** to the Trash. Uninstalling does **not** delete `.local-cpa` (delete that folder manually if you want to erase client data). If you connected Claude Desktop, also remove the `local-cpa` entry from Claude Desktop's settings.
+
+### Claude Desktop doesn't show LocalCPA
+- Fully quit Claude Desktop (**Windows:** right-click the Claude icon in the bottom-right system tray `^` → **Quit**; **Mac:** `Cmd+Q`) and reopen it.
+- Click **Setup & Connections → Re-Check** in LocalCPA to confirm it says the connector is configured.
+- `claude.ai` in a web browser can never connect to LocalCPA — only the installed **Claude Desktop** app can.

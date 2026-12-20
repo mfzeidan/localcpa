@@ -209,6 +209,24 @@ def detect_local_llm_endpoints(
     return found
 
 
+def macos_app_location_warning() -> Optional[str]:
+    """
+    Detect when a frozen macOS LocalCPA.app is running from App Translocation or a mounted DMG
+    volume (`/Volumes/`), where wiring an absolute MCP path into Claude Desktop would break
+    after eject or reboot.
+    """
+    if not getattr(sys, "frozen", False) or platform.system() != "Darwin":
+        return None
+    s = str(Path(sys.executable))
+    if "/AppTranslocation/" in s or s.startswith("/Volumes/"):
+        return (
+            "LocalCPA is running from a temporary location (the disk image or Downloads). "
+            "Quit LocalCPA, drag it into your Applications folder, open it from Applications, "
+            "then click Connect again — otherwise the Claude connection breaks after a restart."
+        )
+    return None
+
+
 def resolve_mcp_command(*, profile: str = "full", data_dir: Optional[Path] = None) -> Dict[str, Any]:
     """
     Return the most reliable command/args to launch localcpa-mcp (defaulting to `--profile full`
@@ -421,6 +439,10 @@ def configure_mcp_client(
     """
     entry = resolve_mcp_command(profile="full", data_dir=data_dir)
     c_norm = client.lower().strip()
+    if not dry_run and c_norm in {"claude", "claude-code", "cursor", "omp"}:
+        loc_warning = macos_app_location_warning()
+        if loc_warning:
+            raise RuntimeError(loc_warning)
     if c_norm == "print":
         return {
             "snippet": {"mcpServers": {"local-cpa": entry}},
@@ -604,9 +626,11 @@ def run_doctor(probe_llms: bool = True, *, data_dir: Optional[Path] = None) -> D
         ledger_info["chain"] = verify_chain(ledger_path)
 
     cloud_sync_warning = detect_cloud_sync_folder(eff_data_dir)
+    app_location_warning = macos_app_location_warning()
     windows_ntfs_notice = (
-        "Windows Notice: POSIX 0600 permissions do not restrict NTFS ACLs on shared Windows PCs. "
-        "Keep LOCAL_CPA_HOME in a user-private, non-OneDrive local folder."
+        "Shared Windows PC tip: your client books are stored in your private Windows user folder "
+        "(outside OneDrive). If other staff share this PC, make sure each person signs in to their "
+        "own password-protected Windows account."
         if platform.system() == "Windows"
         else None
     )
@@ -619,6 +643,7 @@ def run_doctor(probe_llms: bool = True, *, data_dir: Optional[Path] = None) -> D
         "platform": platform.platform(),
         "data_dir": str(eff_data_dir),
         "cloud_sync_warning": cloud_sync_warning,
+        "app_location_warning": app_location_warning,
         "windows_ntfs_notice": windows_ntfs_notice,
         "pdf_intake_installed": pdf_intake_ready,
         "pdf_rag_installed": pdf_rag_ready,

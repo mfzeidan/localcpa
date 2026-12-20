@@ -18,7 +18,10 @@ import subprocess
 import sys
 import tempfile
 import threading
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    tomllib = None  # type: ignore[assignment]
 import unittest
 import urllib.error
 import urllib.parse
@@ -837,12 +840,19 @@ class TestV03M6CLIAndPackaging(unittest.TestCase):
             self.assertIn("7216", proc.stderr)
 
     def test_pyproject_package_data_and_zero_core_dependencies(self):
-        data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-        self.assertEqual(data["project"]["dependencies"], [])
-        pkg_data = data["tool"]["setuptools"]["package-data"]["local_cpa"]
-        self.assertIn("merchant_pack.json", pkg_data)
-        self.assertIn("static/*", pkg_data)
-        self.assertIn("prompts/*.md", pkg_data)
+        raw = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        if tomllib is not None:
+            data = tomllib.loads(raw)
+            self.assertEqual(data["project"]["dependencies"], [])
+            pkg_data = data["tool"]["setuptools"]["package-data"]["local_cpa"]
+            self.assertIn("merchant_pack.json", pkg_data)
+            self.assertIn("static/*", pkg_data)
+            self.assertIn("prompts/*.md", pkg_data)
+        else:
+            self.assertRegex(raw, r"(?m)^dependencies\s*=\s*\[\s*\]\s*$")
+            self.assertIn('"merchant_pack.json"', raw)
+            self.assertIn('"static/*"', raw)
+            self.assertIn('"prompts/*.md"', raw)
 
 
 if __name__ == "__main__":

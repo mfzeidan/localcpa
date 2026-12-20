@@ -28,6 +28,12 @@ fi
 
 if [[ "${BUILD_DMG:-0}" == "1" ]]; then
   DMG_PATH="dist/LocalCPA-${APP_VERSION}-macos-${ARCH}.dmg"
-  hdiutil create -volname "LocalCPA" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
+  STAGE_DIR="dist/dmg-stage"
+  rm -rf "$STAGE_DIR"
+  mkdir -p "$STAGE_DIR"
+  cp -R "$APP_PATH" "$STAGE_DIR/"
+  ln -s /Applications "$STAGE_DIR/Applications"
+  hdiutil create -volname "LocalCPA" -srcfolder "$STAGE_DIR" -ov -format UDZO "$DMG_PATH"
+  rm -rf "$STAGE_DIR"
   shasum -a 256 "$DMG_PATH"
 fi

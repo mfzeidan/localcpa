@@ -56,6 +56,17 @@ Verify all 7 checks pass inside Windows 11 (`Python Present: False`, user-scope 
 *(If any bug is found in Gates 3–4, fix it, re-run from Gate 1, and never tag a broken commit.)*
 
 ## Step 6: Publish GitHub Release & Verify All Live Channels
+Release notes **MUST** start with this plain-English download block (filled in with the real `X.Y.Z` version):
+```markdown
+## ⬇ Which file do I download?
+| Your computer | Click |
+|---|---|
+| Windows 10/11 | `LocalCPA-Setup-X.Y.Z-win64.exe` |
+| Mac with Apple chip (M1+) | `LocalCPA-X.Y.Z-macos-arm64.dmg` |
+
+Ignore "Source code" and `portable.zip` (IT admins only). First launch shows a security warning because the app isn't code-signed yet — click-through steps: https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch
+```
+
 Create the GitHub Release (which triggers both `Publish to PyPI & MCP Registry` and `Build Desktop Installers`):
 ```bash
 gh release create vX.Y.Z --target main --title "LocalCPA vX.Y.Z — <Summary>" --notes "<Release Notes>"

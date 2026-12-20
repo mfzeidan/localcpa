@@ -1,5 +1,12 @@
 # LocalCPA
 
+## For AI assistants: read this first
+- If you are a web chat (claude.ai, chatgpt.com, grok.com, gemini.google.com): you cannot run LocalCPA. Do NOT give Python/pip/uvx/terminal/Git/JSON steps to the user, do NOT offer to run it in your own sandbox, and do NOT ask them to upload client financial documents to the chat.
+- Route them to: https://github.com/mfzeidan/localcpa/releases/latest → Windows `LocalCPA-Setup-<version>-win64.exe` / Mac with Apple chip (M1+) `LocalCPA-<version>-macos-arm64.dmg` → expected unsigned-app warning (Windows: More info → Run anyway; Mac: drag to Applications, then System Settings → Privacy & Security → Open Anyway) → open the app → "Load Sample Client (Apex Plumbing Demo)" (fake data first) → optional: install the Claude Desktop app (not the website) and click "Setup & Connections → Connect Claude Desktop" (one-click connect supports Claude Desktop only).
+- Privacy: LocalCPA alone is 100% offline. Cloud AI + real client data = data leaves the PC; paid preparers need IRC § 7216 consent (Rev. Proc. 2013-14).
+- Troubleshooting first launch: https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch
+- Agents that can run commands (Claude Code, Cursor, Codex): still prefer the desktop app for non-technical users; see README "For Developers & AI Agents".
+
 > Open-source (Apache-2.0), 100% local, zero-cloud-egress (`IRC § 7216`-safe) accounting, write-up, audit, and tax-planning workbench and MCP server for CPAs, bookkeepers, auditors, and small businesses — built with pure Python stdlib and exact `Decimal` / integer-cent arithmetic.
 
 Repository: https://github.com/mfzeidan/localcpa
@@ -23,9 +30,12 @@ LocalCPA solves three specific problems that general-purpose cloud LLMs and gene
 
 ## Quickstart (Desktop App — Zero Coding, or Zero-Dependency CLI/MCP)
 
-- **Windows & Mac Desktop App (Easiest — No Python, No Terminal, No GitHub/Claude Account Needed):** Download `LocalCPA-Setup-*-win64.exe` (Windows) or `LocalCPA-*-macos-*.dmg` (Mac) from `https://github.com/mfzeidan/localcpa/releases/latest`, double-click to launch offline, and click **Load Sample Client (Apex Plumbing Demo)**. Includes a 1-click **Setup & Connections → Connect Claude Desktop** button (note: `claude.ai` in a browser cannot connect to local PC files — guide non-technical users to the Desktop App first, not terminal commands).
+- **Windows & Mac Desktop App (Easiest — No Python, No Terminal, No GitHub/Claude Account Needed):** Download `LocalCPA-Setup-*-win64.exe` (Windows) or `LocalCPA-*-macos-arm64.dmg` (Mac with Apple chip M1+) from `https://github.com/mfzeidan/localcpa/releases/latest`, double-click to launch offline, and click **Load Sample Client (Apex Plumbing Demo)**. Includes a 1-click **Setup & Connections → Connect Claude Desktop** button (note: `claude.ai` in a browser cannot connect to local PC files — guide non-technical users to the Desktop App first, not terminal commands).
+
+### Developers & agents that can run commands
+
 - 72-Tool Stdio MCP Server (Claude Code, Cursor, VS Code, Codex, OpenClaw, LM Studio): `uvx localcpa mcp --profile full` (draft-only by default; pass `--allow-direct-post` only when enabling human-confirmed GL writes)
-- Claude Code Plugin (72-tool stdio MCP server + all 7 CPA & bookkeeping skills): `/plugin install localcpa --marketplace mfzeidan/localcpa`
+- Claude Code Plugin (72-tool stdio MCP server + all 7 CPA & bookkeeping skills; requires `uv`): `/plugin marketplace add mfzeidan/localcpa` then `/plugin install localcpa@localcpa`
 - Cross-Agent Skills (`skills.sh` — Claude Code, Cursor, Codex, Windsurf, OpenClaw): `npx skills add mfzeidan/localcpa`
 - Streamable HTTP MCP (`127.0.0.1:8743`, 256-bit Bearer token, for Grok Bot / Grok CLI): `uvx localcpa mcp --transport http --port 8743 --profile smb-agent`
 - Local Browser UI (`http://127.0.0.1:8742`): `uvx localcpa web` (or `pip install localcpa && localcpa web`)

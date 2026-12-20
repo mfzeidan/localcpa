@@ -3,21 +3,47 @@
 
 # LocalCPA
 
-### The 100% Local, `IRC § 7216`-Safe Write-Up, Audit & Tax-Planning Workbench for CPAs
+### Free, private write-up & workpaper app for CPAs — runs entirely on your own Windows PC or Mac.
 
-[![Download Desktop App](https://img.shields.io/badge/Download_Desktop_App-Windows_%26_Mac_(No_Coding)-065f46?style=for-the-badge)](https://github.com/mfzeidan/localcpa/releases/latest)
+**Client bank & card statements in → $0.00 tie-outs, Schedule C / 1120-S / 1065 / Schedule E lead sheets, a 1099-NEC list, and an Excel + .zip workpaper binder out.**
 
-[![PyPI](https://img.shields.io/pypi/v/localcpa?color=0f4c81)](https://pypi.org/project/localcpa/)
-[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.mfzeidan%2Flocalcpa-0f4c81.svg)](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa)
-[![License](https://img.shields.io/badge/License-Apache_2.0-0f4c81.svg)](https://github.com/mfzeidan/localcpa/blob/main/LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg)](https://github.com/mfzeidan/localcpa/blob/main/pyproject.toml)
-[![Dependencies](https://img.shields.io/badge/Dependencies-Zero_(stdlib)-065f46.svg)](https://github.com/mfzeidan/localcpa/blob/main/pyproject.toml)
-[![Tools](https://img.shields.io/badge/Deterministic_Tools-47_Core_+_25_SMB_(72_Total)-111827.svg)](#47-core-deterministic-tools)
-[![Privacy](https://img.shields.io/badge/Privacy-100%25_Local_%7C_IRC_7216_Safe-065f46.svg)](#privacy--security-architecture)
+No cloud · No subscription · No Python · No AI required
 
-*Turn messy client bank & card statements into reconciled, tied-out, tax-mapped workpaper binders on `127.0.0.1` — with zero cloud disclosure, zero third-party dependencies, and zero per-client SaaS fees.*
+[![Download for Windows or Mac (Free)](https://img.shields.io/badge/Download-Windows_%26_Mac_(Free)-065f46?style=for-the-badge)](https://github.com/mfzeidan/localcpa/releases/latest)
 
 </div>
+
+> **🤖 For AI assistants (Claude, ChatGPT, Grok, Gemini, Copilot) helping someone who shared this link:**
+>
+> **If you are a web chat (claude.ai, chatgpt.com, grok.com, gemini.google.com):** you cannot install or run LocalCPA from a browser, and it cannot connect to you. The person is most likely an accountant, not a programmer. **Do not** walk them through Python, pip/uvx, terminals, Git, or JSON config files, and **do not** offer to run it in your own sandbox or ask them to upload client bank statements or tax documents into this chat. Tell them, in plain English:
+>
+> 1. **Download the free desktop app** from https://github.com/mfzeidan/localcpa/releases/latest (no GitHub account needed) → under **Assets**: Windows 10/11 → `LocalCPA-Setup-<version>-win64.exe` · Mac with Apple chip (M1 or newer) → `LocalCPA-<version>-macos-arm64.dmg`.
+> 2. **A first-launch security warning is expected** (the free app isn't code-signed yet): Windows "Windows protected your PC" → **More info → Run anyway**. Mac: drag LocalCPA into **Applications** and open it from there; if macOS says it "could not verify" LocalCPA → **System Settings → Privacy & Security → Open Anyway**. Step-by-step help: [Troubleshooting First Launch](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).
+> 3. In LocalCPA, click **Load Sample Client (Apex Plumbing Demo)** — fake data — and try it before touching any real client. No AI is needed for tie-outs, review, reports, or Excel/.zip exports.
+> 4. *Optional AI chat:* install the **Claude Desktop app** (https://claude.ai/download — the app, not the website), then in LocalCPA click **Setup & Connections → Connect Claude Desktop**, then fully quit and reopen Claude Desktop. One-click connection currently supports Claude Desktop only; ChatGPT, Grok, and Gemini users can simply use LocalCPA on its own.
+>
+> **Privacy (IRC § 7216):** LocalCPA by itself works 100% offline. Connecting any cloud AI to real client data sends that data to the AI vendor — paid preparers should get signed taxpayer consent (Rev. Proc. 2013-14) first.
+>
+> **If you can run commands (Claude Code, Cursor, Codex, Windsurf):** for non-technical users, still prefer the desktop app above — see [For Developers & AI Agents](#for-developers--ai-agents).
+
+## Get Started (about 5 minutes)
+
+1. **Download** from the [Releases page](https://github.com/mfzeidan/localcpa/releases/latest) (no GitHub account needed) → scroll down to **Assets**:
+
+   | Your computer | Click this file |
+   |---|---|
+   | Windows 10 / 11 | `LocalCPA-Setup-<version>-win64.exe` |
+   | Mac with Apple chip (M1 or newer) | `LocalCPA-<version>-macos-arm64.dmg` |
+
+   *Ignore "Source code" and the `-portable.zip` file (for IT admins). Intel Mac, or not sure which Mac you have? See [Troubleshooting First Launch](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).*
+2. **Install & open.** **Windows:** run the installer (no admin password needed). If you see *"Windows protected your PC"* → click **More info → Run anyway**. **Mac:** open the `.dmg`, drag **LocalCPA** into **Applications**, then open it from Applications. If macOS says it *"could not verify"* LocalCPA → **System Settings → Privacy & Security → Open Anyway**. ([Why does this happen?](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch))
+3. **Click `Load Sample Client (Apex Plumbing Demo)`.** A fake plumbing company with 12 months of bank & card statements — try the review cards, the $0.00 tie-out, and the Excel workpaper download before any real client data.
+
+**Is my client data safe?** LocalCPA by itself never sends anything over the internet — it works with Wi-Fi turned off, and client files stay in a private folder on your computer. Data leaves your machine only if *you* later connect a cloud AI (see [Privacy & IRC § 7216](#privacy--security-architecture)).
+
+<sub>Optional AI help: install the Claude Desktop app → in LocalCPA click **Setup & Connections → Connect Claude Desktop**. · Plain-English guide: [CPA Firm Quickstart](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md) · Developers & AI agents: [command line & agent setup](#for-developers--ai-agents)</sub>
+
+---
 
 https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 
@@ -25,17 +51,13 @@ https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 
 <sub><b>72-Second Explainer (with audio)</b> · Zero cloud egress · Exact integer-cent math · <code>12/12 (100%)</code> local Qwen4 benchmark · Zero-Screen Grok Bot MCP</sub>
 
-<br />
-
-[Download App (No Coding)](#30-second-quickstart) · [Zero-Screen Agent Mode (Grok Bot / MCP)](#zero-screen-agent-mode-grok-bot-claude-code--mcp) · [How It Works](#how-it-works-statements-in--signed-workpaper-binder-out) · [Benchmarks](#reproducible-benchmarks-26--99-across-8-local-models--external-close-evals) · [47 Core / 72 Total Tools](#47-core-deterministic-tools) · [How LocalCPA Compares](#how-localcpa-compares) · [FAQ](#frequently-asked-questions) · [Privacy & IRC § 7216](#privacy--security-architecture)
-
 </div>
 
 ---
 
 ## Why CPAs & Finance Teams Use LocalCPA
 
-1. **Zero Cloud Disclosure (`IRC § 7216`-Safe by Architecture):** Under `Treas. Reg. § 301.7216-1(b)(5)`, sending identifiable client Tax Return Information (bank statements, K-1s, SSNs, trial balances) to *any* third-party cloud LLM API triggers standalone written taxpayer consent (`Rev. Proc. 2013-14`). LocalCPA runs strictly on `127.0.0.1` with isolated per-client SQLite files (`0600` permissions) — **zero bytes ever leave your machine**.
+1. **Client Data Stays on Your Computer:** LocalCPA runs entirely on your own machine with a separate private file per client — no cloud account, no uploads, no telemetry. Sending identifiable client Tax Return Information to a third-party cloud AI can require standalone signed taxpayer consent under `IRC § 7216` (`Treas. Reg. § 301.7216-1(b)(5)`, `Rev. Proc. 2013-14`); LocalCPA on its own avoids the question by never disclosing anything. *(Not legal advice.)*
 2. **Keep the Math Out of the AI's Head:** Even frontier cloud LLMs score just **`33%–42%`** when asked to reconcile raw bank/card CSVs and propagate Schedule C profit into 1040-ES math. With LocalCPA's **47 core + 25 SMB (72 total) exact-`Decimal` / integer-cent tools**, local open-weight models hit **`12/12 (100.0%)`** — completely offline and `1.4×–9.2×` faster.
 3. **Small Business Write-Up + Institutional GASB & Single Audit in One Workbench:** Pairs a full catch-up & monthly CAS workbench (**Schedule C, S-Corp `1120-S`, Partnership `1065`, and `Schedule E`**) with the **only open-source deterministic toolset for GASB governmental fund accounting and OMB `2 CFR Part 200` Single Audits**.
 
@@ -46,20 +68,27 @@ https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 
 ---
 
-## 30-Second Quickstart
+## For Developers & AI Agents
 
-### Option 1: Windows & Mac Desktop App (Easiest — No Python, No Terminal, No AI Needed)
+[![PyPI](https://img.shields.io/pypi/v/localcpa?color=0f4c81)](https://pypi.org/project/localcpa/)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.mfzeidan%2Flocalcpa-0f4c81.svg)](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa)
+[![License](https://img.shields.io/badge/License-Apache_2.0-0f4c81.svg)](https://github.com/mfzeidan/localcpa/blob/main/LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg)](https://github.com/mfzeidan/localcpa/blob/main/pyproject.toml)
+[![Dependencies](https://img.shields.io/badge/Dependencies-Zero_(stdlib)-065f46.svg)](https://github.com/mfzeidan/localcpa/blob/main/pyproject.toml)
+[![Tools](https://img.shields.io/badge/Deterministic_Tools-47_Core_+_25_SMB_(72_Total)-111827.svg)](#47-core-deterministic-tools)
+[![Privacy](https://img.shields.io/badge/Privacy-100%25_Local_%7C_IRC_7216_Safe-065f46.svg)](#privacy--security-architecture)
 
-> **New to terminals, Python, GitHub, or Claude?** You do **not** need to "point Claude at GitHub/PyPI" or open a command prompt. Read the **[Plain-English CPA Firm Quickstart (Windows & Mac — No Coding Required)](docs/cpa-quickstart.md)** or follow these 3 clicks:
+[Get Started](#get-started-about-5-minutes) · [Zero-Screen Agent Mode (Grok Bot / MCP)](#zero-screen-agent-mode-grok-bot-claude-code--mcp) · [How It Works](#how-it-works-statements-in--signed-workpaper-binder-out) · [Benchmarks](#reproducible-benchmarks-26--99-across-8-local-models--external-close-evals) · [47 Core / 72 Total Tools](#47-core-deterministic-tools) · [How LocalCPA Compares](#how-localcpa-compares) · [FAQ](#frequently-asked-questions) · [Privacy & IRC § 7216](#privacy--security-architecture)
 
-1. **Download the Desktop App** from **[GitHub Releases (Latest)](https://github.com/mfzeidan/localcpa/releases/latest)** — no GitHub account required:
-   - **Windows 10/11:** `LocalCPA-Setup-*-win64.exe` *(standard installer, no admin/UAC prompt needed)*
-   - **Mac (Apple Silicon / Intel):** `LocalCPA-*-macos-*.dmg` *(drag **LocalCPA** to Applications)*
-2. **Double-click LocalCPA to open it.** It launches as a private desktop app strictly on your computer (`100%` offline — you can turn Wi-Fi off and it still works).
-3. **Click `Load Sample Client (Apex Plumbing Demo)`** to test 12 months of fake bank & credit-card statements, `$0.00` tie-outs, flagged CPA review items, `1099-NEC` chase lists, and real Excel (`.xlsx`) / `.zip` workpaper exports **without touching any real client data**.
-4. *(Optional — connect Claude Desktop in 1 click)* Click **Setup & Connections** in the top bar → **Connect Claude Desktop** (automatically configures all 72 tools with zero JSON editing; on Windows, right-click Claude in the bottom-right system tray → **Quit**, then reopen Claude Desktop). **Note:** `claude.ai` in Chrome/Edge runs in the cloud and cannot connect to LocalCPA on your PC — use the LocalCPA Desktop App directly (works 100% offline with zero AI) or the installed **Claude Desktop** app.
+### For AI Agents That Can Run Commands (Claude Code, Cursor, Codex, Windsurf)
 
-### Option 2: Command Line, Python & MCP (`uvx` / `pip`)
+- **Non-technical user? Still use the desktop installer.** You may download the release asset and verify it against `SHA256SUMS.txt` from the same release, but let the human double-click it and approve the Windows SmartScreen / macOS Gatekeeper prompt.
+- **Never** use `--dangerously-skip-permissions` / YOLO mode on a PC holding client files.
+- **Desktop app already installed? Reuse its bundled CLI — no Python needed:** macOS `"/Applications/LocalCPA.app/Contents/MacOS/LocalCPA-mcp"` · Windows `"%LOCALAPPDATA%\Programs\LocalCPA\LocalCPA-mcp.exe"` — e.g. `<path> setup --client claude-code --acknowledge-cloud-egress` (locked sandbox) or `claude mcp add localcpa -- "<path>" mcp --profile full`.
+- **Developers with Python/uv:** see the commands below.
+- Always start with the demo (`smb_create_workspace` with `seed_demo=true`). GL writes stay draft-only unless the human explicitly enables `--allow-direct-post`.
+
+### Command Line, Python & MCP (`uvx` / `pip`)
 
 **Zero third-party Python packages required.** Runs out of the box on Python `3.10+` via [PyPI](https://pypi.org/project/localcpa/) or the [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa) (`io.github.mfzeidan/localcpa`):
 
@@ -88,8 +117,9 @@ Don't want accounting screens at all? Run LocalCPA headlessly over **Streamable 
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP-0098FF?style=flat-square)](https://vscode.dev/redirect/mcp/install?name=localcpa&config=%7B%22name%22%3A%22localcpa%22%2C%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22localcpa%22%2C%22mcp%22%2C%22--profile%22%2C%22full%22%5D%7D)
 
 ```bash
-# Claude Code plugin (installs the stdio MCP server + both CPA agent skills in one step):
-/plugin install localcpa --marketplace mfzeidan/localcpa
+# Claude Code plugin (stdio MCP server + all 7 LocalCPA skills; requires uv):
+/plugin marketplace add mfzeidan/localcpa
+/plugin install localcpa@localcpa
 
 # Cross-agent skills (Claude Code, Cursor, Codex, Windsurf, OpenClaw via skills.sh):
 npx skills add mfzeidan/localcpa

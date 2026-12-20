@@ -66,8 +66,9 @@ Use this skill whenever the user needs to tie out bank or credit-card CSV/PDF st
 # Install LocalCPA agent skills via skills.sh:
 npx skills add mfzeidan/localcpa
 
-# Or install the Claude Code plugin (72-tool stdio MCP server + skills):
-/plugin install localcpa --marketplace mfzeidan/localcpa
+# Or install the Claude Code plugin (72-tool stdio MCP server + skills; requires uv):
+/plugin marketplace add mfzeidan/localcpa
+/plugin install localcpa@localcpa
 
 # Run stdio MCP server directly:
 uvx localcpa mcp --profile full        # Core + SMB reconciliation tools (72 tools)
