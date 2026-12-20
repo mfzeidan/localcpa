@@ -507,8 +507,9 @@ class TestTax1099BSplitter(unittest.TestCase):
             # Export standardized 4-tab .xlsx workpaper and inspect XML!
             out_xlsx = Path(td) / "workpaper_1099b.xlsx"
             export_1099b_xlsx(res, dest_path=out_xlsx)
-            mode = stat.S_IMODE(os.stat(out_xlsx).st_mode)
-            self.assertEqual(mode, 0o600)
+            if os.name == "posix":
+                mode = stat.S_IMODE(os.stat(out_xlsx).st_mode)
+                self.assertEqual(mode, 0o600)
 
             with zipfile.ZipFile(out_xlsx, "r") as zf:
                 s1_xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")

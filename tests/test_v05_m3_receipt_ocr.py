@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import http.server
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -211,7 +212,7 @@ class TestLocalVisionReceiptOCR(unittest.TestCase):
         }
         srv, base_url, _ = _start_fake_ollama(["llama3.2-vision:11b"], ocr_obj)
         try:
-            env = {"PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+            env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
             p = subprocess.run(
                 [
                     sys.executable,

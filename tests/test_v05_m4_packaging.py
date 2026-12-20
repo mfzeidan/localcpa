@@ -1,6 +1,7 @@
 """Tests for LocalCPA v0.5.0 M4: Cross-Platform Packaging Prep, Version & Zero-Dep Invariants."""
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -37,7 +38,7 @@ class TestPackagingAndReleasePrep(unittest.TestCase):
 
     def test_desktop_launcher_check_only_binds_loopback(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            env = {"PYTHONPATH": str(ROOT / "src")}
+            env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
             p = subprocess.run(
                 [
                     sys.executable,

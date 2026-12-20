@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -240,7 +241,7 @@ class TestTwoStepSignoffWorkflow(unittest.TestCase):
         self.assertTrue(verify_chain(self.db_path)["valid"])
 
     def test_cli_and_http_policy_and_signoff(self) -> None:
-        env = {"PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+        env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
         p = subprocess.run(
             [
                 sys.executable,

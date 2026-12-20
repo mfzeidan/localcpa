@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -290,7 +291,7 @@ class TestEntityTemplatesAndLeadSheets(unittest.TestCase):
             self.assertIn("PROP_B", md)
 
     def test_cli_and_web_lead_sheet_endpoints(self) -> None:
-        env = {"PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+        env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
         p1 = subprocess.run(
             [
                 sys.executable,

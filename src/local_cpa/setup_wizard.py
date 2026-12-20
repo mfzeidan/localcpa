@@ -217,7 +217,7 @@ def macos_app_location_warning() -> Optional[str]:
     """
     if not getattr(sys, "frozen", False) or platform.system() != "Darwin":
         return None
-    s = str(Path(sys.executable))
+    s = str(sys.executable).replace("\\", "/")
     if "/AppTranslocation/" in s or s.startswith("/Volumes/"):
         return (
             "LocalCPA is running from a temporary location (the disk image or Downloads). "

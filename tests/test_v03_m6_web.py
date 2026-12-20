@@ -13,6 +13,7 @@ import contextlib
 import http.client
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -832,7 +833,7 @@ class TestV03M6CLIAndPackaging(unittest.TestCase):
             proc = subprocess.run(
                 [sys.executable, "-m", "local_cpa.cli", "setup", "--client", "claude"],
                 cwd=str(REPO_ROOT),
-                env={"PYTHONPATH": str(REPO_ROOT / "src")},
+                env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
                 capture_output=True,
                 text=True,
             )

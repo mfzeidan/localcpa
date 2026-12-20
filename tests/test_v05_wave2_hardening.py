@@ -5,6 +5,7 @@ import contextlib
 import http.client
 import io
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -293,7 +294,7 @@ class TestWave2SecurityAndCloudCoexistence(unittest.TestCase):
             [sys.executable, str(REPO_ROOT / "packaging" / "desktop_launcher.py"), "setup", "--client", "grok", "--acknowledge-cloud-egress"],
             capture_output=True,
             text=True,
-            env={"PYTHONPATH": str(REPO_ROOT / "src")},
+            env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
             check=True,
         )
         grok_out = json.loads(proc.stdout)
