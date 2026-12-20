@@ -69,3 +69,18 @@ python3 benchmarks/red_team_30.py --base-url http://127.0.0.1:18080/v1 --model q
 ```
 
 *(Note: Paid/copyrighted exam banks are strictly excluded from this repository. All 30 cases in `red_team_30.py` are 100% original Apache-2.0 stress tests.)*
+
+---
+
+## 5. LocalCPA Apache-2.0 Companion Models (`v0.1`, Hugging Face GGUF)
+
+Zero-leakage comparative evaluation on identical `llama-server --jinja` settings (`NVIDIA RTX PRO 4500 Blackwell 32 GB`, receipt: [`results/localcpa_hf_models_v0_1_summary.json`](./results/localcpa_hf_models_v0_1_summary.json)), including a **blind overfitting audit** on `TaxBench-24` (4 tax calculators never seen during training):
+
+| Model | Size | `calc_ab_100` Naked (`think`) | `calc_ab_100` Tools (fast / `think`) | `red_team_30` (strict / core) | `smb_writeup` (strict / acc) | `mmlu_acct` | Blind `TaxBench-24` (naked / tools) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Stock `Qwen3-8B` (`Q8_0`) | `8.2 GB` | `11/100` | `94/100` / `79/100` | `14` / `15` | `8/10` / `10/10` | `65.0%` *(N=100)* | `1/24` / `15/24` |
+| **[`LocalCPA-Qwen3-8B-v0.1`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF)** (`Q8_0`) | `8.2 GB` | **`25/100`** | **`94/100` / `82/100`** | **`15` / `17`** | `8/10` / `10/10` | **`71.0%`** *(N=100)* | `2/24` / `14/24` |
+| **[`LocalCPA-Qwen3-8B-v0.1`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF)** (`UD-Q4_K_XL`, 3060 Ti) | **`4.9 GB`** | `15/100` | **`94/100` / `82/100`** | `14` / `16` | `8/10` / `10/10` | **`72.6%`** *(207/285)* | `3/24` / `12/24` |
+| Stock `Qwen3-14B` (`Q8_0`) | `15.0 GB` | `15/100` | `100/100` / `92/100` | `17` / `22` | `6/10` / `10/10` | `73.0%` *(N=100)* | `2/24` / `17/24` |
+| **[`LocalCPA-Qwen3-14B-v0.1`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF)** (`Q8_0`) | `15.0 GB` | **`18/100`** | **`100/100` / `93/100`** | **`19` / `23`** | **`7/10` / `10/10`** | **`79.0%`** *(N=100)* | **`2/24` / `17/24`** *(0% drift)* |
+| **[`LocalCPA-Qwen3-14B-v0.1`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF)** (`UD-Q4_K_XL`) | **`8.6 GB`** | — | **`99/100`** / — | `16` / `18` | `6/10` / `10/10` | **`78.0%`** *(N=100)* | — / **`17/24`** *(0% drift)* |

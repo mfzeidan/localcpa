@@ -1,0 +1,77 @@
+{
+  "release": "LocalCPA-Qwen3-v0.1-GGUF",
+  "date": "2026-12-20",
+  "license": "Apache-2.0",
+  "hardware": "NVIDIA RTX PRO 4500 Blackwell (32 GB), llama.cpp llama-server --jinja",
+  "eval_hygiene": "Strictly disjoint training seeds from calc_ab_100 (seed=2026), red_team_30, smb_writeup_bench, mmlu_prof_accounting, and blind TaxBench-24 (4 completely unseen tax calculators).",
+  "huggingface_repos": {
+    "8b": "https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF",
+    "14b": "https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF"
+  },
+  "models": {
+    "stock_qwen3_8b_q8_0": {
+      "size_gb": 8.2,
+      "calc100_naked_think": {"passed": 11, "total": 100, "avg_think_chars": 8830.4},
+      "calc100_tools_fast": {"passed": 94, "total": 100},
+      "calc100_tools_think": {"passed": 79, "total": 100},
+      "red_team_30_tools": {"strict": 14, "core": 15, "total": 30},
+      "smb_writeup": {"strict": 8, "acceptable": 10, "total": 10},
+      "mmlu_prof_accounting": {"passed": 65, "total": 100, "accuracy_pct": 65.0},
+      "blind_taxbench24": {"naked": 1, "tools": 15, "total": 24}
+    },
+    "localcpa_qwen3_8b_v0_1_q8_0": {
+      "hf_file": "mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF/LocalCPA-Qwen3-8B-v0.1-Q8_0.gguf",
+      "size_gb": 8.2,
+      "calc100_naked_think": {"passed": 25, "total": 100, "avg_think_chars": 2406.7, "asc230": 10, "qbi": 6},
+      "calc100_tools_fast": {"passed": 94, "total": 100},
+      "calc100_tools_think": {"passed": 82, "total": 100},
+      "red_team_30_tools": {"strict": 15, "core": 17, "total": 30},
+      "smb_writeup": {"strict": 8, "acceptable": 10, "total": 10},
+      "mmlu_prof_accounting": {"passed": 71, "total": 100, "accuracy_pct": 71.0},
+      "blind_taxbench24": {"naked": 2, "tools": 14, "total": 24}
+    },
+    "localcpa_qwen3_8b_v0_1_ud_q4_k_xl": {
+      "hf_file": "mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF/LocalCPA-Qwen3-8B-v0.1-UD-Q4_K_XL.gguf",
+      "size_gb": 4.9,
+      "target_gpu": "8 GB RTX 3060 Ti / 16 GB Laptop",
+      "calc100_naked_think": {"passed": 15, "total": 100, "avg_think_chars": 2453.0, "asc230": 8},
+      "calc100_tools_fast": {"passed": 94, "total": 100},
+      "calc100_tools_think": {"passed": 82, "total": 100},
+      "red_team_30_tools": {"strict": 14, "core": 16, "total": 30},
+      "smb_writeup": {"strict": 8, "acceptable": 10, "total": 10},
+      "mmlu_prof_accounting": {"passed": 207, "total": 285, "accuracy_pct": 72.6},
+      "blind_taxbench24": {"naked": 3, "tools": 12, "total": 24}
+    },
+    "stock_qwen3_14b_q8_0": {
+      "size_gb": 15.0,
+      "calc100_naked_think": {"passed": 15, "total": 100, "avg_think_chars": 8214.6},
+      "calc100_tools_fast": {"passed": 100, "total": 100},
+      "calc100_tools_think": {"passed": 92, "total": 100},
+      "red_team_30_tools": {"strict": 17, "core": 22, "total": 30},
+      "smb_writeup": {"strict": 6, "acceptable": 10, "total": 10},
+      "mmlu_prof_accounting": {"passed": 73, "total": 100, "accuracy_pct": 73.0},
+      "blind_taxbench24": {"naked": 2, "tools": 17, "total": 24}
+    },
+    "localcpa_qwen3_14b_v0_1_q8_0": {
+      "hf_file": "mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF/LocalCPA-Qwen3-14B-v0.1-Q8_0.gguf",
+      "size_gb": 15.0,
+      "calc100_naked_think": {"passed": 18, "total": 100, "avg_think_chars": 7238.5},
+      "calc100_tools_fast": {"passed": 100, "total": 100},
+      "calc100_tools_think": {"passed": 93, "total": 100},
+      "red_team_30_tools": {"strict": 19, "core": 23, "total": 30},
+      "smb_writeup": {"strict": 7, "acceptable": 10, "total": 10},
+      "mmlu_prof_accounting": {"passed": 79, "total": 100, "accuracy_pct": 79.0},
+      "blind_taxbench24": {"naked": 2, "tools": 17, "total": 24}
+    },
+    "localcpa_qwen3_14b_v0_1_ud_q4_k_xl": {
+      "hf_file": "mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF/LocalCPA-Qwen3-14B-v0.1-UD-Q4_K_XL.gguf",
+      "size_gb": 8.57,
+      "target_gpu": "12-16 GB GPU / 16-32 GB Mac",
+      "calc100_tools_fast": {"passed": 99, "total": 100},
+      "red_team_30_tools": {"strict": 16, "core": 18, "total": 30},
+      "smb_writeup": {"strict": 6, "acceptable": 10, "total": 10},
+      "mmlu_prof_accounting": {"passed": 78, "total": 100, "accuracy_pct": 78.0},
+      "blind_taxbench24": {"tools": 17, "total": 24}
+    }
+  }
+}

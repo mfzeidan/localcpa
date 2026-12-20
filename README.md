@@ -166,8 +166,17 @@ flowchart LR
 | Tier | Hardware | What Runs | Speed *(1,200 txns / ~150 payees)* |
 |---|---|---|---|
 | **Tier 0: Deterministic** | Any 8 GB Windows/Mac office PC *(no LLM)* | Exact cent tie-outs, transfer pairing, guardrails, Open US Merchant Pack, firm/client rules, keyboard review, Lead Sheets, 1099-NEC & `.zip` packet | **Instant (`<1s`)** |
-| **Tier 1: Laptop Local AI** | Standard 16 GB laptop + Ollama (`Qwen3-4B` / `8B`) | Tier 0 + stateless loopback payee classifier (`thinking=off`, `temperature=0`, `llm_runs` cache; **never auto-posts**) | **~40s–2 min** |
-| **Tier 2: Office "CPA Box"** | 24–64 GB Mac Mini / Studio or GPU workstation | Tier 1 + `Qwen3-14B` / `Qwen3.6-35B` multi-turn read-only `Ask`, Vision receipt OCR & deep GAAP/GASB/Tax reasoning | **Seconds** |
+| **Tier 1: Laptop / 8 GB GPU Local AI** | 16 GB laptop or **8 GB GPU (RTX 3060 Ti)** + Ollama / `llama.cpp` | Tier 0 + stateless loopback payee classifier & LocalCPA tools using [`mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF) (`4.9 GB` `UD-Q4_K_XL`) or stock `qwen3:4b`/`8b` (**never auto-posts**) | **~40s–2 min** |
+| **Tier 2: Office "CPA Box"** | 12–32 GB GPU or 24–64 GB Mac Mini / Studio | Tier 1 + [`mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF) (`8.6 GB` `UD-Q4_K_XL` / `15.0 GB` `Q8_0`) or `Qwen4-35B-A3B` multi-turn `Ask`, Vision receipt OCR & deep GAAP/GASB/Tax reasoning | **Seconds** |
+
+### Optional Turnkey Companion Models (Apache-2.0, Hugging Face GGUF)
+
+LocalCPA works with **any** stock Ollama or `llama.cpp` model (and needs zero LLM for Tier 0). If you want open-weight models specifically aligned via on-policy `dispatch_calc` DPO + CPA-domain `imatrix` without the tool-calling regression of generic SFT checkpoints, pull directly from Hugging Face (`100%` local `127.0.0.1`, `IRC § 7216`-safe):
+
+| Hardware Tier | Hugging Face GGUF (Apache-2.0) | One-Command Ollama Pull | Verified Highlights *(receipt: [`localcpa_hf_models_v0_1_summary.json`](https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/localcpa_hf_models_v0_1_summary.json))* |
+|---|---|---|---|
+| **8 GB GPU (RTX 3060 Ti) / 16 GB Laptop** | [`mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF) (`4.9 GB` `UD-Q4_K_XL` · `8.2 GB` `Q8_0`) | `ollama run hf.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL` | `72.6%` (`207/285`) full MMLU Accounting (`+7.6` pts vs stock), `94/100` fast tools, `82/100` think tools, `10/10` SMB (`0%` quant loss) |
+| **12–24 GB GPU / 16–32 GB Mac** | [`mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF) (`8.6 GB` `UD-Q4_K_XL` · `15.0 GB` `Q8_0`) | `ollama run hf.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF:UD-Q4_K_XL` | **6-for-6 sweep vs stock 14B:** `100/100` fast tools (`99/100` Q4), `79.0%` MMLU (`+6.0` pts), `23/30` Red-Team-30 core, **`17/24` (`0.0%` drift)** on blind `TaxBench-24` |
 
 ---
 
@@ -244,9 +253,9 @@ Receipt: [`smb_writeup_apple_silicon_16gb.json`](https://github.com/mfzeidan/loc
 | **`qwen3:8b`** *(Recommended 16 GB)* | `5.2 GB` | **`9/10` (`90%`)** acceptable (`7/10` strict) | `3/3` (`100%`) | `63.0s` |
 | **`qwen3:4b`** *(Ultra-lightweight)* | `2.5 GB` | **`10/10` (`100%`)** acceptable (`7/10` strict) | `3/3` (`100%`) | **`39.0s`** |
 
-#### Why Model-Agnostic Deterministic Tools
+#### Why Model-Agnostic Deterministic Tools (+ Optional Companion Fine-Tunes)
 
-Keeping all accounting math, statement tie-outs, and statutory tables inside **model-agnostic deterministic tools** lets you drop in stronger stock open-weight models and update IRS/OMB tables immediately without retraining weights. In our reproducible 100-problem calculation A/B (`benchmarks/results/calc_ab_100_*.json`), stock `qwen3:8b` + LocalCPA tools (`81/100`) outperformed three public domain-tuned checkpoints with the same tools (`43/100–69/100`) — and every receipt can be rerun locally against any Ollama / `llama.cpp` server (see [`benchmarks/README.md`](https://github.com/mfzeidan/localcpa/blob/main/benchmarks/README.md)).
+Keeping all accounting math, statement tie-outs, and statutory tables inside **model-agnostic deterministic tools** lets you drop in stronger stock open-weight models and update IRS/OMB tables immediately without retraining weights. In our reproducible 100-problem calculation A/B (`benchmarks/results/calc_ab_100_*.json`), stock `qwen3:8b` + LocalCPA tools (`81/100`) outperformed three public third-party domain-tuned checkpoints (`43/100–69/100`) whose off-policy SFT degraded tool calling. When you *do* want a tuned local companion without tool or MMLU collapse, our Apache-2.0 on-policy `dispatch_calc` DPO + Model Soup checkpoints ([`LocalCPA-Qwen3-8B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF) and [`LocalCPA-Qwen3-14B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF)) preserve `94–100/100` tool fidelity and `0.0%` blind `TaxBench-24` drift on 14B while lifting MMLU Accounting `+6.0` to `+7.6` pts — and every receipt can be rerun locally against any Ollama / `llama.cpp` server (see [`benchmarks/README.md`](https://github.com/mfzeidan/localcpa/blob/main/benchmarks/README.md)).
 
 </details>
 
