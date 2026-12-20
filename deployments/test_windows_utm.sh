@@ -108,7 +108,8 @@ if [[ -z "$BRIDGE_PORT" ]]; then
   exit 1
 fi
 
-WIN_STAGE_DIR='C:\Windows\Temp\LocalCPA-VM'
+# Stage inside C:\Users\Public so BOTH SYSTEM (utmctl exec) and the non-admin interactive user can read/execute
+WIN_STAGE_DIR='C:\Users\Public\LocalCPA-VM'
 WIN_INSTALLER_PATH="${WIN_STAGE_DIR}\\${INSTALLER_NAME}"
 WIN_SCRIPT_PATH="${WIN_STAGE_DIR}\\win_guest_verify.ps1"
 

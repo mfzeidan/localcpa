@@ -61,8 +61,8 @@ if (-not (Test-Path $InstallerPath)) {
 }
 
 # 1. Silent user-scope Inno Setup install in TargetUser's interactive session (zero UAC)
-$LogFile = "$WorkDir\install.log"
-if (Test-Path $LogFile) { Remove-Item $LogFile -Force }
+$Stamp = Get-Date -Format "yyyyMMdd_HHmmss"
+$LogFile = "$WorkDir\install_$Stamp.log"
 
 $InstallerName = [System.IO.Path]::GetFileNameWithoutExtension($InstallerPath)
 $InstallCmd = "`"$InstallerPath`" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=desktopicon /LOG=`"$LogFile`""
@@ -72,20 +72,22 @@ schtasks /Create /TN $TaskName /SC ONCE /ST 00:00 /RU $TargetUser /IT /TR $Insta
 schtasks /Run /TN $TaskName | Out-Null
 
 $installed = $false
-for ($i = 0; $i -lt 120; $i++) {
+for ($i = 0; $i -lt 160; $i++) {
     Start-Sleep -Milliseconds 500
-    $setupRunning = Get-Process -ErrorAction SilentlyContinue | Where-Object {
-        $_.ProcessName -like "LocalCPA-Setup*" -or $_.ProcessName -like "*.tmp"
-    }
-    if ((Test-Path "$InstallDir\LocalCPA.exe") -and (Test-Path "$InstallDir\LocalCPA-mcp.exe") -and (-not $setupRunning)) {
-        $installed = $true
-        break
+    # Wait for Inno Setup's /LOG file to reach "Log closed." so in-place upgrades over
+    # an already-installed LocalCPA.exe never exit the loop prematurely.
+    if (Test-Path $LogFile) {
+        $tail = (Get-Content $LogFile -Tail 5 -ErrorAction SilentlyContinue) -join "`n"
+        if ($tail -match "Log closed") {
+            $installed = (Test-Path "$InstallDir\LocalCPA.exe") -and (Test-Path "$InstallDir\LocalCPA-mcp.exe")
+            break
+        }
     }
 }
 schtasks /Delete /TN $TaskName /F 2>$null | Out-Null
 
 if (-not $installed) {
-    Write-Host "ERROR: Installer did not finish cleanly within 60s."
+    Write-Host "ERROR: Installer did not finish cleanly within 80s."
     if (Test-Path $LogFile) { Get-Content $LogFile -Tail 40 }
     exit 1
 }
