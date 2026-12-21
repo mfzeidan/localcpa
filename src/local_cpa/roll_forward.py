@@ -87,7 +87,7 @@ def _select_closing_equity_account(
     """
     canon = canonical_template_name(template or "schedule-c-cash")
     preferred: Tuple[str, ...]
-    if canon == "s-corp-1120s":
+    if canon in ("s-corp-1120s", "c-corp-1120"):
         preferred = ("3100", "3000")
     elif canon == "gasb-municipal":
         preferred = ("3010", "3020", "3000")
@@ -115,10 +115,10 @@ def _temporary_equity_accounts_for_template(template: str) -> frozenset[str]:
     so next year's lead sheets start at $0.00.
     """
     canon = canonical_template_name(template or "schedule-c-cash")
-    if canon == "s-corp-1120s":
-        # 3000 Common Stock & Paid-In Capital stays permanent; 3100 is Retained Earnings / AAA.
-        # 3200 Shareholder Distributions closes into 3100 (AAA);
-        # 3300 Shareholder Capital Contributions closes into 3000 (APIC) per IRC § 1368(e)(1).
+    if canon in ("s-corp-1120s", "c-corp-1120"):
+        # 3000 Common Stock & Paid-In Capital stays permanent; 3100 is Retained Earnings (/ AAA on 1120-S).
+        # 3200 Dividends / Shareholder Distributions closes into 3100;
+        # 3300 Shareholder Capital Contributions closes into 3000 (APIC).
         return frozenset({"3200", "3300"})
     if canon in ("schedule-c-cash", "partnership-1065"):
         # 3000 Opening Balance Equity / Beginning Partner Capital is the permanent closing target.
@@ -144,7 +144,7 @@ def _temporary_equity_closing_map(
     canon = canonical_template_name(template or "schedule-c-cash")
     temp_codes = _temporary_equity_accounts_for_template(canon)
     mapping = {code: closing_equity_code for code in temp_codes}
-    if canon == "s-corp-1120s" and "3300" in mapping:
+    if canon in ("s-corp-1120s", "c-corp-1120") and "3300" in mapping:
         apic = target_accounts.get("3000")
         if apic and apic["acct_type"] in ("EQUITY", "FUND_BALANCE"):
             mapping["3300"] = "3000"

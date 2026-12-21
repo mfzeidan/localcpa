@@ -26,7 +26,7 @@ Use this skill when a business owner or bookkeeper wants to run a full monthly o
 
 ### 1. Inspect or Create Workspace
 - Call `smb_list_workspaces`, then `smb_workspace_status(slug=...)` to inspect `close_readiness.blockers`, `close_readiness.next_steps`, and hash-chain validity.
-- For a new business: `smb_create_workspace(slug=..., display_name=..., template="schedule-c-cash"|"s-corp-1120s"|"partnership-1065"|"schedule-e-rental", tax_year=2026)` (or `seed_demo=true` for the built-in sample) and `smb_add_bank_account(...)`.
+- For a new business: `smb_create_workspace(slug=..., display_name=..., template="schedule-c-cash"|"c-corp-1120"|"s-corp-1120s"|"partnership-1065"|"schedule-e-rental", tax_year=2026)` (or `seed_demo=true` for the built-in sample) and `smb_add_bank_account(...)`.
 
 ### 2. Import Bank, Card & Stripe Feeds (`$0.00` Tie-Out)
 - Call `smb_import_feed(slug=..., bank_account_id=..., transactions=[...]|csv_text=...|file_path=..., opening_balance_cents=..., closing_balance_cents=..., period_start=..., period_end=..., csv_preset="auto")`.
@@ -62,11 +62,11 @@ Use this skill when a business owner or bookkeeper wants to run a full monthly o
 # Install LocalCPA agent skills via skills.sh:
 npx skills add mfzeidan/localcpa
 
-# Or install the Claude Code plugin (72-tool stdio MCP server + skills; requires uv):
+# Or install the Claude Code plugin (73-tool stdio MCP server + skills; requires uv):
 /plugin marketplace add mfzeidan/localcpa
 /plugin install localcpa@localcpa
 
-# Run stdio MCP server directly (72 tools, or use --profile smb-agent for the 25 close tools):
+# Run stdio MCP server directly (73 tools, or use --profile smb-agent for the 26 close & prior-bookkeeper audit tools):
 uvx localcpa mcp --profile full
 uvx localcpa mcp --profile smb-agent
 ```

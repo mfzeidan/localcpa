@@ -4,7 +4,7 @@ LocalCPA Zero-Dependency Stdio & Streamable HTTP MCP Server (JSON-RPC 2.0, MCP 2
   append-only SQLite double-entry ledger & GASB encumbrance tools, intake/audit & workbook
   inspection tools, Consolidated 1099-B -> Schedule D / Form 8949 splitter & tie-out tools,
   and local Hybrid BM25 + Bigram TF-IDF RRF standards RAG tools)
-- 25 opt-in Zero-Screen SMB Agent tools (`--profile smb-agent` or `--profile full` for all 72)
+- 26 opt-in Zero-Screen SMB Agent tools (`--profile smb-agent` or `--profile full` for all 73)
 - Built-in CPA system prompt via MCP prompts/list & prompts/get
 - Strict path confinement (all db_path arguments confined inside LOCAL_CPA_HOME)
 - Safe stdio write default: direct ledger writes are blocked unless `--allow-direct-post`
@@ -67,7 +67,7 @@ LEDGER_WRITE_TOOLS = {
 LEDGER_AND_RAG_TOOLS: List[Dict[str, Any]] = [
     {
         "name": "ledger_init",
-        "description": "Initialize an append-only SQLite double-entry ledger with Commercial US GAAP ('commercial'), GASB Municipal Fund Accounting ('gasb-municipal'), or Small Business Schedule C / 1120-S / 1065 / Schedule E ('schedule-c-cash', 's-corp-1120s', 'partnership-1065', 'schedule-e-rental') chart of accounts.",
+        "description": "Initialize an append-only SQLite double-entry ledger with Commercial US GAAP ('commercial'), GASB Municipal Fund Accounting ('gasb-municipal'), or Small Business Schedule C / 1120 / 1120-S / 1065 / Schedule E ('schedule-c-cash', 'c-corp-1120', 's-corp-1120s', 'partnership-1065', 'schedule-e-rental') chart of accounts.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -77,6 +77,7 @@ LEDGER_AND_RAG_TOOLS: List[Dict[str, Any]] = [
                         "gasb-municipal",
                         "commercial",
                         "schedule-c-cash",
+                        "c-corp-1120",
                         "s-corp-1120s",
                         "partnership-1065",
                         "schedule-e-rental",
@@ -800,7 +801,7 @@ def main(argv: Optional[List[str]] = None) -> None:
         "--profile",
         choices=["core", "smb-agent", "full"],
         default=None,
-        help="MCP tool profile: 'core' (default 47 tools), 'smb-agent' (25 zero-screen SMB tools), or 'full' (all 72).",
+        help="MCP tool profile: 'core' (default 47 tools), 'smb-agent' (26 zero-screen SMB tools), or 'full' (all 73).",
     )
     parser.add_argument(
         "--transport",

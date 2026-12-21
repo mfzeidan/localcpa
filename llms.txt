@@ -20,8 +20,8 @@ Language & Runtime: Python 3.10+ (zero third-party core dependencies)
 LocalCPA solves three specific problems that general-purpose cloud LLMs and generic expense trackers cannot:
 
 1. **`IRC § 7216`-Safe Local AI for CPAs & Tax Preparers:** Runs strictly on `127.0.0.1` with per-client `0600` SQLite ledgers, loopback-only LLM calls (Ollama / `llama.cpp`), proxy bypass, and redirect blocking — zero client Tax Return Information leaves the machine.
-2. **Deterministic Accounting & Tax Math for LLMs (72 MCP Tools):** Exposes 47 core deterministic tools (US GAAP, GASB, Single Audit, Federal Tax & Consolidated 1099-B, Audit Sampling/JET, `.xlsx` Workbook Audit, Append-Only Hash-Chained Ledger, Local Hybrid RAG) plus 25 SMB write-up tools (`--profile smb-agent`) over stdio and Streamable HTTP MCP (`localcpa-mcp` / `localcpa mcp`). Eliminates LLM arithmetic errors (`33–42%` raw frontier LLM accuracy → `100%` with LocalCPA tools on local 4B–8B models).
-3. **Upstream Write-Up + Institutional GASB & Single Audit in One Tool:** Turns messy bank/credit-card CSVs and digital PDFs into `$0.00`-tied-out double-entry books, Tax-Line Lead Sheets (`Schedule C`, `1120-S`, `1065`, `Schedule E`), `1099-NEC` prep worksheets, `1040-ES` safe-harbor estimates, and SHA-256-manifested `.zip` CPA workpaper binders — plus the only open-source deterministic toolset for GASB governmental fund accounting (GASB 33/34/87/96) and OMB `2 CFR Part 200` Single Audits.
+2. **Deterministic Accounting & Tax Math for LLMs (73 MCP Tools):** Exposes 47 core deterministic tools (US GAAP, GASB, Single Audit, Federal Tax & Consolidated 1099-B, Audit Sampling/JET, `.xlsx` Workbook Audit, Append-Only Hash-Chained Ledger, Local Hybrid RAG) plus 26 SMB write-up & prior-bookkeeper audit tools (`--profile smb-agent`, incl. `smb_audit_prior_books`) over stdio and Streamable HTTP MCP (`localcpa-mcp` / `localcpa mcp`). Eliminates LLM arithmetic errors (`33–42%` raw frontier LLM accuracy → `100%` with LocalCPA tools on local 4B–8B models).
+3. **Upstream Write-Up + Institutional GASB & Single Audit in One Tool:** Turns messy bank/credit-card CSVs and digital PDFs into `$0.00`-tied-out double-entry books, Tax-Line Lead Sheets (`Schedule C`, `Form 1120` C-Corp, `1120-S` S-Corp, `1065` Partnership, `Schedule E` Rental), `1099-NEC` prep worksheets, `1040-ES` / `1120-W` safe-harbor estimates, prior-bookkeeper variance & `Form 1120-X` / `1040-X` materiality audits, and SHA-256-manifested `.zip` CPA workpaper binders — plus the only open-source deterministic toolset for GASB governmental fund accounting (GASB 33/34/87/96) and OMB `2 CFR Part 200` Single Audits.
 
 ## Explicit Scope Boundaries
 
@@ -34,8 +34,8 @@ LocalCPA solves three specific problems that general-purpose cloud LLMs and gene
 
 ### Developers & agents that can run commands
 
-- 72-Tool Stdio MCP Server (Claude Code, Cursor, VS Code, Codex, OpenClaw, LM Studio): `uvx localcpa mcp --profile full` (draft-only by default; pass `--allow-direct-post` only when enabling human-confirmed GL writes)
-- Claude Code Plugin (72-tool stdio MCP server + all 7 CPA & bookkeeping skills; requires `uv`): `/plugin marketplace add mfzeidan/localcpa` then `/plugin install localcpa@localcpa`
+- 73-Tool Stdio MCP Server (Claude Code, Cursor, VS Code, Codex, OpenClaw, LM Studio): `uvx localcpa mcp --profile full` (draft-only by default; pass `--allow-direct-post` only when enabling human-confirmed GL writes)
+- Claude Code Plugin (73-tool stdio MCP server + all 7 CPA & bookkeeping skills; requires `uv`): `/plugin marketplace add mfzeidan/localcpa` then `/plugin install localcpa@localcpa`
 - Cross-Agent Skills (`skills.sh` — Claude Code, Cursor, Codex, Windsurf, OpenClaw): `npx skills add mfzeidan/localcpa`
 - Streamable HTTP MCP (`127.0.0.1:8743`, 256-bit Bearer token, for Grok Bot / Grok CLI): `uvx localcpa mcp --transport http --port 8743 --profile smb-agent`
 - Local Browser UI (`http://127.0.0.1:8742`): `uvx localcpa web` (or `pip install localcpa && localcpa web`)
@@ -52,7 +52,7 @@ LocalCPA solves three specific problems that general-purpose cloud LLMs and gene
 
 ## Documentation Index
 
-- [README.md](https://github.com/mfzeidan/localcpa/blob/main/README.md): Overview, quickstart, 72-tool inventory, benchmarks, FAQ, and comparison matrix.
+- [README.md](https://github.com/mfzeidan/localcpa/blob/main/README.md): Overview, quickstart, 73-tool inventory, benchmarks, FAQ, and comparison matrix.
 - [docs/zero-screen-agent-mode.md](https://github.com/mfzeidan/localcpa/blob/main/docs/zero-screen-agent-mode.md): Headless Streamable HTTP & stdio MCP setup for AI agents (Grok Bot, Claude Code, Cursor, local Ollama).
 - [docs/competitive-eval.md](https://github.com/mfzeidan/localcpa/blob/main/docs/competitive-eval.md): Empirical comparison against `@invaro/opentax`, `filedcom/opentax`, Beancount, TaxHacker, and OpenAccountants.
 - [docs/smb-product-architecture-design.md](https://github.com/mfzeidan/localcpa/blob/main/docs/smb-product-architecture-design.md): SMB CPA write-up architecture, Schema v2 + sidecar tables, and guardrails (`XFER`, `DRAW`, `1099-K`, `1099-NEC`, `$2,500` de minimis).

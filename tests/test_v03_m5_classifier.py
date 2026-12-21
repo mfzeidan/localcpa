@@ -774,6 +774,7 @@ class TestM5IRC7216AndMCPAndCorpusAndBench(unittest.TestCase):
                 "gasb-municipal",
                 "commercial",
                 "schedule-c-cash",
+                "c-corp-1120",
                 "s-corp-1120s",
                 "partnership-1065",
                 "schedule-e-rental",

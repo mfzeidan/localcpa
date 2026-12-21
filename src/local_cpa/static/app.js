@@ -1242,6 +1242,8 @@
       } else if (STATE.activeReport === "cash-flow") {
         const d = await api("/api/smb/reports/cash-flow?slug=" + slug + "&start_date=" + encodeURIComponent(sdate) + "&end_date=" + encodeURIComponent(edate));
         renderCashFlowDirect(d);
+      } else if (STATE.activeReport === "prior-audit") {
+        renderPriorBookAuditPanel(slug, ty, sdate, edate);
       } else {
         const d = await api("/api/smb/reports/trial-balance?slug=" + slug + "&as_of=" + encodeURIComponent(edate));
         renderTrialBalance(d);
@@ -1282,6 +1284,15 @@
     const eqHtml = eqMemo
       ? '<div class="banner banner-info mt-14"><strong>Equity / Capital Memo:</strong> ' + esc(eqMemo.note || "") + "</div>"
       : "";
+    const advHtml = (d.advisories || []).length
+      ? (d.advisories || []).map((a) => '<div class="banner banner-warn mt-10">' + esc(a) + "</div>").join("")
+      : "";
+    const corpTaxSub = d.template === "c-corp-1120" && d.estimated_corp_tax_21pct_formatted
+      ? " · Est. 21% Tax (IRC § 11(b)): <strong>" + esc(d.estimated_corp_tax_21pct_formatted) + "</strong>"
+      : "";
+    const otherM1Label = d.template === "c-corp-1120" && bridge.federal_income_tax_m1_cents
+      ? "Add-Back: Federal Income Tax M-1 Line 2 (" + esc(bridge.federal_income_tax_m1_formatted) + ") & Other M-1"
+      : "Add-Back: Other Nondeductible / M-1 Adjustments";
 
     const badge = bridge.reconciles
       ? '<span class="badge badge-ok">M-1 BRIDGE RECONCILED</span>'
@@ -1289,7 +1300,7 @@
 
     $("report-output-container").innerHTML =
       '<div class="card-head"><div><h2>' + esc(d.form || "Entity Tax Lead Sheet") + " (" + esc(d.tax_year) + ")</h2>" +
-      '<p class="hint">' + esc(d.display_name) + " · Template: " + esc(d.template) + " · Net Tax Income: <strong>" + esc(d.tax_net_income_formatted) + "</strong></p></div><div>" + badge + "</div></div>" +
+      '<p class="hint">' + esc(d.display_name) + " · Template: " + esc(d.template) + " · Net Tax Income: <strong>" + esc(d.tax_net_income_formatted) + "</strong>" + corpTaxSub + "</p></div><div>" + badge + "</div></div>" +
       '<table class="data-table"><thead><tr><th>Line</th><th>Part</th><th>Description</th><th class="num">Book</th><th class="num">Disallowed</th><th class="num">Tax Return</th><th class="num">Entries</th></tr></thead><tbody>' +
       rowsHtml +
       '<tr class="row-total"><td colspan="5">Reconciled Tax Net Income / (Loss)</td><td class="num">' + esc(d.tax_net_income_formatted) + "</td><td></td></tr></tbody></table>" +
@@ -1299,10 +1310,195 @@
       '<tr><td>Book Net Income</td><td class="num">' + esc(bridge.book_net_income_formatted) + "</td></tr>" +
       '<tr><td>Add-Back: 50% Meals Disallowed (IRC § 274(n))</td><td class="num">' + esc(bridge.meals_50pct_disallowed_formatted) + "</td></tr>" +
       '<tr><td>Add-Back: Nondeductible Penalties (IRC § 162(f))</td><td class="num">' + esc(bridge.nondeductible_penalties_formatted) + "</td></tr>" +
-      '<tr><td>Add-Back: Other Nondeductible / M-1 Adjustments</td><td class="num">' + esc(bridge.other_disallowed_formatted || "$0.00") + "</td></tr>" +
+      "<tr><td>" + otherM1Label + '</td><td class="num">' + esc(bridge.other_disallowed_formatted || "$0.00") + "</td></tr>" +
       '<tr><td>Total M-1 Adjustments</td><td class="num">' + esc(bridge.total_addbacks_formatted || "$0.00") + "</td></tr>" +
       '<tr class="row-total"><td>Reconciled Tax Net Income</td><td class="num">' + esc(d.tax_net_income_formatted) + "</td></tr>" +
-      "</tbody></table>" + eqHtml;
+      "</tbody></table>" + advHtml + eqHtml;
+  }
+
+  function renderPriorBookAuditPanel(slug, ty, sdate, edate) {
+    const saved = STATE.priorAuditForm || { tbCsv: "", glCsv: "", priorTaxIncome: "", materiality: "500.00" };
+    const box = $("report-output-container");
+    box.innerHTML =
+      '<div class="card-head"><div><h2>Audit Prior Bookkeeper — Trial Balance &amp; GL Forensic Tie-Out</h2>' +
+      '<p class="hint">Compare a prior bookkeeper\'s QuickBooks / Xero / Excel Trial Balance CSV (or General Ledger CSV) against this workspace\'s $0.00-reconciled rebuild in exact integer cents.</p></div></div>' +
+      '<div class="form-grid mt-10">' +
+      '<div class="span-2">' +
+      '<label for="pa-tb-file">1. Prior Trial Balance or Account Summary CSV (Account, Debit, Credit — or Account, Amount)</label>' +
+      '<input id="pa-tb-file" type="file" accept=".csv,text/csv" />' +
+      '<textarea id="pa-tb-csv" rows="5" class="mt-10" placeholder="Account,Debit,Credit&#10;1010 Operating Checking,14250.00,0.00&#10;4010 Gross Receipts,0.00,120000.00&#10;6197 Business Meals,4000.00,0.00">' + esc(saved.tbCsv) + "</textarea>" +
+      "</div>" +
+      '<div class="span-2">' +
+      '<label for="pa-gl-file">2. Optional Prior General Ledger CSV (runs AU-C 240 unbalanced JE, duplicate &amp; Benford testing)</label>' +
+      '<input id="pa-gl-file" type="file" accept=".csv,text/csv" />' +
+      '<textarea id="pa-gl-csv" rows="3" class="mt-10" placeholder="Optional: Date,Entry ID,Account,Description,Debit,Credit">' + esc(saved.glCsv) + "</textarea>" +
+      "</div>" +
+      "<div>" +
+      '<label for="pa-prior-tax">Prior Filed Return Net Business Income ($, optional)</label>' +
+      '<input id="pa-prior-tax" type="text" placeholder="Leave blank to derive from prior books" value="' + esc(saved.priorTaxIncome) + '" />' +
+      "</div>" +
+      "<div>" +
+      '<label for="pa-materiality">Amendment Materiality Floor ($)</label>' +
+      '<input id="pa-materiality" type="text" value="' + esc(saved.materiality || "500.00") + '" />' +
+      "</div>" +
+      '<div class="span-2 btn-row">' +
+      '<button type="button" class="btn btn-primary" id="btn-pa-execute">Run Deterministic Prior-Books Audit</button>' +
+      '<button type="button" class="btn btn-sec hidden" id="btn-pa-download-md">Download Audit Workpaper (.md)</button>' +
+      "</div>" +
+      "</div>" +
+      '<div id="pa-audit-results" class="mt-14"></div>';
+
+    const bindCsvFile = (inputId, areaId) => {
+      const inp = $(inputId);
+      const area = $(areaId);
+      if (!inp || !area) return;
+      inp.addEventListener("change", () => {
+        const f = inp.files && inp.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          area.value = String(reader.result || "");
+        };
+        reader.readAsText(f);
+      });
+    };
+    bindCsvFile("pa-tb-file", "pa-tb-csv");
+    bindCsvFile("pa-gl-file", "pa-gl-csv");
+
+    const btnRun = $("btn-pa-execute");
+    const btnDl = $("btn-pa-download-md");
+    const resDiv = $("pa-audit-results");
+
+    if (btnDl) {
+      btnDl.addEventListener("click", async () => {
+        const md = STATE.lastPriorAuditMd || "";
+        if (!md) return;
+        try {
+          await saveBlobFile(
+            new Blob([md], { type: "text/markdown;charset=utf-8" }),
+            slug + "_prior_bookkeeper_audit_ty" + ty + ".md"
+          );
+        } catch (err) {
+          showBanner("Save failed: " + err.message, "err");
+        }
+      });
+    }
+
+    if (btnRun && resDiv) {
+      btnRun.addEventListener("click", async () => {
+        const tbCsv = ($("pa-tb-csv") ? $("pa-tb-csv").value : "").trim();
+        const glCsv = ($("pa-gl-csv") ? $("pa-gl-csv").value : "").trim();
+        const priorTax = ($("pa-prior-tax") ? $("pa-prior-tax").value : "").trim();
+        const matStr = ($("pa-materiality") ? $("pa-materiality").value : "500.00").trim() || "500.00";
+        STATE.priorAuditForm = { tbCsv, glCsv, priorTaxIncome: priorTax, materiality: matStr };
+
+        if (!tbCsv && !glCsv) {
+          resDiv.innerHTML = '<div class="banner banner-err">Paste or choose a Prior Trial Balance CSV or General Ledger CSV first.</div>';
+          return;
+        }
+        btnRun.disabled = true;
+        resDiv.innerHTML = '<p class="hint">Auditing prior bookkeeper balances in exact integer cents...</p>';
+        try {
+          const payload = {
+            slug: decodeURIComponent(slug),
+            tax_year: Number(ty) || 2026,
+            start_date: sdate,
+            end_date: edate,
+            materiality_threshold: matStr,
+          };
+          if (tbCsv) payload.prior_tb_csv = tbCsv;
+          if (glCsv) payload.prior_gl_csv = glCsv;
+          if (priorTax) payload.prior_reported_tax_income = priorTax;
+
+          const r = await api("/api/smb/audit-prior-books", payload);
+          STATE.lastPriorAuditMd = r.markdown || "";
+          if (btnDl && STATE.lastPriorAuditMd) {
+            btnDl.classList.remove("hidden");
+          }
+          renderPriorAuditResult(resDiv, r);
+        } catch (err) {
+          resDiv.innerHTML = '<div class="banner banner-err">' + esc(err.message) + "</div>";
+        } finally {
+          btnRun.disabled = false;
+        }
+      });
+    }
+  }
+
+  function renderPriorAuditResult(container, r) {
+    const s = r.summary || {};
+    const a = r.amendment_assessment || {};
+    const verdict = a.verdict || "UNKNOWN";
+    const badgeCls =
+      verdict === "CLEAN_TIE_OUT"
+        ? "badge-ok"
+        : verdict === "AMENDMENT_REVIEW_RECOMMENDED"
+          ? "badge-err"
+          : "badge-warn";
+    const corpRow = a.estimated_c_corp_21pct_tax_delta_formatted
+      ? "<tr><td>Estimated 21% C-Corp Tax Impact (IRC § 11(b))</td><td>—</td><td>—</td><td class=\"num\"><strong>" +
+        esc(a.estimated_c_corp_21pct_tax_delta_formatted) +
+        "</strong></td></tr>"
+      : "";
+    const findingsHtml = (r.findings || []).length
+      ? "<ul class=\"mt-10\">" +
+        r.findings
+          .map(
+            (f) =>
+              "<li><strong>[" + esc((f.severity || "").toUpperCase()) + " · " + esc(f.code) + "]</strong> " + esc(f.summary) + "</li>"
+          )
+          .join("") +
+        "</ul>"
+      : '<div class="banner banner-ok mt-10">Zero discrepancies or forensic anomalies detected ($0.00 exact tie-out).</div>';
+
+    const discRows = (r.discrepant_accounts || []).length
+      ? r.discrepant_accounts
+          .map(
+            (x) =>
+              "<tr><td><code>" +
+              esc(x.account_code) +
+              "</code></td><td>" +
+              esc(x.account_name) +
+              "</td><td>" +
+              esc(x.acct_type) +
+              '</td><td class="num">' +
+              esc(x.prior_formatted) +
+              '</td><td class="num">' +
+              esc(x.rebuilt_formatted) +
+              '</td><td class="num"><strong>' +
+              esc(x.variance_formatted) +
+              "</strong></td></tr>"
+          )
+          .join("")
+      : '<tr><td colspan="6" class="hint">All matched accounts tied out to $0.00.</td></tr>';
+
+    container.innerHTML =
+      '<div class="card-head"><div><h3>Audit Verdict: ' +
+      esc(verdict) +
+      " (" +
+      esc(a.amended_form || "") +
+      ')</h3><p class="hint">' +
+      esc(a.reason || "") +
+      "</p></div><div><span class=\"badge " +
+      badgeCls +
+      '">' +
+      esc(verdict) +
+      "</span></div></div>" +
+      '<table class="data-table mt-10"><thead><tr><th>Metric</th><th class="num">Prior Bookkeeper</th><th class="num">LocalCPA Rebuild</th><th class="num">Variance (Prior - Rebuilt)</th></tr></thead><tbody>' +
+      "<tr><td>Gross Revenue / Receipts</td><td class=\"num\">" + esc(s.prior_revenue_formatted) + '</td><td class="num">' + esc(s.rebuilt_revenue_formatted) + '</td><td class="num"><strong>' + esc(s.revenue_variance_formatted) + "</strong></td></tr>" +
+      "<tr><td>Total COGS &amp; Operating Expenses (Book)</td><td class=\"num\">" + esc(s.prior_expenses_book_formatted) + '</td><td class="num">' + esc(s.rebuilt_expenses_book_formatted) + '</td><td class="num"><strong>' + esc(s.expenses_book_variance_formatted) + "</strong></td></tr>" +
+      '<tr class="row-total"><td>Book Net Income</td><td class="num">' + esc(s.prior_book_net_income_formatted) + '</td><td class="num">' + esc(s.rebuilt_book_net_income_formatted) + '</td><td class="num">' + esc(s.book_net_income_variance_formatted) + "</td></tr>" +
+      '<tr class="row-total"><td>Tax-Return Net Income (' + esc(r.tax_form) + ')</td><td class="num">' + esc(s.prior_tax_income_formatted) + '</td><td class="num">' + esc(s.rebuilt_tax_net_income_formatted) + '</td><td class="num">' + esc(s.tax_income_variance_formatted) + "</td></tr>" +
+      "<tr><td>Cash &amp; Credit-Card Recon Discrepancy (Abs)</td><td class=\"num\">—</td><td class=\"num\">$0.00</td><td class=\"num\"><strong>" + esc(s.cash_and_card_abs_variance_formatted) + "</strong></td></tr>" +
+      "<tr><td>Prior Trial Balance Imbalance (Dr - Cr)</td><td class=\"num\">" + esc(s.prior_tb_imbalance_formatted) + '</td><td class="num">$0.00</td><td class="num"><strong>' + esc(s.prior_tb_imbalance_formatted) + "</strong></td></tr>" +
+      corpRow +
+      "</tbody></table>" +
+      '<h3 class="mt-14">Diagnostic Findings</h3>' +
+      findingsHtml +
+      '<h3 class="mt-14">Account-Level Discrepancies</h3>' +
+      '<table class="data-table"><thead><tr><th>Code</th><th>Account</th><th>Type</th><th class="num">Prior Books</th><th class="num">LocalCPA Rebuild</th><th class="num">Variance</th></tr></thead><tbody>' +
+      discRows +
+      "</tbody></table>";
   }
 
   function renderCashFlowDirect(d) {
@@ -1960,6 +2156,7 @@
           filing_status: $("nc-status").value,
           industry: $("nc-industry").value.trim(),
           ein_last4: $("nc-ein").value.trim(),
+          seed_default_bank: true,
         });
         closeModal("modal-new-client");
         $("form-new-client").reset();
@@ -3213,8 +3410,8 @@
     const sel = $("ag-bank-account");
     if (sel) {
       sel.innerHTML = bas.length
-        ? bas.map((b) => '<option value="' + esc(b.id) + '">' + esc(b.account_code + " · " + b.institution + (b.last4 ? " (••" + b.last4 + ")" : "")) + "</option>").join("")
-        : '<option value="">No bank accounts configured</option>';
+        ? bas.map((b) => '<option value="' + esc(b.id) + '">' + esc(b.account_code + " · " + (b.institution || b.account_name || b.kind) + (b.last4 ? " (••" + b.last4 + ")" : "")) + "</option>").join("")
+        : '<option value="__auto_checking__">1010 · Operating Checking (auto-create)</option>';
     }
 
     const ty = String(w.tax_year || 2026);
@@ -3311,6 +3508,118 @@
       });
     }
 
+    // Inline + Add Bank / Card sub-panel inside Guided View import card
+    function suggestNextBankCode(kind) {
+      const bankAccts = (STATE.workspaceDetail && STATE.workspaceDetail.bank_accounts) || [];
+      const glAccts = (STATE.workspaceDetail && STATE.workspaceDetail.accounts) || [];
+      const usedBankCodes = new Set(bankAccts.map((b) => String(b.account_code)));
+      const acctTypeMap = {};
+      glAccts.forEach((a) => { acctTypeMap[String(a.code)] = a.acct_type; });
+      const expectedType = kind === "credit_card" ? "LIABILITY" : "ASSET";
+      const isFree = (code) => !usedBankCodes.has(code) && (!acctTypeMap[code] || acctTypeMap[code] === expectedType);
+
+      const candidates =
+        kind === "credit_card"
+          ? ["2110", "2120", "2130", "2140", "2150", "2160", "2170", "2180", "2190"]
+          : kind === "savings"
+            ? ["1020", "1025", "1030", "1035", "1040", "1015", "1010"]
+            : ["1010", "1015", "1020", "1025", "1030", "1035", "1040", "1050"];
+
+      for (const c of candidates) {
+        if (isFree(c)) return c;
+      }
+      let num = kind === "credit_card" ? 2110 : 1010;
+      const step = kind === "credit_card" ? 10 : 5;
+      while (!isFree(String(num)) && num < 2999) {
+        num += step;
+      }
+      return String(num);
+    }
+
+    function syncAgentAddAcctDefaults() {
+      const kindEl = $("ag-ba-kind");
+      const codeEl = $("ag-ba-code");
+      const signEl = $("ag-ba-sign");
+      if (!kindEl) return;
+      const kind = kindEl.value || "checking";
+      if (codeEl) codeEl.value = suggestNextBankCode(kind);
+      if (signEl) signEl.value = kind === "credit_card" ? "positive_outflow" : "positive_inflow";
+    }
+
+    const btnToggleAddAcct = $("ag-btn-toggle-add-acct");
+    const addAcctBox = $("ag-add-acct-box");
+    const baKindEl = $("ag-ba-kind");
+    const btnSaveAcct = $("ag-btn-save-acct");
+    const btnCancelAcct = $("ag-btn-cancel-acct");
+
+    if (btnToggleAddAcct && addAcctBox) {
+      btnToggleAddAcct.addEventListener("click", () => {
+        const opening = addAcctBox.classList.contains("hidden");
+        addAcctBox.classList.toggle("hidden", !opening);
+        setInlineError("ag-ba-error", "");
+        if (opening) {
+          syncAgentAddAcctDefaults();
+        }
+      });
+    }
+    if (baKindEl) {
+      baKindEl.addEventListener("change", syncAgentAddAcctDefaults);
+    }
+    if (btnCancelAcct && addAcctBox) {
+      btnCancelAcct.addEventListener("click", () => {
+        addAcctBox.classList.add("hidden");
+        setInlineError("ag-ba-error", "");
+      });
+    }
+    if (addAcctBox && btnSaveAcct) {
+      addAcctBox.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          btnSaveAcct.click();
+        }
+      });
+    }
+    if (btnSaveAcct && addAcctBox) {
+      btnSaveAcct.addEventListener("click", async () => {
+        if (!STATE.activeSlug) return;
+        setInlineError("ag-ba-error", "");
+        const code = ($("ag-ba-code") ? $("ag-ba-code").value : "").trim();
+        if (!code) {
+          setInlineError("ag-ba-error", "GL Account Code is required (e.g. 1015 or 2110).");
+          return;
+        }
+        const kind = $("ag-ba-kind") ? $("ag-ba-kind").value : "checking";
+        const inst = ($("ag-ba-inst") ? $("ag-ba-inst").value : "").trim();
+        const last4 = ($("ag-ba-last4") ? $("ag-ba-last4").value : "").trim();
+        const sign = $("ag-ba-sign") ? $("ag-ba-sign").value : "positive_inflow";
+        btnSaveAcct.disabled = true;
+        try {
+          const created = await api("/api/smb/bank-accounts", {
+            slug: STATE.activeSlug,
+            account_code: code,
+            institution: inst,
+            last4,
+            kind,
+            sign_convention: sign,
+            opening_balance_cents: 0,
+          });
+          addAcctBox.classList.add("hidden");
+          if ($("ag-ba-inst")) $("ag-ba-inst").value = "";
+          if ($("ag-ba-last4")) $("ag-ba-last4").value = "";
+          await selectWorkspace(STATE.activeSlug);
+          const baSel = $("ag-bank-account");
+          if (baSel && created && created.id != null) {
+            baSel.value = String(created.id);
+          }
+          showBanner("Added bank/card account " + code + ".", "ok");
+        } catch (err) {
+          setInlineError("ag-ba-error", err.message);
+        } finally {
+          btnSaveAcct.disabled = false;
+        }
+      });
+    }
+
     // Agent CSV/PDF import submit
     const impForm = $("agent-import-form");
     if (impForm) {
@@ -3324,19 +3633,31 @@
           resBox.textContent = "Please choose a CSV or digital PDF statement file first.";
           return;
         }
-        const baId = $("ag-bank-account").value;
+        let baId = $("ag-bank-account").value;
         const opening = $("ag-opening").value.trim();
         const closing = $("ag-closing").value.trim();
         const isPdf = f.name.toLowerCase().endsWith(".pdf");
-        const qs = new URLSearchParams({ slug: STATE.activeSlug, bank_account_id: baId, filename: f.name });
-        const oCents = opening ? parseDollarsToCents(opening) : null;
-        const cCents = closing ? parseDollarsToCents(closing) : null;
-        if (oCents != null) qs.set("opening_cents", String(oCents));
-        if (cCents != null) qs.set("closing_cents", String(cCents));
 
         resBox.className = "mt-10 banner banner-info";
         resBox.textContent = "Importing and verifying exact integer-cent tie-out...";
         try {
+          if (baId === "__auto_checking__") {
+            const createdAcct = await api("/api/smb/bank-accounts", {
+              slug: STATE.activeSlug,
+              account_code: "1010",
+              account_name: "Operating Checking",
+              kind: "checking",
+              sign_convention: "positive_inflow",
+              opening_balance_cents: 0,
+            });
+            baId = String(createdAcct.id);
+          }
+          const qs = new URLSearchParams({ slug: STATE.activeSlug, bank_account_id: baId, filename: f.name });
+          const oCents = opening ? parseDollarsToCents(opening) : null;
+          const cCents = closing ? parseDollarsToCents(closing) : null;
+          if (oCents != null) qs.set("opening_cents", String(oCents));
+          if (cCents != null) qs.set("closing_cents", String(cCents));
+
           const buf = await f.arrayBuffer();
           const resp = await fetch((isPdf ? "/api/smb/import-pdf?" : "/api/smb/import-csv?") + qs.toString(), {
             method: "POST",
@@ -3714,7 +4035,7 @@
         const statusTxt = cd.has_local_cpa_entry
           ? "Claude Desktop detected" + msixTag + " & LocalCPA connector is already configured at: " + cd.active_config_path
           : cd.installed
-            ? "Claude Desktop detected" + msixTag + " (config: " + cd.active_config_path + "). Click below to wire all 72 LocalCPA tools automatically."
+            ? "Claude Desktop detected" + msixTag + " (config: " + cd.active_config_path + "). Click below to wire all 73 LocalCPA tools automatically."
             : "Claude Desktop app not detected on this PC yet. Download it from claude.ai/download — or skip Claude and work 100% offline right here.";
         claudeEl.textContent = statusTxt + conflictNote + (cd.stale_command_warning ? " WARNING: " + cd.stale_command_warning : "");
       }

@@ -23,7 +23,7 @@ Use this skill to produce federal small-business tax workpapers from reconciled 
 
 ## Part 1 — Workpaper Generation from Reconciled Books (`--profile smb-agent` or `full`)
 
-- **Entity Tax-Line Lead Sheets & M-1 Book-to-Tax Bridge** (`schedule-c-cash`, `s-corp-1120s`, `partnership-1065`, `schedule-e-rental`):
+- **Entity Tax-Line Lead Sheets & M-1 Book-to-Tax Bridge** (`schedule-c-cash`, `c-corp-1120`, `s-corp-1120s`, `partnership-1065`, `schedule-e-rental`):
   - MCP: `smb_reports(slug=..., report_type="lead_sheet", tax_year=2026)`
   - CLI: `localcpa smb lead-sheet --slug <slug> --tax-year 2026` (and `localcpa smb k1-tieout --slug <slug>` for prior-year K-1/Schedule L opening equity tie-out)
 - **Form `1099-NEC` (and `1099-MISC` Rents/Medical) Prep & W-9 Chase List:**
@@ -65,11 +65,11 @@ localcpa calc run calc_qbi_199a --json '{"qbi": 150000, "taxable_income_before_q
 # Install LocalCPA agent skills via skills.sh:
 npx skills add mfzeidan/localcpa
 
-# Or install the Claude Code plugin (72-tool stdio MCP server + skills; requires uv):
+# Or install the Claude Code plugin (73-tool stdio MCP server + skills; requires uv):
 /plugin marketplace add mfzeidan/localcpa
 /plugin install localcpa@localcpa
 
 # Run stdio MCP server directly:
-uvx localcpa mcp --profile full   # Workpapers + 2025/2026 tax calculators & 1099-B (72 tools)
+uvx localcpa mcp --profile full   # Workpapers + 2025/2026 tax calculators & 1099-B (73 tools)
 uvx localcpa mcp --profile core   # Deterministic core calculators & 1099-B only (47 tools)
 ```

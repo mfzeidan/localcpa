@@ -63,12 +63,12 @@ Use this skill when auditing Excel (`.xlsx`) or CSV close workbooks, reconciling
 # Install LocalCPA agent skills via skills.sh:
 npx skills add mfzeidan/localcpa
 
-# Or install the Claude Code plugin (72-tool stdio MCP server + skills; requires uv):
+# Or install the Claude Code plugin (73-tool stdio MCP server + skills; requires uv):
 /plugin marketplace add mfzeidan/localcpa
 /plugin install localcpa@localcpa
 
 # Run lightweight Core MCP server (47 tools, zero bookkeeping bloat):
 uvx localcpa mcp --profile core --data-dir ~/AuditWorkpapers
-# Or run all 72 tools:
+# Or run all 73 tools (including smb_audit_prior_books):
 uvx localcpa mcp --profile full
 ```

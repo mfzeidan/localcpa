@@ -12,7 +12,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
 ### 2. Local Native macOS `.app` Build & Automated E2E Smoke Test
-Builds `dist/LocalCPA.app` inside an isolated Python 3.12 venv (with `pyinstaller`, `pywebview>=5.0`, and MIT `pdfplumber`) and verifies `[window=native]`, `doctor`, live `/api/health`, `/static/favicon.ico`, `/api/smb/seed-demo`, `/api/smb/reports/workpapers.xlsx`, `/api/smb/packet`, clean `/api/shutdown`, and 72-tool MCP JSON-RPC:
+Builds `dist/LocalCPA.app` inside an isolated Python 3.12 venv (with `pyinstaller`, `pywebview>=5.0`, and MIT `pdfplumber`) and verifies `[window=native]`, `doctor`, live `/api/health`, `/static/favicon.ico`, `/api/smb/seed-demo`, `/api/smb/reports/workpapers.xlsx`, `/api/smb/packet`, clean `/api/shutdown`, and 73-tool MCP JSON-RPC:
 ```bash
 deployments/test_macos_app.sh
 # Optional: also launch the native window interactively
@@ -37,7 +37,7 @@ What `test_windows_utm.sh` + `win_guest_verify.ps1` verify automatically inside 
 - **Desktop & Start Menu shortcuts** created
 - **`LocalCPA-mcp.exe --check-only`** passes (and enforces `[window=native]` with `--require-native`)
 - **`LocalCPA-mcp.exe doctor --no-probe`** reports `frozen_binary=true` & `pdf_intake_installed=true`
-- **Raw UTF-8 smart-quote (`U+2014` + `U+2019`) MCP JSON-RPC** returns 72+ tools with exit code `0` (proves Windows `cp1252` safety without Python)
+- **Raw UTF-8 smart-quote (`U+2014` + `U+2019`) MCP JSON-RPC** returns 73+ tools with exit code `0` (proves Windows `cp1252` safety without Python)
 - **Real windowed `LocalCPA.exe` (`console=False`)** answers `/api/health`, `/static/favicon.ico`, `/api/smb/seed-demo`, `/api/smb/reports/workpapers.xlsx` (`PK` magic), `/api/smb/packet/download` (`PK` magic), and exits cleanly on `/api/shutdown` with **zero orphan processes**
 - Optional `--test-uninstall` flag verifies silent uninstall removes `LocalCPA.exe` cleanly
 - Optional `--launch-gui` flag launches `LocalCPA.exe` in the interactive Windows desktop session for visual/Save-dialog click-through

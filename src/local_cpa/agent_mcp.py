@@ -3,7 +3,7 @@ LocalCPA Opt-In Zero-Screen / Headless SMB Agent MCP Module & Streamable HTTP Se
 
 Design & Security Guarantees:
 - Zero third-party dependencies (100% pure Python stdlib).
-- 25 typed SMB Agent MCP tools organized in 3 explicit safety tiers:
+- 26 typed SMB Agent MCP tools organized in 3 explicit safety tiers:
     * Tier A (`SMB_AGENT_READ_TOOLS`): strictly read-only inspection, matching, recon preview, reports.
     * Tier B (`SMB_AGENT_DRAFT_TOOLS`): workspace/account setup, staged feed/receipt intake,
       vendor upsert, review triage, draft recon, confined CPA `.zip` binder export.
@@ -63,6 +63,7 @@ from .packet import (
     build_year_end_packet,
     get_close_readiness,
 )
+from .prior_book_audit import audit_prior_bookkeeper, render_prior_book_audit_md
 from .pdf_intake import import_bank_pdf
 from .receipts import (
     DEFAULT_MATCH_WINDOW_DAYS,
@@ -187,6 +188,7 @@ SMB_AGENT_READ_TOOLS: FrozenSet[str] = frozenset(
         "smb_match_receipts",
         "smb_reconcile_preview",
         "smb_reports",
+        "smb_audit_prior_books",
     }
 )
 
@@ -349,7 +351,7 @@ _TIER_A_TOOL_DEFS: List[Dict[str, Any]] = [
     },
     {
         "name": "smb_reports",
-        "description": "[Tier A · Read-Only] Unified deterministic financial & tax workpaper report tool supporting lead_sheet (Schedule C/1120-S/1065/Schedule E), pnl, balance_sheet, cash_flow, 1099_nec, 1040_es, ask_client_sheet, and gl_detail.",
+        "description": "[Tier A · Read-Only] Unified deterministic financial & tax workpaper report tool supporting lead_sheet (Schedule C/1120/1120-S/1065/Schedule E), pnl, balance_sheet, cash_flow, 1099_nec, 1040_es, ask_client_sheet, and gl_detail.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -386,6 +388,34 @@ _TIER_A_TOOL_DEFS: List[Dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "smb_audit_prior_books",
+        "description": "[Tier A · Read-Only] Deterministically audit a prior bookkeeper's exported Trial Balance / Account Summary CSV, structured account balances, and/or General Ledger CSV against a $0.00-reconciled LocalCPA workspace rebuild — flagging cash/card recon mismatches, expensed owner draws/dividends, omitted Schedule M-1 add-backs (50% meals, penalties, C-Corp federal income tax), AU-C 240 GL anomalies, and Form 1120-X / 1120-S / 1065-X / 1040-X amendment materiality.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "slug": {"type": "string", "description": "Client workspace slug."},
+                "tax_year": {"type": "integer", "description": "Tax year audited (defaults to workspace tax_year or 2026)."},
+                "start_date": {"type": "string", "description": "Optional period start YYYY-MM-DD."},
+                "end_date": {"type": "string", "description": "Optional period end YYYY-MM-DD."},
+                "prior_tb_csv": {"type": "string", "description": "Raw CSV text of the prior bookkeeper's Trial Balance or Account Summary."},
+                "prior_gl_csv": {"type": "string", "description": "Optional raw CSV text of the prior bookkeeper's General Ledger (runs AU-C 240 JET and derives TB if prior_tb_csv is omitted)."},
+                "prior_accounts": {
+                    "type": "array",
+                    "description": "Optional structured array of prior account rows ({account_code/account, debit_cents/credit_cents or balance_cents}).",
+                    "items": {"type": "object"},
+                },
+                "tb_file_path": {"type": "string", "description": "Optional path to prior Trial Balance CSV strictly confined inside --inbox-dir."},
+                "gl_file_path": {"type": "string", "description": "Optional path to prior General Ledger CSV strictly confined inside --inbox-dir."},
+                "prior_reported_tax_income_cents": {"type": "integer", "description": "Optional net taxable business income reported on the prior filed tax return in exact integer cents."},
+                "materiality_threshold_cents": {"type": "integer", "default": 50000, "description": "Dollar materiality floor in exact integer cents (default 50000 = $500.00)."},
+                "materiality_bps": {"type": "integer", "default": 500, "description": "Basis-point reference threshold (default 500 = 5.00%)."},
+                "format": {"type": "string", "enum": ["json", "markdown", "md"], "default": "json"},
+            },
+            "required": ["slug"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 _TIER_B_TOOL_DEFS: List[Dict[str, Any]] = [
@@ -401,6 +431,7 @@ _TIER_B_TOOL_DEFS: List[Dict[str, Any]] = [
                     "type": "string",
                     "enum": [
                         "schedule-c-cash",
+                        "c-corp-1120",
                         "s-corp-1120s",
                         "partnership-1065",
                         "schedule-e-rental",
@@ -1083,7 +1114,7 @@ def handle_smb_agent_tool_call(
     inbox_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
-    Dispatch one of the 25 SMB Agent MCP tools with strict safety-tier enforcement,
+    Dispatch one of the 26 SMB Agent MCP tools with strict safety-tier enforcement,
     exact integer validation on `*_cents` fields, and `inbox_dir`/`exports` path confinement.
     """
     if not isinstance(args, dict):
@@ -1288,6 +1319,55 @@ def handle_smb_agent_tool_call(
             data_dir=data_dir,
         )
         return {**res, "can_finalize": bool(res.get("can_reconcile"))}
+
+    if name == "smb_audit_prior_books":
+        slug = _require_slug(args)
+        ty = _optional_exact_int(args.get("tax_year"), "tax_year")
+        tb_csv = args.get("prior_tb_csv")
+        gl_csv = args.get("prior_gl_csv")
+        if args.get("tb_file_path") is not None:
+            p_tb = _resolve_confined_inbox_file(args.get("tb_file_path"), inbox_dir)
+            tb_csv = p_tb.read_text(encoding="utf-8-sig")
+        if args.get("gl_file_path") is not None:
+            p_gl = _resolve_confined_inbox_file(args.get("gl_file_path"), inbox_dir)
+            gl_csv = p_gl.read_text(encoding="utf-8-sig")
+        prior_accts = args.get("prior_accounts")
+        if prior_accts is not None and not isinstance(prior_accts, list):
+            raise ValueError("prior_accounts must be a list of account objects.")
+        rep_tax_cents = _optional_exact_int(
+            args.get("prior_reported_tax_income_cents"),
+            "prior_reported_tax_income_cents",
+        )
+        mat_cents = _require_exact_int(
+            args.get("materiality_threshold_cents", 50_000),
+            "materiality_threshold_cents",
+        )
+        mat_bps = _require_exact_int(args.get("materiality_bps", 500), "materiality_bps")
+        sdate = str(args.get("start_date")).strip() if args.get("start_date") else None
+        edate = str(args.get("end_date")).strip() if args.get("end_date") else None
+        report = audit_prior_bookkeeper(
+            slug,
+            tax_year=ty,
+            start_date=sdate,
+            end_date=edate,
+            prior_tb_csv=str(tb_csv) if tb_csv is not None else None,
+            prior_accounts=prior_accts,
+            prior_gl_csv=str(gl_csv) if gl_csv is not None else None,
+            prior_reported_tax_income_cents=rep_tax_cents,
+            materiality_threshold_cents=mat_cents,
+            materiality_bps=mat_bps,
+            data_dir=data_dir,
+        )
+        fmt = str(args.get("format") or "json").strip().lower()
+        if fmt in ("markdown", "md"):
+            return {
+                "slug": slug,
+                "tax_year": report["tax_year"],
+                "verdict": report["amendment_assessment"]["verdict"],
+                "format": "markdown",
+                "content": render_prior_book_audit_md(report),
+            }
+        return report
 
     if name == "smb_reports":
         slug = _require_slug(args)

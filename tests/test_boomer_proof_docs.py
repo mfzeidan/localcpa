@@ -250,9 +250,9 @@ class TestCounts(unittest.TestCase):
         core_n = len(get_tools_for_profile("core"))
         smb_n = len(get_tools_for_profile("smb-agent"))
         full_n = len(get_tools_for_profile("full"))
-        self.assertEqual((core_n, smb_n, full_n), (47, 25, 72))
+        self.assertEqual((core_n, smb_n, full_n), (47, 26, 73))
 
-        stale_re = re.compile(r"\b(70|45|38)[- ](?:tools?\b|deterministic tools|core tools)")
+        stale_re = re.compile(r"\b(72|70|45|38)[- ](?:tools?\b|deterministic tools|core tools)")
         check_files = [
             REPO_ROOT / "README.md",
             REPO_ROOT / "llms.txt",

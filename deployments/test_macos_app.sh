@@ -152,14 +152,15 @@ wait "$GUI_PID" 2>/dev/null || true
 GUI_PID=""
 echo "[PASS] 4. Clean /api/shutdown exited with zero orphans"
 
-# 4. 72-tool MCP JSON-RPC check
+# 4. 73-tool MCP JSON-RPC check
 OUT="$(printf '%s\n%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"mac-smoke","version":"1.0"}}}' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
   | "$MCP_BIN" mcp --profile full)"
 echo "$OUT" | grep -q "split_1099b_statement"
 echo "$OUT" | grep -q "smb_import_feed"
-echo "[PASS] 5. MCP JSON-RPC (72 tools) verified"
+echo "$OUT" | grep -q "smb_audit_prior_books"
+echo "[PASS] 5. MCP JSON-RPC (73 tools) verified"
 echo "=== ALL macOS .app AUTOMATED CHECKS PASSED ==="
 
 if [[ "$OPEN_AFTER" == "1" ]]; then

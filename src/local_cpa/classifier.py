@@ -148,6 +148,18 @@ def _extract_choice_code(raw_choice: str) -> str:
 
 def _template_trade_guidance(template: str) -> str:
     canon = canonical_template_name(template)
+    if canon == "c-corp-1120":
+        return (
+            "- Match trade vendors strictly using the Form 1120 allowed enum codes below: "
+            "commercial rent -> 6110 Rents; officer pay -> 6070 Compensation of Officers; "
+            "employee wages -> 6080 Salaries and Wages; repairs/equipment service -> 6090 Repairs and Maintenance; "
+            "state/local/payroll taxes & licenses -> 6120 Taxes and Licenses; federal corporate income tax -> 6980 Federal Income Tax Expense; "
+            "charitable gifts -> 6135 Charitable Contributions; ads/listings -> 6160 Advertising; "
+            "subcontractors/testing -> 6191 Contract Labor; legal/accounting -> 6192 Legal & Professional; "
+            "insurance -> 6193 Business Insurance; supplies/office -> 6194 Office Expense & Supplies; "
+            "utilities -> 6195 Utilities & Telephone; travel/auto -> 6196 Travel; business meals -> 6197 Business Meals; "
+            "software/SaaS -> 6198 Software & Cloud; trade materials -> 5020 Materials and Supplies - COGS.\n"
+        )
     if canon == "s-corp-1120s":
         return (
             "- Match trade vendors strictly using the Form 1120-S allowed enum codes below: "
@@ -800,7 +812,7 @@ def _map_choice_to_account_code(
 ) -> Optional[str]:
     """
     Map classifier enum choice to a GL account_code for a specific bank_txn row:
-      - OWNER_DRAW -> 3200 (outflows < 0) / 3300 (inflows > 0 on s-corp-1120s) or 3100 (other templates)
+      - OWNER_DRAW -> 3200 (outflows < 0) / 3300 (inflows > 0 on c-corp-1120 & s-corp-1120s) or 3100 (other templates)
       - TRANSFER -> 1099
       - UNSURE -> None
       - Direct valid account_code -> account_code
@@ -809,7 +821,7 @@ def _map_choice_to_account_code(
         return None
     if choice == "OWNER_DRAW":
         canon = canonical_template_name(template)
-        inflow_code = "3300" if canon == "s-corp-1120s" else "3100"
+        inflow_code = "3300" if canon in ("s-corp-1120s", "c-corp-1120") else "3100"
         target = inflow_code if signed_cents > 0 else "3200"
         return target if target in valid_account_codes else None
     if choice == "TRANSFER":

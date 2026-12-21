@@ -69,7 +69,7 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 
 1. Install **LocalCPA** (Track 1) and install the official **[Claude Desktop app](https://claude.ai/download)** — **not** `claude.ai` in Chrome.
 2. Open the LocalCPA app → click **Setup & Connections** in the top bar → check the `IRC § 7216` acknowledgement box → click **Connect Claude Desktop**.
-   - LocalCPA automatically detects both standard Windows installs (`%APPDATA%\Claude`) and Microsoft Store / MSIX installs (`LocalCache\Roaming\Claude`) and wires all 72 tools cleanly (zero manual JSON editing!).
+   - LocalCPA automatically detects both standard Windows installs (`%APPDATA%\Claude`) and Microsoft Store / MSIX installs (`LocalCache\Roaming\Claude`) and wires all 73 tools cleanly (zero manual JSON editing!).
    - *(Upstream reference if you want to inspect Anthropic's connector docs: [Model Context Protocol User Quickstart](https://modelcontextprotocol.io/quickstart/user).)*
 3. **Crucial Windows Step:** Clicking the `X` on Claude Desktop only minimizes it to the taskbar tray. **Right-click the Claude icon in the bottom-right Windows System Tray (`^`) → Quit**, then reopen Claude Desktop.
 4. **Paste this 10-Second Local Check Prompt into Claude Desktop:**

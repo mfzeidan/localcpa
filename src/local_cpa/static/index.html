@@ -93,8 +93,48 @@
           </div>
           <form id="agent-import-form" class="agent-import-grid">
             <div class="span-2">
-              <label for="ag-bank-account">Account</label>
+              <div class="ag-field-head">
+                <label for="ag-bank-account">Account</label>
+                <button type="button" class="btn-pop-sec" id="ag-btn-toggle-add-acct">+ Add Bank / Card</button>
+              </div>
               <select id="ag-bank-account" required></select>
+              <div id="ag-add-acct-box" class="ag-add-acct-box hidden">
+                <div class="ag-add-acct-grid">
+                  <div>
+                    <label for="ag-ba-kind">Account Kind</label>
+                    <select id="ag-ba-kind">
+                      <option value="checking">Checking (Asset)</option>
+                      <option value="credit_card">Credit Card (Liability)</option>
+                      <option value="savings">Savings (Asset)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="ag-ba-code">GL Account Code</label>
+                    <input id="ag-ba-code" type="text" placeholder="1010 or 2110" />
+                  </div>
+                  <div>
+                    <label for="ag-ba-inst">Institution (optional)</label>
+                    <input id="ag-ba-inst" type="text" placeholder="e.g. Chase, Amex" />
+                  </div>
+                  <div>
+                    <label for="ag-ba-last4">Last 4 Digits (optional)</label>
+                    <input id="ag-ba-last4" type="text" maxlength="4" placeholder="4821" />
+                  </div>
+                  <div class="span-2">
+                    <label for="ag-ba-sign">CSV Sign Convention</label>
+                    <select id="ag-ba-sign">
+                      <option value="positive_inflow">Positive = Inflow / Deposit</option>
+                      <option value="positive_outflow">Positive = Outflow / Charge</option>
+                      <option value="split_dr_cr">Split Debit &amp; Credit Columns</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="ag-ba-error" class="banner banner-err hidden mt-10"></div>
+                <div class="btn-row mt-10">
+                  <button type="button" class="btn-pop" id="ag-btn-save-acct">Save Account</button>
+                  <button type="button" class="btn-pop-sec" id="ag-btn-cancel-acct">Cancel</button>
+                </div>
+              </div>
             </div>
             <div>
               <label for="ag-opening">Opening Balance ($)</label>
@@ -605,6 +645,7 @@
             <button type="button" class="subtab" data-report="balance-sheet">Balance Sheet</button>
             <button type="button" class="subtab" data-report="cash-flow">Cash Flow (Direct)</button>
             <button type="button" class="subtab" data-report="trial-balance">Trial Balance</button>
+            <button type="button" class="subtab" data-report="prior-audit">Audit Prior Bookkeeper</button>
           </div>
           <div class="toolbar-group">
             <label for="report-year">Tax Year</label>
@@ -954,6 +995,7 @@
         <label for="nc-template">Entity / Tax Template</label>
         <select id="nc-template">
           <option value="schedule-c-cash">Schedule C — Sole Prop / Single-Member LLC</option>
+          <option value="c-corp-1120">Form 1120 — C-Corporation (21% Federal)</option>
           <option value="s-corp-1120s">Form 1120-S — S-Corporation</option>
           <option value="partnership-1065">Form 1065 — Partnership / Multi-Member LLC</option>
           <option value="schedule-e-rental">Schedule E — Rental Real Estate</option>

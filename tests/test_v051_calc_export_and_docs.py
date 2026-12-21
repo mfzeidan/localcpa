@@ -343,25 +343,25 @@ class TestLauncherCliMcpBenchAndDocs(unittest.TestCase):
                 mod.main(["--port", "9000", "web"])
             mock_cli.assert_not_called()
 
-    def test_cli_and_mcp_server_tool_counts_47_25_72(self) -> None:
+    def test_cli_and_mcp_server_tool_counts_47_26_73(self) -> None:
         cli_src = (REPO_ROOT / "src" / "local_cpa" / "cli.py").read_text(encoding="utf-8")
         mcp_src = (REPO_ROOT / "src" / "local_cpa" / "mcp_server.py").read_text(encoding="utf-8")
 
         self.assertIn("47 core tools", cli_src)
         self.assertIn("default 47", cli_src)
-        self.assertIn("25 zero-screen SMB tools", cli_src)
-        self.assertIn("all 72", cli_src)
+        self.assertIn("26 zero-screen SMB tools", cli_src)
+        self.assertIn("all 73", cli_src)
         self.assertNotIn("38 core tools", cli_src)
         self.assertNotIn("default 38", cli_src)
         self.assertNotIn("22 zero-screen SMB tools", cli_src)
         self.assertNotIn("all 60", cli_src)
 
         self.assertIn("47 core deterministic tools", mcp_src)
-        self.assertIn("25 opt-in Zero-Screen SMB Agent tools", mcp_src)
+        self.assertIn("26 opt-in Zero-Screen SMB Agent tools", mcp_src)
         self.assertIn("47 core tools", mcp_src)
         self.assertIn("default 47 tools", mcp_src)
-        self.assertIn("25 zero-screen SMB tools", mcp_src)
-        self.assertIn("all 72", mcp_src)
+        self.assertIn("26 zero-screen SMB tools", mcp_src)
+        self.assertIn("all 73", mcp_src)
         self.assertNotIn("17 dedicated typed", mcp_src)
         self.assertNotIn("38 core tools", mcp_src)
         self.assertNotIn("default 38 tools", mcp_src)

@@ -537,7 +537,30 @@ def _render_cover_md(
     if readiness_reasons:
         lines.append(f"**Open Exception Reasons:** `{'`, `'.join(readiness_reasons)}`")
         lines.append("")
-    if tpl_canon == "s-corp-1120s":
+    if tpl_canon == "c-corp-1120":
+        lines.extend(
+            [
+                "## 3. Form 1120 (C-Corporation) & 1099-NEC Executive Summary",
+                "",
+                "| Metric | Amount |",
+                "|---|---:|",
+                f"| Form 1120 Line 1a — Gross Receipts | {lead['line_1a_gross_receipts_formatted']} |",
+                f"| Form 1120 Line 2 — Cost of Goods Sold | {lead['line_2_cogs_formatted']} |",
+                f"| Form 1120 Line 11 — Total Income | {lead['line_11_total_income_formatted']} |",
+                f"| Form 1120 Line 12 — Compensation of Officers | {lead['line_12_officer_comp_formatted']} |",
+                f"| Form 1120 Line 27 — Total Deductions | {lead['line_27_total_deductions_formatted']} |",
+                f"| **Form 1120 Line 30 — Taxable Income (Pre-NOL)** | **{lead['line_30_taxable_income_formatted']}** |",
+                f"| Estimated 21% Corporate Federal Tax (`IRC § 11(b)`) | {lead['estimated_corp_tax_21pct_formatted']} |",
+                f"| Book Net Income (Pre-Tax Adjustments) | {bridge['book_net_income_formatted']} |",
+                f"| M-1 Line 2 Add-Back: Federal Income Tax (`IRC § 275(a)(1)`) | {bridge.get('federal_income_tax_m1_formatted', '$0.00')} |",
+                f"| M-1 Line 5b Add-Back: 50% Meals Disallowed (`IRC § 274(n)`) | {bridge['meals_50pct_disallowed_formatted']} |",
+                f"| M-1 Line 5c Add-Back: Nondeductible Penalties (`IRC § 162(f)`) | {bridge['nondeductible_penalties_formatted']} |",
+                f"| Memo: Dividends & Shareholder Distributions (`3200`, M-2 / 1099-DIV) | {equity_memo.get('dividends_distributions_formatted', '$0.00')} |",
+                f"| 1099-NEC Reportable Vendors (>= {ws_1099['threshold_formatted']}) | {ws_1099['summary']['requires_1099_nec_count']} |",
+                "",
+            ]
+        )
+    elif tpl_canon == "s-corp-1120s":
         lines.extend(
             [
                 "## 3. Form 1120-S & 1099-NEC Executive Summary",
@@ -705,6 +728,7 @@ def _render_positions_md(
     bridge = lead["book_to_tax_bridge"]
     tax_net_fmt = (
         lead.get("line_31_tentative_profit_formatted")
+        or lead.get("line_30_taxable_income_formatted")
         or lead.get("line_21_ordinary_income_formatted")
         or lead.get("line_22_ordinary_income_formatted")
         or lead.get("line_21_net_rental_income_formatted")
@@ -767,7 +791,20 @@ def _render_positions_md(
     ]
 
     # Non-P&L equity / distribution treatment
-    if tpl_canon == "s-corp-1120s":
+    if tpl_canon == "c-corp-1120":
+        eq = lead.get("shareholder_equity_memo") or {}
+        lines.extend(
+            [
+                "### Corporate Dividends, Federal Tax M-1 & Equity Treatment",
+                "",
+                f"- **Dividends & Shareholder Distributions (`3200`, Schedule M-2):** `{eq.get('dividends_distributions_formatted', '$0.00')}`",
+                f"- **Schedule M-1 Line 2 Federal Income Tax Recorded on Books (`6980`):** `{bridge.get('federal_income_tax_m1_formatted', '$0.00')}`",
+                f"- **Estimated 21% Corporate Federal Tax (`IRC § 11(b)`, Pre-NOL/Credits):** `{lead.get('estimated_corp_tax_21pct_formatted', '$0.00')}`",
+                "- **Position:** Corporate dividends reduce Retained Earnings on Schedule M-2, are excluded from Form 1120 Page 1 deductions, and generally require Form 1099-DIV reporting (`IRC §§ 301 & 316`). Federal corporate income taxes recorded on books are added back 100% on Schedule M-1 Line 2 (`IRC § 275(a)(1)`).",
+                "",
+            ]
+        )
+    elif tpl_canon == "s-corp-1120s":
         eq = lead.get("shareholder_equity_memo") or {}
         lines.extend(
             [
@@ -1109,6 +1146,8 @@ def _render_entity_lead_sheet_csv(lead: Dict[str, Any]) -> str:
 
 def _lead_sheet_filenames(template: str) -> Tuple[str, str]:
     canon = canonical_template_name(template)
+    if canon == "c-corp-1120":
+        return "01_FORM_1120_LEAD_SHEET.md", "01_FORM_1120_LEAD_SHEET.csv"
     if canon == "s-corp-1120s":
         return "01_FORM_1120S_LEAD_SHEET.md", "01_FORM_1120S_LEAD_SHEET.csv"
     if canon == "partnership-1065":

@@ -525,6 +525,23 @@ def detect_guardrails(
 
 
 MERCHANT_PACK_TEMPLATE_MAP: Dict[str, Dict[str, str]] = {
+    "c-corp-1120": {
+        "6080": "6160",
+        "6090": "6196",
+        "6150": "6193",
+        "6180": "6194",
+        "6201": "6110",
+        "6202": "6110",
+        "6210": "6090",
+        "6220": "6194",
+        "6241": "6196",
+        "6242": "6197",
+        "6250": "6195",
+        "6271": "6198",
+        "6272": "6199",
+        "6273": "6194",
+        "6274": "6194",
+    },
     "s-corp-1120s": {
         "6080": "6160",
         "6090": "6196",
@@ -645,7 +662,7 @@ def resolve_merchant_pack_account(
       1. Explicit per-entry `template_accounts` override for the canonical template
          (a `None` / empty override intentionally excludes the merchant for that template).
       2. For `schedule-c-cash`: the entry's base `account_code`.
-      3. For non-Schedule-C SMB templates (`schedule-e-rental`, `s-corp-1120s`,
+      3. For non-Schedule-C SMB templates (`schedule-e-rental`, `c-corp-1120`, `s-corp-1120s`,
          `partnership-1065`): `MERCHANT_PACK_TEMPLATE_MAP[canon_template].get(base_code)`.
       4. Non-SMB templates (`commercial`, `gasb-municipal`) return `None`.
       5. When `valid_accounts` is provided, verify the resolved code exists in

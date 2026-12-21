@@ -84,7 +84,7 @@ url = "http://127.0.0.1:8743/mcp"
   }
 }
 ```
-- Use `--profile full` (or `--enable-smb`) instead of `--profile smb-agent` if you want **all 47 core GAAP/GASB/Tax/1099-B/Workbook/Ledger tools + the 25 SMB Agent tools** (**72 total**) in a single server.
+- Use `--profile full` (or `--enable-smb`) instead of `--profile smb-agent` if you want **all 47 core GAAP/GASB/Tax/1099-B/Workbook/Ledger tools + the 26 SMB Agent tools** (**73 total**, incl. `smb_audit_prior_books`) in a single server.
 - Default `localcpa mcp` (with no flags) runs `--profile core` (**47 deterministic tools**) for full backward compatibility.
 
 ---

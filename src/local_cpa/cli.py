@@ -69,6 +69,7 @@ from .review import (
 from .schema_smb import get_active_period_lock, set_period_lock, set_workspace_policy
 from .setup_wizard import configure_mcp_client, run_doctor
 from .pdf_intake import PdfIntakeDependencyError, import_bank_pdf
+from .prior_book_audit import audit_prior_bookkeeper, render_prior_book_audit_md
 from .receipt_ocr import DEFAULT_OLLAMA_URL, ocr_receipt
 from .receipts import attach_receipt, list_receipts, match_receipts
 from .roll_forward import roll_forward_workspace, set_prior_year_k1_tieout, verify_prior_year_k1_tieout
@@ -191,7 +192,7 @@ def main(argv: Optional[List[str]] = None) -> None:
         "--profile",
         choices=["core", "smb-agent", "full"],
         default=None,
-        help="MCP tool profile: core (default 47), smb-agent (25 zero-screen SMB tools), or full (all 72)",
+        help="MCP tool profile: core (default 47), smb-agent (26 zero-screen SMB tools), or full (all 73)",
     )
     sp_mcp.add_argument(
         "--transport",
@@ -243,6 +244,7 @@ def main(argv: Optional[List[str]] = None) -> None:
         default="schedule-c-cash",
         choices=[
             "schedule-c-cash",
+            "c-corp-1120",
             "s-corp-1120s",
             "partnership-1065",
             "schedule-e-rental",
@@ -415,7 +417,7 @@ def main(argv: Optional[List[str]] = None) -> None:
 
     sp = _add_smb_parser(
         "lead-sheet",
-        help="Generate Entity Tax-Line Lead Sheet & M-1 Bridge (Schedule C, 1120-S, 1065, or Schedule E)",
+        help="Generate Entity Tax-Line Lead Sheet & M-1 Bridge (Schedule C, 1120, 1120-S, 1065, or Schedule E)",
     )
     sp.add_argument("--slug", required=True)
     sp.add_argument("--tax-year", type=int, default=2026)
@@ -423,9 +425,23 @@ def main(argv: Optional[List[str]] = None) -> None:
     sp.add_argument(
         "--template",
         default=None,
-        choices=["schedule-c-cash", "s-corp-1120s", "partnership-1065", "schedule-e-rental"],
+        choices=["schedule-c-cash", "c-corp-1120", "s-corp-1120s", "partnership-1065", "schedule-e-rental"],
         help="Optional template override (defaults to workspace template)",
     )
+
+    sp = _add_smb_parser(
+        "audit-prior-books",
+        help="Audit a prior bookkeeper's Trial Balance / GL CSV against a $0.00-reconciled workspace rebuild",
+    )
+    sp.add_argument("--slug", required=True)
+    sp.add_argument("--tax-year", type=int, default=None)
+    sp.add_argument("--start-date", default=None, help="Optional period start YYYY-MM-DD")
+    sp.add_argument("--end-date", default=None, help="Optional period end YYYY-MM-DD")
+    sp.add_argument("--tb-csv", type=Path, default=None, help="Path to prior bookkeeper Trial Balance / Account Summary CSV")
+    sp.add_argument("--gl-csv", type=Path, default=None, help="Optional path to prior bookkeeper General Ledger CSV")
+    sp.add_argument("--prior-tax-income", default=None, help="Optional net business taxable income reported on prior filed return ($)")
+    sp.add_argument("--materiality", default="500.00", help="Dollar materiality threshold (default: 500.00)")
+    sp.add_argument("--format", default="json", choices=["json", "markdown", "md"])
 
     sp = _add_smb_parser("cash-flow", help="Generate ASC 230 Direct-Method Statement of Cash Flows")
     sp.add_argument("--slug", required=True)
@@ -691,6 +707,7 @@ def main(argv: Optional[List[str]] = None) -> None:
             "gasb-municipal",
             "commercial",
             "schedule-c-cash",
+            "c-corp-1120",
             "s-corp-1120s",
             "partnership-1065",
             "schedule-e-rental",
@@ -1273,6 +1290,25 @@ def main(argv: Optional[List[str]] = None) -> None:
                 template=args.template,
                 data_dir=ddir,
             )
+        elif sc == "audit-prior-books":
+            tb_txt = args.tb_csv.expanduser().read_text(encoding="utf-8-sig") if args.tb_csv else None
+            gl_txt = args.gl_csv.expanduser().read_text(encoding="utf-8-sig") if args.gl_csv else None
+            rep_tax = to_cents(args.prior_tax_income) if args.prior_tax_income is not None else None
+            mat_c = to_cents(args.materiality)
+            res = audit_prior_bookkeeper(
+                args.slug,
+                tax_year=args.tax_year,
+                start_date=args.start_date,
+                end_date=args.end_date,
+                prior_tb_csv=tb_txt,
+                prior_gl_csv=gl_txt,
+                prior_reported_tax_income_cents=rep_tax,
+                materiality_threshold_cents=mat_c,
+                data_dir=ddir,
+            )
+            if args.format in ("markdown", "md"):
+                sys.stdout.write(render_prior_book_audit_md(res))
+                return
         elif sc == "cash-flow":
             sdate = args.start_date or f"{args.tax_year}-01-01"
             edate = args.end_date or f"{args.tax_year}-12-31"

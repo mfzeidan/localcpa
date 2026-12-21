@@ -62,6 +62,7 @@ from .net_guard import (
     resolve_and_validate_ips,
 )
 from .packet import build_year_end_packet
+from .prior_book_audit import audit_prior_bookkeeper, render_prior_book_audit_md
 from .rag import rag_stats, search_index
 from .reconcile import (
     compute_reconciliation,
@@ -1952,6 +1953,7 @@ def create_server(
                         ein_last4=str(body.get("ein_last4", "")),
                         fiscal_year_start=body.get("fiscal_year_start") or None,
                         fiscal_year_end=body.get("fiscal_year_end") or None,
+                        seed_default_bank=to_bool(body.get("seed_default_bank", False)),
                         data_dir=ddir,
                     )
                     self._send_json(res)
@@ -2342,6 +2344,37 @@ def create_server(
                     slug = _require_slug_from_body(body)
                     ty = _parse_int_strict(body.get("tax_year", 2026), "tax_year")
                     self._send_json(build_year_end_packet(slug, tax_year=ty, data_dir=ddir))
+                elif p == "/api/smb/audit-prior-books":
+                    slug = _require_slug_from_body(body)
+                    ty = _parse_optional_int(body.get("tax_year"), "tax_year")
+                    rep_tax = _parse_cents_field(
+                        body,
+                        "prior_reported_tax_income_cents",
+                        "prior_reported_tax_income",
+                        required=False,
+                    )
+                    mat_cents = _parse_cents_field(
+                        body,
+                        "materiality_threshold_cents",
+                        "materiality_threshold",
+                        required=False,
+                    )
+                    prior_accts = body.get("prior_accounts")
+                    if prior_accts is not None and not isinstance(prior_accts, list):
+                        raise ValueError("prior_accounts must be a list of account objects")
+                    res = audit_prior_bookkeeper(
+                        slug,
+                        tax_year=ty,
+                        start_date=str(body["start_date"]).strip() if body.get("start_date") else None,
+                        end_date=str(body["end_date"]).strip() if body.get("end_date") else None,
+                        prior_tb_csv=str(body["prior_tb_csv"]) if body.get("prior_tb_csv") else None,
+                        prior_accounts=prior_accts,
+                        prior_gl_csv=str(body["prior_gl_csv"]) if body.get("prior_gl_csv") else None,
+                        prior_reported_tax_income_cents=rep_tax,
+                        materiality_threshold_cents=mat_cents if mat_cents is not None else 50_000,
+                        data_dir=ddir,
+                    )
+                    self._send_json({**res, "markdown": render_prior_book_audit_md(res)})
                 elif p == "/api/smb/receipts/attach":
                     slug = _require_slug_from_body(body)
                     rid = _parse_int_strict(body.get("receipt_id"), "receipt_id")

@@ -295,6 +295,61 @@ SCHEDULE_C_ACCOUNTS = [
     ("6990", "Nondeductible Penalties & Fines", "EXPENSE", "operating"),
 ]
 
+C_CORP_1120_FUNDS = [("MAIN", "C-Corporation Operating Entity (Form 1120)", "commercial", "cash")]
+C_CORP_1120_ACCOUNTS = [
+    # Assets & Liabilities (Schedule L)
+    ("1010", "Operating Checking", "ASSET", "operating"),
+    ("1020", "Business Savings", "ASSET", "operating"),
+    ("1099", "Transfers Clearing", "ASSET", "operating"),
+    ("1100", "Accounts Receivable", "ASSET", "operating"),
+    ("1500", "Machinery & Equipment", "ASSET", "capital_asset"),
+    ("1510", "Accumulated Depreciation", "CONTRA_ASSET", "capital_asset"),
+    ("2000", "Accounts Payable", "LIABILITY", "operating"),
+    ("2110", "Business Credit Card", "LIABILITY", "operating"),
+    ("2200", "Payroll Liabilities", "LIABILITY", "operating"),
+    ("2250", "Federal Income Taxes Payable", "LIABILITY", "operating"),
+    ("2500", "Loans Payable", "LIABILITY", "long_term_debt"),
+    ("2600", "Loans From Shareholders", "LIABILITY", "long_term_debt"),
+    # Stockholders' Equity (Schedule L & Schedule M-2)
+    ("3000", "Common Stock & Paid-In Capital", "EQUITY", "equity"),
+    ("3100", "Retained Earnings", "EQUITY", "equity"),
+    ("3200", "Dividends & Shareholder Distributions", "EQUITY", "equity"),
+    ("3300", "Additional Paid-In Capital Contributions", "EQUITY", "equity"),
+    # Income (Form 1120 Lines 1a-10)
+    ("4010", "Gross Receipts or Sales", "REVENUE", "operating"),
+    ("4020", "Returns and Allowances", "CONTRA_REVENUE", "operating"),
+    ("4090", "Other Income", "REVENUE", "operating"),
+    # Cost of Goods Sold (Form 1125-A / Line 2)
+    ("5010", "Cost of Goods Purchased", "EXPENSE", "operating"),
+    ("5020", "Materials and Supplies - COGS", "EXPENSE", "operating"),
+    # Deductions (Form 1120 Lines 12-26)
+    ("6070", "Compensation of Officers", "EXPENSE", "operating"),
+    ("6080", "Salaries and Wages (Non-Officer)", "EXPENSE", "operating"),
+    ("6090", "Repairs and Maintenance", "EXPENSE", "operating"),
+    ("6100", "Bad Debts", "EXPENSE", "operating"),
+    ("6110", "Rents", "EXPENSE", "operating"),
+    ("6120", "Taxes and Licenses", "EXPENSE", "operating"),
+    ("6130", "Interest Expense", "EXPENSE", "operating"),
+    ("6135", "Charitable Contributions", "EXPENSE", "operating"),
+    ("6140", "Depreciation", "EXPENSE", "depreciation"),
+    ("6150", "Depletion", "EXPENSE", "operating"),
+    ("6160", "Advertising", "EXPENSE", "operating"),
+    ("6170", "Pension, Profit-Sharing & Retirement Plans", "EXPENSE", "operating"),
+    ("6180", "Employee Benefit Programs", "EXPENSE", "operating"),
+    ("6191", "Contract Labor / Outside Services", "EXPENSE", "operating"),
+    ("6192", "Legal & Professional Services", "EXPENSE", "operating"),
+    ("6193", "Business Insurance", "EXPENSE", "operating"),
+    ("6194", "Office Expense & Supplies", "EXPENSE", "operating"),
+    ("6195", "Utilities & Telephone", "EXPENSE", "operating"),
+    ("6196", "Travel", "EXPENSE", "operating"),
+    ("6197", "Business Meals - 50% Limit", "EXPENSE", "operating"),
+    ("6198", "Software & Cloud Subscriptions", "EXPENSE", "operating"),
+    ("6199", "Merchant & Bank Processing Fees", "EXPENSE", "operating"),
+    # Schedule M-1 Nondeductible Expenses (0% deductible)
+    ("6980", "Federal Income Tax Expense (M-1 Line 2)", "EXPENSE", "operating"),
+    ("6990", "Nondeductible Penalties & Fines", "EXPENSE", "operating"),
+]
+
 S_CORP_1120S_FUNDS = [("MAIN", "S-Corporation Operating Entity (Form 1120-S)", "commercial", "cash")]
 S_CORP_1120S_ACCOUNTS = [
     # Assets & Liabilities
@@ -768,6 +823,7 @@ def init_ledger(db_path: Optional[Path] = None, template: str = "gasb-municipal"
     tpl = template.strip().lower()
     is_gasb = tpl.startswith("gasb")
     is_sched_c = tpl in {"schedule-c-cash", "schedule-c"}
+    is_1120 = tpl in {"c-corp-1120", "1120", "c-corp", "ccorp"}
     is_1120s = tpl in {"s-corp-1120s", "1120s", "1120-s", "s-corp"}
     is_1065 = tpl in {"partnership-1065", "1065", "partnership"}
     is_sched_e = tpl in {"schedule-e-rental", "schedule-e", "sched-e", "rental"}
@@ -775,6 +831,8 @@ def init_ledger(db_path: Optional[Path] = None, template: str = "gasb-municipal"
         funds, accts = GASB_FUNDS, GASB_ACCOUNTS
     elif is_sched_c:
         funds, accts = SCHEDULE_C_FUNDS, SCHEDULE_C_ACCOUNTS
+    elif is_1120:
+        funds, accts = C_CORP_1120_FUNDS, C_CORP_1120_ACCOUNTS
     elif is_1120s:
         funds, accts = S_CORP_1120S_FUNDS, S_CORP_1120S_ACCOUNTS
     elif is_1065:
@@ -798,7 +856,7 @@ def init_ledger(db_path: Optional[Path] = None, template: str = "gasb-municipal"
                 "INSERT OR IGNORE INTO accounts(code, name, acct_type, normal_side, gasb34_class) VALUES (?, ?, ?, ?, ?)",
                 (code, name, atype, ACCOUNT_TYPES[atype], gclass),
             )
-        if is_sched_c or is_1120s or is_1065 or is_sched_e:
+        if is_sched_c or is_1120 or is_1120s or is_1065 or is_sched_e:
             from .schema_smb import ensure_smb_schema
             from .tax_tables import canonical_template_name
 

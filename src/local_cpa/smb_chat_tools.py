@@ -67,7 +67,7 @@ SMB_ASK_TOOLS: List[Dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "smb_schedule_c_lead_sheet",
-            "description": "Get the workspace's Tax-Line Lead Sheet (Schedule C, Form 1120-S, Form 1065, or Schedule E), net tax income, M-1 book-to-tax bridge (50% meals IRC § 274(n)), and equity memo.",
+            "description": "Get the workspace's Tax-Line Lead Sheet (Schedule C, Form 1120, Form 1120-S, Form 1065, or Schedule E), net tax income, M-1 book-to-tax bridge, and equity memo.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -321,6 +321,38 @@ def _compact_entity_lead_sheet(raw: Dict[str, Any]) -> Dict[str, Any]:
         "reconciles": bridge.get("reconciles"),
         "authorities": bridge.get("authorities"),
     }
+
+    if tpl == "c-corp-1120":
+        eq = raw.get("shareholder_equity_memo") or {}
+        return {
+            "slug": raw.get("slug"),
+            "display_name": raw.get("display_name"),
+            "tax_year": raw.get("tax_year"),
+            "template": tpl,
+            "form": raw.get("form"),
+            "lines": _compact_lines(raw.get("lines") or []),
+            "line_1a_gross_receipts": raw.get("line_1a_gross_receipts_formatted"),
+            "line_2_cogs": raw.get("line_2_cogs_formatted"),
+            "line_11_total_income": raw.get("line_11_total_income_formatted"),
+            "line_12_officer_comp": raw.get("line_12_officer_comp_formatted"),
+            "line_27_total_deductions": raw.get("line_27_total_deductions_formatted"),
+            "line_30_taxable_income": raw.get("line_30_taxable_income_formatted"),
+            "line_30_taxable_income_cents": raw.get("line_30_taxable_income_cents"),
+            "estimated_corp_tax_21pct": raw.get("estimated_corp_tax_21pct_formatted"),
+            "book_to_tax_m1_bridge": {
+                **compact_bridge,
+                "federal_income_tax_m1_line2": bridge.get("federal_income_tax_m1_formatted"),
+            },
+            "advisories": raw.get("advisories") or [],
+            "shareholder_equity_memo": {
+                "retained_earnings": eq.get("retained_earnings_formatted"),
+                "dividends_distributions": eq.get("dividends_distributions_formatted"),
+                "shareholder_contributions": eq.get("shareholder_contributions_formatted"),
+                "officer_compensation": eq.get("officer_compensation_formatted"),
+                "form_1099_div_review_flag": eq.get("form_1099_div_review_flag"),
+                "note": eq.get("note"),
+            },
+        }
 
     if tpl == "s-corp-1120s":
         eq = raw.get("shareholder_equity_memo") or {}

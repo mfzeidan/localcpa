@@ -100,10 +100,10 @@ class TestReadmeSync(unittest.TestCase):
         core_n = len(get_tools_for_profile("core"))
         smb_n = len(get_tools_for_profile("smb-agent"))
         full_n = len(get_tools_for_profile("full"))
-        self.assertEqual((core_n, smb_n, full_n), (47, 25, 72))
+        self.assertEqual((core_n, smb_n, full_n), (47, 26, 73))
 
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-        # Tool counts stay in sync with live MCP profiles: 47 core + 25 SMB = 72 total
+        # Tool counts stay in sync with live MCP profiles: 47 core + 26 SMB = 73 total
         self.assertIn(f"{core_n}_Core_+_{smb_n}_SMB_({full_n}_Total)", readme)
         self.assertIn(f"## {core_n} Core Deterministic Tools", readme)
         self.assertIn(f"**{core_n}**", readme)

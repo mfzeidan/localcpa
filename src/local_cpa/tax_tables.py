@@ -39,6 +39,10 @@ DE_MINIMIS_AFS_SAFE_HARBOR_CENTS: int = 5000_00
 # Authority: IRC § 274(n)
 MEALS_DEDUCTIBILITY_BPS: int = 5000
 
+# Flat C-Corporation federal income tax rate (basis points: 2100 = 21%)
+# Authority: IRC § 11(b)
+CORPORATE_TAX_RATE_BPS: int = 2100
+
 # Form 1040-ES Prior-Year Estimated Tax Safe Harbor
 # Authority: IRC § 6654(d)(1)(C) (100% of prior-year tax, or 110% if prior-year AGI
 # exceeds $150,000, or $75,000 for Married Filing Separately)
@@ -65,6 +69,11 @@ TAX_AUTHORITIES: Dict[str, str] = {
     "safe_harbor_1040es": "IRC § 6654(d)(1)(C) (100% prior-year tax; 110% if prior-year AGI > $150,000 / $75,000 MFS)",
     "s_corp_officer_comp": "IRC § 1366 / Rev. Rul. 74-44 (Reasonable compensation to shareholder-employees on Form 1120-S Line 7)",
     "s_corp_aaa": "IRC § 1368(e)(1) (Accumulated Adjustments Account & Shareholder Distributions — Schedule M-2)",
+    "c_corp_tax_11": "IRC § 11(b) (21% flat federal corporate income tax on Form 1120 Line 30 taxable income)",
+    "c_corp_fed_tax_m1": "IRC § 275(a)(1) (Federal income taxes are 0% deductible; add back on Form 1120 Schedule M-1 Line 2)",
+    "c_corp_est_tax_6655": "IRC § 6655(d)(1)(B) (Form 1120-W corporate estimated tax: 100% of current-year tax or 100% of positive prior-year tax; large-corp limit IRC § 6655(g)(2))",
+    "c_corp_dividends": "IRC §§ 301 & 316 (C-Corp dividends paid out of E&P reduce Retained Earnings on Schedule M-2 and require Form 1099-DIV)",
+    "c_corp_charity_170": "IRC § 170(b)(2)(A) (10% taxable-income ceiling on C-Corp charitable deductions, with 5-year carryforward)",
     "partnership_guaranteed_pmts": "IRC § 707(c) (Guaranteed payments to partners deductible on Form 1065 Line 10 & reported on Schedule K-1)",
     "schedule_e_rental": "IRC § 212 / § 469 (Rental real estate income, expenses & depreciation on Form 1040 Schedule E Part I)",
 }
@@ -587,6 +596,32 @@ DEFAULT_SCHEDULE_C_TAX_MAP: Dict[str, Dict[str, object]] = {
 }
 
 
+# ---------------- Form 1120 (C-Corporation) Line Map ----------------
+
+FORM_1120_LINES: Dict[str, Dict[str, object]] = {
+    "L1a_gross_receipts": {"form_line": "1a", "label": "Gross receipts or sales", "part": "Income", "order": 10},
+    "L1b_returns_allowances": {"form_line": "1b", "label": "Returns and allowances", "part": "Income", "order": 20},
+    "L2_cogs": {"form_line": "2", "label": "Cost of goods sold (Form 1125-A)", "part": "COGS", "order": 30},
+    "L10_other_income": {"form_line": "10", "label": "Other income", "part": "Income", "order": 100},
+    "L12_officer_comp": {"form_line": "12", "label": "Compensation of officers (Form 1125-E)", "part": "Deductions", "order": 120},
+    "L13_salaries_wages": {"form_line": "13", "label": "Salaries and wages (less employment credits)", "part": "Deductions", "order": 130},
+    "L14_repairs": {"form_line": "14", "label": "Repairs and maintenance", "part": "Deductions", "order": 140},
+    "L15_bad_debts": {"form_line": "15", "label": "Bad debts", "part": "Deductions", "order": 150},
+    "L16_rents": {"form_line": "16", "label": "Rents", "part": "Deductions", "order": 160},
+    "L17_taxes_licenses": {"form_line": "17", "label": "Taxes and licenses (state/local/payroll; excl. federal income tax)", "part": "Deductions", "order": 170},
+    "L18_interest": {"form_line": "18", "label": "Interest (IRC § 163(j) subject if applicable)", "part": "Deductions", "order": 180},
+    "L19_charitable": {"form_line": "19", "label": "Charitable contributions (IRC § 170(b)(2) 10% cap)", "part": "Deductions", "order": 190},
+    "L20_depreciation": {"form_line": "20", "label": "Depreciation (Form 4562)", "part": "Deductions", "order": 200},
+    "L21_depletion": {"form_line": "21", "label": "Depletion", "part": "Deductions", "order": 210},
+    "L22_advertising": {"form_line": "22", "label": "Advertising", "part": "Deductions", "order": 220},
+    "L23_pension_plans": {"form_line": "23", "label": "Pension, profit-sharing, etc., plans", "part": "Deductions", "order": 230},
+    "L24_employee_benefits": {"form_line": "24", "label": "Employee benefit programs", "part": "Deductions", "order": 240},
+    "L26_other_deductions": {"form_line": "26", "label": "Other deductions (attach statement)", "part": "Other Deductions", "order": 260},
+    "NONE_nondeductible": {"form_line": "M-1", "label": "Nondeductible federal income tax & penalties (Schedule M-1 Lines 2 & 5c)", "part": "Reconciliation", "order": 900},
+    "NONE_balance_sheet": {"form_line": "N/A", "label": "Balance sheet / Schedule L / M-2 (not on Page 1)", "part": "Balance Sheet", "order": 990},
+}
+
+
 # ---------------- Form 1120-S (S-Corporation) Line Map ----------------
 
 FORM_1120S_LINES: Dict[str, Dict[str, object]] = {
@@ -628,6 +663,55 @@ def _tax_entry(
         "deductibility_bps": deductibility_bps,
         "track_1099": track_1099,
     }
+
+
+DEFAULT_1120_TAX_MAP: Dict[str, Dict[str, object]] = {
+    "1010": _tax_entry("1120", "NONE_balance_sheet", "asset", "cash", 0),
+    "1020": _tax_entry("1120", "NONE_balance_sheet", "asset", "cash", 0),
+    "1099": _tax_entry("1120", "NONE_balance_sheet", "asset", "operating", 0),
+    "1100": _tax_entry("1120", "NONE_balance_sheet", "asset", "operating", 0),
+    "1500": _tax_entry("1120", "NONE_balance_sheet", "asset", "investing", 0),
+    "1510": _tax_entry("1120", "NONE_balance_sheet", "asset", "investing", 0),
+    "2000": _tax_entry("1120", "NONE_balance_sheet", "liability", "operating", 0),
+    "2110": _tax_entry("1120", "NONE_balance_sheet", "liability", "operating", 0),
+    "2200": _tax_entry("1120", "NONE_balance_sheet", "liability", "operating", 0),
+    "2250": _tax_entry("1120", "NONE_balance_sheet", "liability", "operating", 0),
+    "2500": _tax_entry("1120", "NONE_balance_sheet", "liability", "financing", 0),
+    "2600": _tax_entry("1120", "NONE_balance_sheet", "liability", "financing", 0),
+    "3000": _tax_entry("1120", "NONE_balance_sheet", "equity", "financing", 0),
+    "3100": _tax_entry("1120", "NONE_balance_sheet", "equity", "financing", 0),
+    "3200": _tax_entry("1120", "NONE_balance_sheet", "equity", "financing", 0),
+    "3300": _tax_entry("1120", "NONE_balance_sheet", "equity", "financing", 0),
+    "4010": _tax_entry("1120", "L1a_gross_receipts", "income", "operating", 10000),
+    "4020": _tax_entry("1120", "L1b_returns_allowances", "income", "operating", 10000),
+    "4090": _tax_entry("1120", "L10_other_income", "income", "operating", 10000),
+    "5010": _tax_entry("1120", "L2_cogs", "cogs", "operating", 10000),
+    "5020": _tax_entry("1120", "L2_cogs", "cogs", "operating", 10000),
+    "6070": _tax_entry("1120", "L12_officer_comp", "expense", "operating", 10000),
+    "6080": _tax_entry("1120", "L13_salaries_wages", "expense", "operating", 10000),
+    "6090": _tax_entry("1120", "L14_repairs", "expense", "operating", 10000, track_1099=1),
+    "6100": _tax_entry("1120", "L15_bad_debts", "expense", "operating", 10000),
+    "6110": _tax_entry("1120", "L16_rents", "expense", "operating", 10000, track_1099=1),
+    "6120": _tax_entry("1120", "L17_taxes_licenses", "expense", "operating", 10000),
+    "6130": _tax_entry("1120", "L18_interest", "expense", "operating", 10000),
+    "6135": _tax_entry("1120", "L19_charitable", "expense", "operating", 10000),
+    "6140": _tax_entry("1120", "L20_depreciation", "expense", "operating", 10000),
+    "6150": _tax_entry("1120", "L21_depletion", "expense", "operating", 10000),
+    "6160": _tax_entry("1120", "L22_advertising", "expense", "operating", 10000),
+    "6170": _tax_entry("1120", "L23_pension_plans", "expense", "operating", 10000),
+    "6180": _tax_entry("1120", "L24_employee_benefits", "expense", "operating", 10000),
+    "6191": _tax_entry("1120", "L26_other_deductions", "expense", "operating", 10000, track_1099=1),
+    "6192": _tax_entry("1120", "L26_other_deductions", "expense", "operating", 10000, track_1099=1),
+    "6193": _tax_entry("1120", "L26_other_deductions", "expense", "operating", 10000),
+    "6194": _tax_entry("1120", "L26_other_deductions", "expense", "operating", 10000),
+    "6195": _tax_entry("1120", "L26_other_deductions", "expense", "operating", 10000),
+    "6196": _tax_entry("1120", "L26_other_deductions", "expense", "operating", 10000),
+    "6197": _tax_entry("1120", "L26_other_deductions", "expense", "operating", MEALS_DEDUCTIBILITY_BPS),
+    "6198": _tax_entry("1120", "L26_other_deductions", "expense", "operating", 10000),
+    "6199": _tax_entry("1120", "L26_other_deductions", "expense", "operating", 10000),
+    "6980": _tax_entry("1120", "NONE_nondeductible", "nondeductible", "operating", 0),
+    "6990": _tax_entry("1120", "NONE_nondeductible", "nondeductible", "operating", 0),
+}
 
 
 DEFAULT_1120S_TAX_MAP: Dict[str, Dict[str, object]] = {
@@ -802,6 +886,8 @@ def canonical_template_name(template: str) -> str:
     tpl = str(template or "").strip().lower()
     if tpl in {"schedule-c-cash", "schedule-c", "sched-c"}:
         return "schedule-c-cash"
+    if tpl in {"c-corp-1120", "1120", "c-corp", "ccorp"}:
+        return "c-corp-1120"
     if tpl in {"s-corp-1120s", "1120s", "1120-s", "s-corp"}:
         return "s-corp-1120s"
     if tpl in {"partnership-1065", "1065", "partnership"}:
@@ -818,6 +904,8 @@ def get_default_tax_map_for_template(template: str) -> Dict[str, Dict[str, objec
     canon = canonical_template_name(template)
     if canon == "schedule-c-cash":
         return DEFAULT_SCHEDULE_C_TAX_MAP
+    if canon == "c-corp-1120":
+        return DEFAULT_1120_TAX_MAP
     if canon == "s-corp-1120s":
         return DEFAULT_1120S_TAX_MAP
     if canon == "partnership-1065":
@@ -832,6 +920,7 @@ def get_entity_type_for_template(template: str) -> str:
     canon = canonical_template_name(template)
     return {
         "schedule-c-cash": "schedule_c",
+        "c-corp-1120": "c_corp",
         "s-corp-1120s": "s_corp",
         "partnership-1065": "partnership",
         "schedule-e-rental": "schedule_e",

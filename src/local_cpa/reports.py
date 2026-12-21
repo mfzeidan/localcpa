@@ -29,11 +29,14 @@ from .ledger import (
 from .primitives import D, fmt_money
 from .schema_smb import get_active_period_lock, get_fiscal_year_meta, has_smb_schema
 from .tax_tables import (
+    CORPORATE_TAX_RATE_BPS,
     DEFAULT_1065_TAX_MAP,
+    DEFAULT_1120_TAX_MAP,
     DEFAULT_1120S_TAX_MAP,
     DEFAULT_SCHEDULE_C_TAX_MAP,
     DEFAULT_SCHEDULE_E_TAX_MAP,
     FORM_1065_LINES,
+    FORM_1120_LINES,
     FORM_1120S_LINES,
     SCHEDULE_C_LINES,
     SCHEDULE_E_LINES,
@@ -1228,6 +1231,259 @@ def _aggregate_entity_rows(
     }
 
 
+def form_1120_lead_sheet(
+    slug: str,
+    *,
+    tax_year: Optional[int] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    fund_code: Optional[str] = None,
+    data_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    IRS Form 1120 (C-Corporation) CPA Lead Sheet for `tax_year` (respecting
+    workspace fiscal year bounds when `start_date`/`end_date` are omitted).
+
+    Includes Page 1 Income (Lines 1a-11), Deductions (Lines 12-27, highlighting Officer
+    Compensation on Line 12 and Charitable Contributions on Line 19), Line 28 / Line 30
+    Taxable Income, Schedule M-1 Book-to-Tax Bridge (Schedule M-1 Line 2 Federal Income Tax
+    add-back per IRC § 275(a)(1), 50% meals IRC § 274(n), 0% penalties IRC § 162(f)),
+    IRC § 11(b) 21% estimated corporate tax provision, and Schedule M-2 / Dividends Memo.
+    """
+    con_tmp, _, slug_tmp = _open_ro(slug, data_dir=data_dir)
+    try:
+        year, fy_start, fy_end = _resolve_report_fiscal_period(
+            con_tmp, slug_tmp, tax_year=tax_year, data_dir=data_dir
+        )
+    finally:
+        con_tmp.close()
+    sdate = validate_iso_date(start_date, "start_date") if start_date is not None else fy_start
+    edate = validate_iso_date(end_date, "end_date") if end_date is not None else fy_end
+    if sdate > edate:
+        raise ValueError(f"start_date ({sdate}) must be <= end_date ({edate}).")
+    start_date, end_date = sdate, edate
+    db_path, resolved_slug, smb, tax_map, ext_meta, rows, _ = _query_lead_sheet_rows(
+        slug, start_date=start_date, end_date=end_date, fund_code=fund_code, data_dir=data_dir
+    )
+
+    agg = _aggregate_entity_rows(
+        rows,
+        line_catalog=FORM_1120_LINES,
+        default_tax_map=DEFAULT_1120_TAX_MAP,
+        tax_map=tax_map,
+        smb=smb,
+        contra_revenue_line_key="L1b_returns_allowances",
+        other_deduction_line_key="L26_other_deductions",
+    )
+    by_key = agg["all_lines_by_key"]
+    ordered_keys = agg["ordered_keys"]
+    unmapped = agg["unmapped_pnl_accounts"]
+
+    unmapped_inc_book = sum(a["book_cents"] for a in unmapped if a["acct_type"] in _INCOME_TYPES and a["acct_type"] != "CONTRA_REVENUE")
+    unmapped_cr_book = sum(a["book_cents"] for a in unmapped if a["acct_type"] == "CONTRA_REVENUE")
+    unmapped_inc_tax = sum(a["tax_cents"] for a in unmapped if a["acct_type"] in _INCOME_TYPES and a["acct_type"] != "CONTRA_REVENUE")
+    unmapped_cr_tax = sum(a["tax_cents"] for a in unmapped if a["acct_type"] == "CONTRA_REVENUE")
+    unmapped_exp_book = sum(a["book_cents"] for a in unmapped if a["acct_type"] in _EXPENSE_TYPES)
+    unmapped_exp_tax = sum(a["tax_cents"] for a in unmapped if a["acct_type"] in _EXPENSE_TYPES)
+
+    income_lines = [by_key[k] for k in ordered_keys if FORM_1120_LINES[k]["part"] == "Income"]
+    cogs_lines = [by_key[k] for k in ordered_keys if FORM_1120_LINES[k]["part"] == "COGS"]
+    deduction_lines = [by_key[k] for k in ordered_keys if FORM_1120_LINES[k]["part"] == "Deductions"]
+    line_26 = by_key["L26_other_deductions"]
+    nonded_line = by_key["NONE_nondeductible"]
+
+    line_1a_cents = by_key["L1a_gross_receipts"]["tax_cents"]
+    line_1b_cents = by_key["L1b_returns_allowances"]["tax_cents"]
+    line_1c_cents = line_1a_cents - line_1b_cents
+    line_2_cogs_cents = by_key["L2_cogs"]["tax_cents"]
+    line_3_gross_profit_cents = line_1c_cents - line_2_cogs_cents
+    line_10_other_income_cents = by_key["L10_other_income"]["tax_cents"] + unmapped_inc_tax - unmapped_cr_tax
+    line_11_total_income_cents = line_3_gross_profit_cents + line_10_other_income_cents
+
+    line_12_officer_comp_cents = by_key["L12_officer_comp"]["tax_cents"]
+    line_19_charitable_cents = by_key["L19_charitable"]["tax_cents"]
+    deductions_12_to_24_tax = sum(x["tax_cents"] for x in deduction_lines)
+    line_26_other_deductions_cents = line_26["tax_cents"]
+    line_27_total_deductions_cents = deductions_12_to_24_tax + line_26_other_deductions_cents + unmapped_exp_tax
+    line_28_taxable_before_nol_cents = line_11_total_income_cents - line_27_total_deductions_cents
+    line_30_taxable_income_cents = line_28_taxable_before_nol_cents
+
+    # IRC § 170(b)(2)(A): C-Corp charitable deduction is capped at 10% of taxable income before charitable deduction
+    pre_charity_ti_cents = line_28_taxable_before_nol_cents + line_19_charitable_cents
+    charitable_10pct_cap_cents = _apply_bps(max(0, pre_charity_ti_cents), 1000)
+    charitable_excess_flag = line_19_charitable_cents > charitable_10pct_cap_cents and line_19_charitable_cents > 0
+
+    # IRC § 11(b): Flat 21% federal corporate income tax estimate (pre-NOL / pre-credits)
+    est_corp_tax_21pct_cents = _apply_bps(max(0, line_30_taxable_income_cents), CORPORATE_TAX_RATE_BPS)
+
+    book_total_income_cents = (
+        by_key["L1a_gross_receipts"]["book_cents"]
+        - by_key["L1b_returns_allowances"]["book_cents"]
+        + by_key["L10_other_income"]["book_cents"]
+        + unmapped_inc_book
+        - unmapped_cr_book
+    )
+    book_cogs_cents = by_key["L2_cogs"]["book_cents"]
+    book_deductions_cents = (
+        sum(x["book_cents"] for x in deduction_lines)
+        + line_26["book_cents"]
+        + nonded_line["book_cents"]
+        + unmapped_exp_book
+    )
+    book_net_income_cents = book_total_income_cents - book_cogs_cents - book_deductions_cents
+
+    meals_disallowed_cents = agg["meals_disallowed_cents"]
+    federal_income_tax_m1_cents = sum(
+        a["disallowed_cents"] for a in agg["nondeductible_accounts"] if a["account_code"] == "6980"
+    )
+    penalties_disallowed_cents = sum(
+        a["disallowed_cents"] for a in agg["nondeductible_accounts"] if a["account_code"] != "6980"
+    )
+    all_exp_disallowed_cents = (
+        by_key["L2_cogs"]["disallowed_cents"]
+        + sum(x["disallowed_cents"] for x in deduction_lines)
+        + line_26["disallowed_cents"]
+        + nonded_line["disallowed_cents"]
+        + (unmapped_exp_book - unmapped_exp_tax)
+    )
+    income_diff_cents = (
+        (by_key["L1a_gross_receipts"]["tax_cents"] - by_key["L1a_gross_receipts"]["book_cents"])
+        - (by_key["L1b_returns_allowances"]["tax_cents"] - by_key["L1b_returns_allowances"]["book_cents"])
+        + (by_key["L10_other_income"]["tax_cents"] - by_key["L10_other_income"]["book_cents"])
+        + ((unmapped_inc_tax - unmapped_cr_tax) - (unmapped_inc_book - unmapped_cr_book))
+    )
+    total_addbacks_cents = all_exp_disallowed_cents + income_diff_cents
+    # Keep `other_disallowed_cents` equal to `total_addbacks - meals - penalties` so Excel `SUM(B12:B15)` ties to $0.00
+    other_disallowed_cents = total_addbacks_cents - meals_disallowed_cents - penalties_disallowed_cents
+    other_non_tax_disallowed_cents = other_disallowed_cents - federal_income_tax_m1_cents
+    bridge_reconciles = (book_net_income_cents + total_addbacks_cents) == line_30_taxable_income_cents
+
+    eq = agg["equity_by_code"]
+    common_stock_cents = eq.get("3000", {}).get("net_credit_cents", 0)
+    retained_earnings_cents = eq.get("3100", {}).get("net_credit_cents", 0)
+    dividends_cents = eq.get("3200", {}).get("net_debit_cents", 0)
+    contributions_cents = eq.get("3300", {}).get("net_credit_cents", 0)
+
+    advisories: List[str] = []
+    if charitable_excess_flag:
+        advisories.append(
+            f"IRC § 170(b)(2)(A) Corporate Charitable Cap Advisory: Line 19 Charitable Contributions "
+            f"({_fmt_cents(line_19_charitable_cents)}) exceed 10% of pre-charity taxable income "
+            f"({_fmt_cents(charitable_10pct_cap_cents)}); limit current-year Form 1120 Line 19 deduction "
+            "and carry excess forward up to 5 tax years."
+        )
+    if dividends_cents > 0:
+        advisories.append(
+            f"Form 1099-DIV Reminder (IRC §§ 301 & 316): {_fmt_cents(dividends_cents)} in C-Corp Dividends / "
+            "Shareholder Distributions (`3200`) were recorded during the year. Distributions out of current or "
+            "accumulated E&P are nondeductible to the corporation and generally reportable on Form 1099-DIV."
+        )
+
+    return {
+        "slug": resolved_slug,
+        "display_name": ext_meta.get("display_name", resolved_slug or db_path.stem),
+        "template": "c-corp-1120",
+        "tax_year": year,
+        "start_date": start_date,
+        "end_date": end_date,
+        "fund_code": fund_code or "ALL",
+        "has_smb_schema": smb,
+        "form": "Form 1120 (U.S. Corporation Income Tax Return)",
+        "income_lines": income_lines,
+        "cogs_lines": cogs_lines,
+        "deduction_lines": deduction_lines,
+        "line_26_other_deductions_group": line_26,
+        "other_deductions_detail": agg["other_accounts"],
+        "nondeductible_items": agg["nondeductible_accounts"],
+        "unmapped_accounts": unmapped,
+        "advisories": advisories,
+        "lines": agg["active_lines"],
+        "all_lines": [by_key[k] for k in ordered_keys if k != "NONE_nondeductible"],
+        "line_1a_gross_receipts_cents": line_1a_cents,
+        "line_1a_gross_receipts_formatted": _fmt_cents(line_1a_cents),
+        "line_1b_returns_allowances_cents": line_1b_cents,
+        "line_1b_returns_allowances_formatted": _fmt_cents(line_1b_cents),
+        "line_1c_net_receipts_cents": line_1c_cents,
+        "line_1c_net_receipts_formatted": _fmt_cents(line_1c_cents),
+        "line_2_cogs_cents": line_2_cogs_cents,
+        "line_2_cogs_formatted": _fmt_cents(line_2_cogs_cents),
+        "line_3_gross_profit_cents": line_3_gross_profit_cents,
+        "line_3_gross_profit_formatted": _fmt_cents(line_3_gross_profit_cents),
+        "line_10_other_income_cents": line_10_other_income_cents,
+        "line_10_other_income_formatted": _fmt_cents(line_10_other_income_cents),
+        "line_11_total_income_cents": line_11_total_income_cents,
+        "line_11_total_income_formatted": _fmt_cents(line_11_total_income_cents),
+        "line_12_officer_comp_cents": line_12_officer_comp_cents,
+        "line_12_officer_comp_formatted": _fmt_cents(line_12_officer_comp_cents),
+        "line_19_charitable_cents": line_19_charitable_cents,
+        "line_19_charitable_formatted": _fmt_cents(line_19_charitable_cents),
+        "charitable_10pct_cap_cents": charitable_10pct_cap_cents,
+        "charitable_10pct_cap_formatted": _fmt_cents(charitable_10pct_cap_cents),
+        "charitable_excess_review_flag": charitable_excess_flag,
+        "line_26_other_deductions_cents": line_26_other_deductions_cents,
+        "line_26_other_deductions_formatted": _fmt_cents(line_26_other_deductions_cents),
+        "line_27_total_deductions_cents": line_27_total_deductions_cents,
+        "line_27_total_deductions_formatted": _fmt_cents(line_27_total_deductions_cents),
+        "line_28_taxable_before_nol_cents": line_28_taxable_before_nol_cents,
+        "line_28_taxable_before_nol_formatted": _fmt_cents(line_28_taxable_before_nol_cents),
+        "line_30_taxable_income_cents": line_30_taxable_income_cents,
+        "line_30_taxable_income": from_cents(line_30_taxable_income_cents),
+        "line_30_taxable_income_formatted": _fmt_cents(line_30_taxable_income_cents),
+        "estimated_corp_tax_21pct_cents": est_corp_tax_21pct_cents,
+        "estimated_corp_tax_21pct": from_cents(est_corp_tax_21pct_cents),
+        "estimated_corp_tax_21pct_formatted": _fmt_cents(est_corp_tax_21pct_cents),
+        "tax_net_income_cents": line_30_taxable_income_cents,
+        "tax_net_income": from_cents(line_30_taxable_income_cents),
+        "tax_net_income_formatted": _fmt_cents(line_30_taxable_income_cents),
+        "book_to_tax_bridge": {
+            "book_net_income_cents": book_net_income_cents,
+            "book_net_income": from_cents(book_net_income_cents),
+            "book_net_income_formatted": _fmt_cents(book_net_income_cents),
+            "federal_income_tax_m1_cents": federal_income_tax_m1_cents,
+            "federal_income_tax_m1_formatted": _fmt_cents(federal_income_tax_m1_cents),
+            "meals_50pct_disallowed_cents": meals_disallowed_cents,
+            "meals_50pct_disallowed_formatted": _fmt_cents(meals_disallowed_cents),
+            "nondeductible_penalties_cents": penalties_disallowed_cents,
+            "nondeductible_penalties_formatted": _fmt_cents(penalties_disallowed_cents),
+            "other_disallowed_cents": other_disallowed_cents,
+            "other_disallowed_formatted": _fmt_cents(other_disallowed_cents),
+            "other_non_tax_disallowed_cents": other_non_tax_disallowed_cents,
+            "other_non_tax_disallowed_formatted": _fmt_cents(other_non_tax_disallowed_cents),
+            "total_addbacks_cents": total_addbacks_cents,
+            "total_addbacks_formatted": _fmt_cents(total_addbacks_cents),
+            "tax_ordinary_business_income_cents": line_30_taxable_income_cents,
+            "tax_ordinary_business_income_formatted": _fmt_cents(line_30_taxable_income_cents),
+            "reconciles": bridge_reconciles,
+            "authorities": {
+                "corporate_tax": TAX_AUTHORITIES["c_corp_tax_11"],
+                "federal_tax_m1": TAX_AUTHORITIES["c_corp_fed_tax_m1"],
+                "meals": TAX_AUTHORITIES["meals_limit"],
+                "penalties": TAX_AUTHORITIES["nondeductible_penalties"],
+                "charity_cap": TAX_AUTHORITIES["c_corp_charity_170"],
+            },
+        },
+        "shareholder_equity_memo": {
+            "common_stock_apic_cents": common_stock_cents,
+            "common_stock_apic_formatted": _fmt_cents(common_stock_cents),
+            "retained_earnings_cents": retained_earnings_cents,
+            "retained_earnings_formatted": _fmt_cents(retained_earnings_cents),
+            "dividends_distributions_cents": dividends_cents,
+            "dividends_distributions_formatted": _fmt_cents(dividends_cents),
+            "shareholder_contributions_cents": contributions_cents,
+            "shareholder_contributions_formatted": _fmt_cents(contributions_cents),
+            "officer_compensation_cents": line_12_officer_comp_cents,
+            "officer_compensation_formatted": _fmt_cents(line_12_officer_comp_cents),
+            "form_1099_div_review_flag": dividends_cents > 0,
+            "accounts": agg["equity_activity"],
+            "note": (
+                "C-Corp Dividends & Shareholder Distributions (3200) reduce Retained Earnings on Schedule M-2, "
+                "are 0% deductible on Form 1120, and generally require Form 1099-DIV reporting (IRC §§ 301 & 316). "
+                "Estimated 21% IRC § 11(b) corporate tax is computed pre-NOL and pre-tax-credits."
+            ),
+        },
+    }
+
+
 def form_1120s_lead_sheet(
     slug: str,
     *,
@@ -1889,7 +2145,7 @@ def entity_lead_sheet(
 ) -> Dict[str, Any]:
     """
     Dispatch to the appropriate deterministic Tax-Line Lead Sheet for a workspace's entity template
-    (`schedule-c-cash`, `s-corp-1120s`, `partnership-1065`, or `schedule-e-rental`).
+    (`schedule-c-cash`, `c-corp-1120`, `s-corp-1120s`, `partnership-1065`, or `schedule-e-rental`).
     """
     resolved_template = template
     if not resolved_template:
@@ -1903,6 +2159,10 @@ def entity_lead_sheet(
             con.close()
 
     canon = canonical_template_name(resolved_template or "schedule-c-cash")
+    if canon == "c-corp-1120":
+        return form_1120_lead_sheet(
+            slug, tax_year=tax_year, start_date=start_date, end_date=end_date, fund_code=fund_code, data_dir=data_dir
+        )
     if canon == "s-corp-1120s":
         return form_1120s_lead_sheet(
             slug, tax_year=tax_year, start_date=start_date, end_date=end_date, fund_code=fund_code, data_dir=data_dir
@@ -2228,7 +2488,15 @@ def estimate_1040_es_safe_harbor(
         for ln in (lead.get("all_lines") or lead.get("lines") or [])
     }
 
-    if ws_tpl == "s-corp-1120s":
+    if ws_tpl == "c-corp-1120":
+        ytd_profit_cents = int(lead["line_30_taxable_income_cents"])
+        ytd_gp_cents = 0
+        ytd_entity_w2_cents = max(
+            0,
+            int(lead.get("line_12_officer_comp_cents") or 0)
+            + int(all_lines_by_key.get("L13_salaries_wages", 0)),
+        )
+    elif ws_tpl == "s-corp-1120s":
         ytd_profit_cents = int(lead["line_21_ordinary_income_cents"])
         ytd_gp_cents = 0
         ytd_entity_w2_cents = max(
@@ -2311,11 +2579,181 @@ def estimate_1040_es_safe_harbor(
 
     advisories: List[str] = []
 
-    # Entity-specific Schedule SE & QBI base rules:
+    # Entity-specific Schedule SE, QBI & Corporate IRC § 11 / § 6655 rules:
+    # - C-Corp (IRC § 11(b) / § 6655): Entity-level 21% flat corporate income tax (Form 1120-W);
+    #   exempt from individual Schedule SE & § 199A QBI, and requires 100% current-year or 100%
+    #   positive prior-year corporate tax safe harbor (large-corp cap >= $1M TI per IRC § 6655(g)(2)).
     # - S-Corp (IRC § 1366 / Rev. Rul. 59-221): K-1 ordinary income is EXEMPT from Schedule SE tax.
     # - Schedule E Rental (IRC § 1402(a)(1)): rental real estate income is EXEMPT from Schedule SE tax.
     # - Partnership 1065 (IRC § 1402(a) / § 707(c) / § 199A(c)(4)(B)): Guaranteed payments are subject to SE tax
     #   and EXCLUDED from the § 199A QBI base.
+    if ws_tpl == "c-corp-1120":
+        se_tax_cents = 0
+        deductible_half_se_cents = 0
+        std_ded_cents = 0
+        qbi_deduction_cents = 0
+        qbi_base_cents = 0
+        projected_agi_cents = projected_profit_cents
+        ordinary_income_tax_cents = _apply_bps(max(0, projected_profit_cents), CORPORATE_TAX_RATE_BPS)
+        projected_total_federal_tax_cents = ordinary_income_tax_cents
+        # IRC § 6655(d)(1)(B)(i): Corporate current-year safe harbor is 100% of current-year tax
+        current_year_100pct_target_cents = projected_total_federal_tax_cents
+        prior_safe_harbor_bps = 10000
+        large_corp_limit = projected_profit_cents >= 100_000_000  # $1,000,000 taxable income (IRC § 6655(g)(2))
+        # IRC § 6655(d)(1)(B)(ii): Prior-year safe harbor applies ONLY if prior-year return showed a positive tax (> $0)
+        prior_year_known = prior_year_tax_cents > 0 and not large_corp_limit
+        prior_year_safe_harbor_cents_corp: Optional[int] = (
+            _apply_bps(prior_year_tax_cents, prior_safe_harbor_bps) if prior_year_known else None
+        )
+        if projected_total_federal_tax_cents < 50_000:
+            # IRC § 6655(f): No estimated tax required if C-Corp tax is less than $500
+            required_annual_payment_cents = 0
+            binding_safe_harbor = "irc_6655f_de_minimis_under_500"
+            advisories.append(
+                "IRC § 6655(f) De Minimis Rule: Projected corporate federal tax is under $500.00; "
+                "no Form 1120-W quarterly estimated tax installments are required."
+            )
+        elif prior_year_safe_harbor_cents_corp is not None:
+            required_annual_payment_cents = min(
+                prior_year_safe_harbor_cents_corp, current_year_100pct_target_cents
+            )
+            binding_safe_harbor = (
+                "prior_year_safe_harbor"
+                if prior_year_safe_harbor_cents_corp <= current_year_100pct_target_cents
+                else "current_year_100pct"
+            )
+        else:
+            required_annual_payment_cents = current_year_100pct_target_cents
+            binding_safe_harbor = "current_year_100pct"
+            if prior_year_tax_cents == 0:
+                advisories.append(
+                    "IRC § 6655(d)(1)(B)(ii) Zero-Prior-Tax Rule: C-Corporations cannot use the 100% prior-year "
+                    "safe harbor unless the preceding 12-month return showed a positive tax liability (> $0.00)."
+                )
+        if large_corp_limit:
+            advisories.append(
+                "IRC § 6655(g)(2) Large Corporation Rule: Projected C-Corp taxable income is >= $1,000,000; "
+                "prior-year safe harbor is restricted to the 1st quarterly installment only (annual target set to 100% of current-year tax)."
+            )
+        for adv in (lead.get("advisories") or []):
+            advisories.append(str(adv))
+
+        payments_made_cents = sum(int(p["amount_cents"]) for p in payments)
+        remaining_due_cents = max(0, required_annual_payment_cents - payments_made_cents)
+        overpayment_cents = max(0, payments_made_cents - required_annual_payment_cents)
+        quarterly_installment_cents = int(
+            (Decimal(required_annual_payment_cents) / Decimal("4")).quantize(
+                Decimal("1"), rounding=ROUND_HALF_UP
+            )
+        )
+        return {
+            "banner": "Planning Worksheet — Not a Tax Return (Form 1120-W Corporate Estimated Tax)",
+            "disclaimer": (
+                "Planning Worksheet — Not a Tax Return. Estimates federal Form 1120-W C-Corporation "
+                "21% IRC § 11(b) tax and IRC § 6655 safe-harbor installments pre-NOL and pre-credits; not tax filing advice."
+            ),
+            "slug": resolved_slug,
+            "db_path": str(db_path),
+            "template": ws_tpl,
+            "entity_type": str(profile.get("entity_type") or get_entity_type_for_template(ws_tpl)),
+            "tax_form": tax_form_label,
+            "tax_year": year,
+            "filing_status": "corporate_1120",
+            "annualization_factor": str(ann_factor),
+            "has_smb_schema": smb,
+            "tax_profile_configured": tax_profile_configured,
+            "advisories": advisories,
+            "authority": f"{TAX_AUTHORITIES['c_corp_tax_11']}; {TAX_AUTHORITIES['c_corp_est_tax_6655']}",
+            "ytd_entity_tax_income_cents": ytd_profit_cents,
+            "ytd_entity_tax_income_formatted": _fmt_cents(ytd_profit_cents),
+            "projected_entity_tax_income_cents": projected_profit_cents,
+            "projected_entity_tax_income_formatted": _fmt_cents(projected_profit_cents),
+            "entity_qbi_w2_wages_cents": projected_entity_w2_cents,
+            "entity_qbi_w2_wages_formatted": _fmt_cents(projected_entity_w2_cents),
+            "projected_guaranteed_payments_cents": 0,
+            "qbi_base_cents": 0,
+            "ytd_schedule_c_profit_cents": ytd_profit_cents,
+            "ytd_schedule_c_profit": from_cents(ytd_profit_cents),
+            "ytd_schedule_c_profit_formatted": _fmt_cents(ytd_profit_cents),
+            "projected_schedule_c_profit_cents": projected_profit_cents,
+            "projected_schedule_c_profit": from_cents(projected_profit_cents),
+            "projected_schedule_c_profit_formatted": _fmt_cents(projected_profit_cents),
+            "w2_wages_cents": w2_wages_cents,
+            "w2_wages": from_cents(w2_wages_cents),
+            "w2_wages_formatted": _fmt_cents(w2_wages_cents),
+            "is_sstb": None,
+            "deductible_half_se_cents": 0,
+            "deductible_half_se": 0.0,
+            "deductible_half_se_formatted": "$0.00",
+            "projected_agi_cents": projected_agi_cents,
+            "projected_agi": from_cents(projected_agi_cents),
+            "projected_agi_formatted": _fmt_cents(projected_agi_cents),
+            "standard_deduction_cents": 0,
+            "standard_deduction": 0.0,
+            "standard_deduction_formatted": "$0.00",
+            "qbi_deduction_cents": 0,
+            "qbi_deduction": 0.0,
+            "qbi_deduction_formatted": "$0.00",
+            "ordinary_income_tax_cents": ordinary_income_tax_cents,
+            "ordinary_income_tax": from_cents(ordinary_income_tax_cents),
+            "ordinary_income_tax_formatted": _fmt_cents(ordinary_income_tax_cents),
+            "se_tax_cents": 0,
+            "se_tax": 0.0,
+            "se_tax_formatted": "$0.00",
+            "projected_total_federal_tax_cents": projected_total_federal_tax_cents,
+            "projected_total_federal_tax": from_cents(projected_total_federal_tax_cents),
+            "projected_total_federal_tax_formatted": _fmt_cents(projected_total_federal_tax_cents),
+            "current_year_90pct_target_cents": current_year_100pct_target_cents,
+            "current_year_90pct_target": from_cents(current_year_100pct_target_cents),
+            "current_year_90pct_target_formatted": _fmt_cents(current_year_100pct_target_cents),
+            "current_year_100pct_target_cents": current_year_100pct_target_cents,
+            "current_year_100pct_target_formatted": _fmt_cents(current_year_100pct_target_cents),
+            "prior_year_agi_cents": prior_year_agi_cents,
+            "prior_year_agi": from_cents(prior_year_agi_cents),
+            "prior_year_agi_formatted": _fmt_cents(prior_year_agi_cents),
+            "prior_year_tax_cents": prior_year_tax_cents,
+            "prior_year_tax": from_cents(prior_year_tax_cents),
+            "prior_year_tax_formatted": _fmt_cents(prior_year_tax_cents),
+            "prior_year_safe_harbor_bps": prior_safe_harbor_bps,
+            "prior_year_safe_harbor_pct": "100%",
+            "prior_year_safe_harbor_known": prior_year_known,
+            "prior_year_safe_harbor_cents": prior_year_safe_harbor_cents_corp,
+            "prior_year_safe_harbor": (
+                from_cents(prior_year_safe_harbor_cents_corp)
+                if prior_year_safe_harbor_cents_corp is not None
+                else None
+            ),
+            "prior_year_safe_harbor_formatted": (
+                _fmt_cents(prior_year_safe_harbor_cents_corp)
+                if prior_year_safe_harbor_cents_corp is not None
+                else "N/A"
+            ),
+            "binding_safe_harbor": binding_safe_harbor,
+            "required_annual_payment_cents": required_annual_payment_cents,
+            "required_annual_payment": from_cents(required_annual_payment_cents),
+            "required_annual_payment_formatted": _fmt_cents(required_annual_payment_cents),
+            "quarterly_installment_cents": quarterly_installment_cents,
+            "quarterly_installment": from_cents(quarterly_installment_cents),
+            "quarterly_installment_formatted": _fmt_cents(quarterly_installment_cents),
+            "payments_made_cents": payments_made_cents,
+            "payments_made": from_cents(payments_made_cents),
+            "payments_made_formatted": _fmt_cents(payments_made_cents),
+            "remaining_due_cents": remaining_due_cents,
+            "remaining_due": from_cents(remaining_due_cents),
+            "remaining_due_formatted": _fmt_cents(remaining_due_cents),
+            "overpayment_cents": overpayment_cents,
+            "overpayment": from_cents(overpayment_cents),
+            "overpayment_formatted": _fmt_cents(overpayment_cents),
+            "payments": [
+                {
+                    **p,
+                    "amount": from_cents(int(p["amount_cents"])),
+                    "amount_formatted": _fmt_cents(int(p["amount_cents"])),
+                }
+                for p in payments
+            ],
+        }
+
     if ws_tpl == "s-corp-1120s":
         se_calc: Dict[str, Any] = {
             "exempt": True,

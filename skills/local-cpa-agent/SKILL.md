@@ -52,7 +52,7 @@ url = "http://127.0.0.1:8743/mcp"
   }
 }
 ```
-*(Or use `"args": ["localcpa", "mcp", "--profile", "smb-agent"]` to expose only the 25 SMB bookkeeping/close tools.)*
+*(Or use `"args": ["localcpa", "mcp", "--profile", "smb-agent"]` to expose only the 26 SMB bookkeeping, close & prior-bookkeeper audit tools.)*
 
 ---
 

@@ -205,10 +205,10 @@ class TestAgentMcpHardening(unittest.TestCase):
         data = json.loads(raw.decode("utf-8"))
         self.assertEqual(data["error"]["code"], -32001)
 
-    def test_tool_count_docstrings_updated_to_25(self) -> None:
-        self.assertIn("25", agent_mcp.__doc__ or "")
+    def test_tool_count_docstrings_updated_to_26(self) -> None:
+        self.assertIn("26", agent_mcp.__doc__ or "")
         self.assertNotIn("22", agent_mcp.__doc__ or "")
-        self.assertIn("25", handle_smb_agent_tool_call.__doc__ or "")
+        self.assertIn("26", handle_smb_agent_tool_call.__doc__ or "")
         self.assertNotIn("22", handle_smb_agent_tool_call.__doc__ or "")
 
 

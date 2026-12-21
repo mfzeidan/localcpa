@@ -315,6 +315,7 @@ def create_workspace(
     ein_last4: str = "",
     fiscal_year_start: Optional[str] = None,
     fiscal_year_end: Optional[str] = None,
+    seed_default_bank: bool = False,
     data_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
@@ -358,6 +359,7 @@ def create_workspace(
     entity_type = get_entity_type_for_template(canon_tpl)
     is_cash_smb = canon_tpl in {
         "schedule-c-cash",
+        "c-corp-1120",
         "s-corp-1120s",
         "partnership-1065",
         "schedule-e-rental",
@@ -458,7 +460,19 @@ def create_workspace(
     finally:
         fcon.close()
 
-    return {
+    default_bank: Optional[Dict[str, Any]] = None
+    if seed_default_bank:
+        default_bank = add_bank_account(
+            clean_slug,
+            account_code="1010",
+            account_name="Operating Checking",
+            kind="checking",
+            sign_convention="positive_inflow",
+            opening_balance_cents=0,
+            data_dir=data_dir,
+        )
+
+    result: Dict[str, Any] = {
         "slug": clean_slug,
         "display_name": name_clean,
         "template": canon_tpl,
@@ -477,6 +491,9 @@ def create_workspace(
         "schema_version": init_info["schema_version"],
         "created_at": now,
     }
+    if default_bank is not None:
+        result["default_bank_account"] = default_bank
+    return result
 
 
 def list_workspaces(data_dir: Optional[Path] = None) -> List[Dict[str, Any]]:

@@ -32,6 +32,7 @@ from pathlib import Path
 
 from local_cpa import cli
 from local_cpa.web import MAX_UPLOAD_BYTES, create_server
+from local_cpa.workspaces import create_workspace, list_bank_accounts
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -86,6 +87,8 @@ class TestV03M6StaticAndCSP(unittest.TestCase):
                 self.assertIn(f'<meta name="local-cpa-token" content="{token}" />', html)
                 self.assertIn('<link rel="stylesheet" href="/static/styles.css" />', html)
                 self.assertIn('<script src="/static/app.js" defer></script>', html)
+                self.assertIn('id="ag-btn-toggle-add-acct"', html)
+                self.assertIn('id="ag-add-acct-box"', html)
                 # Zero inline <script> bodies, zero <style> tags, zero style= attributes, zero on*= attributes
                 self.assertIsNone(re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html, re.IGNORECASE))
                 self.assertIsNone(re.search(r"<style\b", html, re.IGNORECASE))
@@ -109,8 +112,10 @@ class TestV03M6StaticAndCSP(unittest.TestCase):
                     self.assertEqual(r_js.headers.get("Cache-Control"), "no-store")
                     js_txt = r_js.read().decode("utf-8")
                     self.assertNotIn("alert(", js_txt)
+                    self.assertIn("__auto_checking__", js_txt)
+                    self.assertIn("ag-btn-toggle-add-acct", js_txt)
                     self.assertIsNone(re.search(r'\sstyle\s*=', js_txt, re.IGNORECASE))
-                    self.assertIsNone(re.search(r'\sonclick\s*=', js_txt, re.IGNORECASE))
+                    self.assertIsNone(re.search(r'\son[a-z]+\s*=', js_txt, re.IGNORECASE))
 
                 # 3. Path traversal on /static/* rejected (404 or 403)
                 for bad_path in (
@@ -134,6 +139,92 @@ class TestV03M6StaticAndCSP(unittest.TestCase):
 
 
 class TestV03M6EndToEndHTTPWorkflow(unittest.TestCase):
+    def test_seed_default_bank_workspace_and_http_api(self):
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td)
+
+            # 1. Direct create_workspace default omits bank account seeding (backward-compatible)
+            ws_plain = create_workspace(
+                "plain-client",
+                "Plain Client LLC",
+                tax_year=2026,
+                data_dir=data_dir,
+            )
+            self.assertNotIn("default_bank_account", ws_plain)
+            self.assertEqual(list_bank_accounts("plain-client", data_dir=data_dir), [])
+
+            # 2. Direct create_workspace(..., seed_default_bank=True) seeds 1010 Operating Checking
+            ws_seeded = create_workspace(
+                "seeded-client",
+                "Seeded Client LLC",
+                tax_year=2026,
+                seed_default_bank=True,
+                data_dir=data_dir,
+            )
+            self.assertIn("default_bank_account", ws_seeded)
+            self.assertEqual(ws_seeded["default_bank_account"]["account_code"], "1010")
+            self.assertEqual(ws_seeded["default_bank_account"]["account_name"], "Operating Checking")
+            self.assertEqual(ws_seeded["default_bank_account"]["kind"], "checking")
+            self.assertEqual(ws_seeded["default_bank_account"]["sign_convention"], "positive_inflow")
+            seeded_bas = list_bank_accounts("seeded-client", data_dir=data_dir)
+            self.assertEqual(len(seeded_bas), 1)
+            self.assertEqual(seeded_bas[0]["account_code"], "1010")
+            self.assertEqual(seeded_bas[0]["account_name"], "Operating Checking")
+
+            # 3. HTTP POST /api/smb/workspaces respects seed_default_bank flag and defaults to False
+            srv = create_server(
+                host="127.0.0.1",
+                port=0,
+                ledger_path=data_dir / "legacy.sqlite",
+                rag_path=data_dir / "rag.sqlite",
+                data_dir=data_dir,
+            )
+            port = srv.server_address[1]
+            token = srv.session_token
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            base = f"http://127.0.0.1:{port}"
+            try:
+                st_default, http_plain = _http_json(
+                    opener,
+                    base,
+                    "/api/smb/workspaces",
+                    token,
+                    {"slug": "http-plain", "display_name": "HTTP Plain LLC", "tax_year": 2026},
+                )
+                self.assertEqual(st_default, 200)
+                self.assertNotIn("default_bank_account", http_plain)
+                self.assertEqual(list_bank_accounts("http-plain", data_dir=data_dir), [])
+
+                st_seeded, http_seeded = _http_json(
+                    opener,
+                    base,
+                    "/api/smb/workspaces",
+                    token,
+                    {
+                        "slug": "http-seeded",
+                        "display_name": "HTTP Seeded LLC",
+                        "tax_year": 2026,
+                        "seed_default_bank": True,
+                    },
+                )
+                self.assertEqual(st_seeded, 200)
+                self.assertIn("default_bank_account", http_seeded)
+                self.assertEqual(http_seeded["default_bank_account"]["account_code"], "1010")
+                self.assertEqual(http_seeded["default_bank_account"]["account_name"], "Operating Checking")
+
+                _, ba_resp = _http_json(
+                    opener, base, "/api/smb/bank-accounts?slug=http-seeded", token
+                )
+                self.assertEqual(len(ba_resp["bank_accounts"]), 1)
+                self.assertEqual(ba_resp["bank_accounts"][0]["account_code"], "1010")
+                self.assertEqual(ba_resp["bank_accounts"][0]["account_name"], "Operating Checking")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+                t.join(timeout=2)
+
     def test_full_cpa_writeup_workflow_and_http_guards(self):
         with tempfile.TemporaryDirectory() as td:
             data_dir = Path(td)

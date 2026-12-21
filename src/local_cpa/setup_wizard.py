@@ -230,7 +230,7 @@ def macos_app_location_warning() -> Optional[str]:
 def resolve_mcp_command(*, profile: str = "full", data_dir: Optional[Path] = None) -> Dict[str, Any]:
     """
     Return the most reliable command/args to launch localcpa-mcp (defaulting to `--profile full`
-    so Claude Desktop and other MCP clients receive all 72 tools, including SMB & 1099-B).
+    so Claude Desktop and other MCP clients receive all 73 tools, including SMB & 1099-B).
 
     Handles frozen PyInstaller desktop builds (`sys.frozen`) by preferring the sibling
     console-enabled `LocalCPA-mcp.exe` (Windows) or `LocalCPA-mcp` (POSIX) binary rather than

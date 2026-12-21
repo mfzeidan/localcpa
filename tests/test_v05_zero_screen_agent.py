@@ -486,7 +486,7 @@ class TestStreamableHttpMcpForGrokBot(unittest.TestCase):
         self.assertEqual(health["status"], "ok")
         self.assertEqual(health["transport"], "streamable-http")
         self.assertEqual(health["profile"], "smb-agent")
-        self.assertEqual(health["tool_count"], 25)
+        self.assertEqual(health["tool_count"], 26)
         self.assertFalse(health["writes_enabled"])
         self.assertTrue(health["smb_enabled"])
 
@@ -538,12 +538,12 @@ class TestStreamableHttpMcpForGrokBot(unittest.TestCase):
         self.assertEqual(st, 202)
         self.assertIsNone(notif_resp)
 
-        # tools/list -> 25 tools
+        # tools/list -> 26 tools
         st, _, tools_resp = client.rpc("tools/list")
         self.assertEqual(st, 200)
         tools = tools_resp["result"]["tools"]
-        self.assertEqual(len(tools), 25)
-        self.assertEqual(len(SMB_AGENT_MCP_TOOLS), 25)
+        self.assertEqual(len(tools), 26)
+        self.assertEqual(len(SMB_AGENT_MCP_TOOLS), 26)
 
         # prompts/list & prompts/get
         st, _, plist = client.rpc("prompts/list")
@@ -585,7 +585,7 @@ class TestStreamableHttpMcpForGrokBot(unittest.TestCase):
         self.assertIsInstance(batch_res, list)
         self.assertEqual(len(batch_res), 2)
         self.assertEqual([item["id"] for item in batch_res], [101, 102])
-        self.assertEqual(len(batch_res[1]["result"]["tools"]), 25)
+        self.assertEqual(len(batch_res[1]["result"]["tools"]), 26)
 
         # DELETE /mcp -> 204 No Content
         st, _, del_raw = client.raw_request("DELETE", "/mcp")
@@ -1093,9 +1093,10 @@ class TestStdioProfilesAndBackwardCompatibility(unittest.TestCase):
 
     def test_stdio_smb_agent_profile_is_25_tools(self) -> None:
         tools = self._query_stdio_tools_list(["--profile", "smb-agent", "--data-dir", str(self.data_dir)])
-        self.assertEqual(len(tools), 25)
+        self.assertEqual(len(tools), 26)
         names = {t["name"] for t in tools}
         self.assertIn("smb_import_feed", names)
+        self.assertIn("smb_audit_prior_books", names)
         self.assertIn("smb_export_packet", names)
         self.assertIn("smb_import_client_answers", names)
         self.assertIn("smb_promote_qa_rule", names)
@@ -1103,7 +1104,7 @@ class TestStdioProfilesAndBackwardCompatibility(unittest.TestCase):
 
     def test_stdio_enable_smb_profile_is_63_tools(self) -> None:
         tools = self._query_stdio_tools_list(["--enable-smb", "--data-dir", str(self.data_dir)])
-        self.assertEqual(len(tools), 72)
+        self.assertEqual(len(tools), 73)
 
 
 class TestHeadlessCliParity(unittest.TestCase):

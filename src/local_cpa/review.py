@@ -1614,6 +1614,10 @@ def _detect_workspace_template_tx(con: sqlite3.Connection) -> str:
 def _equity_code_for_owner_flow(template: str, is_outflow: bool) -> Tuple[str, str]:
     """Return `(account_code, reason)` for owner/shareholder/partner draws vs. contributions."""
     canon = canonical_template_name(template)
+    if canon == "c-corp-1120":
+        if is_outflow:
+            return ("3200", "Dividend / shareholder distribution (Schedule M-2 / Form 1099-DIV, 0% deductible)")
+        return ("3300", "Shareholder paid-in capital contribution (equity inflow, 3300)")
     if canon == "s-corp-1120s":
         if is_outflow:
             return ("3200", "Shareholder distribution (M-2 / AAA, 0% deductible)")
@@ -1636,7 +1640,7 @@ def mark_owner_draw(
 ) -> Dict[str, Any]:
     """
     Mark commingled personal/equity transactions as Draw/Distribution (`3200` for outflows)
-    or Capital Contribution (`3300` on `s-corp-1120s`, `3100` on Schedule C / 1065 / Schedule E
+    or Capital Contribution (`3300` on `c-corp-1120` / `s-corp-1120s`, `3100` on Schedule C / 1065 / Schedule E
     for inflows), clearing any splits/pairs.
     """
     ids = _normalize_id_list(bank_txn_ids)
