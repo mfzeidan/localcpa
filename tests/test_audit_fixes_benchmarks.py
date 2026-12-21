@@ -132,6 +132,9 @@ class TestReadmeSync(unittest.TestCase):
             f'(("core", {core_n}), ("smb-agent", {smb_n}), ("full", {full_n}))',
             ci_yml,
         )
+        import json as _json
+        srv_meta = _json.loads((REPO_ROOT / "server.json").read_text(encoding="utf-8"))
+        self.assertLessEqual(len(srv_meta["description"]), 100)
 
         # IRC § 68 accurately documented as opt-in apply_irc_68=True
         self.assertIn("apply_irc_68=True", readme)
