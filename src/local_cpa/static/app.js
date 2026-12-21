@@ -3625,6 +3625,21 @@
         }
       });
     }
+    document.querySelectorAll("[data-copy-ollama]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const cmd = btn.getAttribute("data-copy-ollama") || "";
+        if (!cmd) return;
+        const outEl = $("setup-ollama-result");
+        const copied = await copyTextToClipboard(cmd);
+        if (outEl) {
+          outEl.className = "mt-10 banner " + (copied ? "banner-ok" : "banner-info");
+          outEl.textContent = copied
+            ? "Copied: " + cmd + " — paste into Terminal (Mac) or PowerShell (Windows), then click Re-Check above."
+            : "Run in Terminal (Mac) or PowerShell (Windows): " + cmd;
+          outEl.classList.remove("hidden");
+        }
+      });
+    });
     const btnStop = $("btn-stop-server");
     if (btnStop) {
       btnStop.addEventListener("click", async () => {

@@ -463,5 +463,33 @@ class TestClaudeExplorationAndIntelMac(unittest.TestCase):
         self.assertIn("Setup &amp; Connections", empty_block)
 
 
+class TestPopularDevicesGuidance(unittest.TestCase):
+    def test_popular_devices_and_companion_commands_documented(self) -> None:
+        html = _read("src/local_cpa/static/index.html")
+        setup_block = html[html.index('id="modal-setup"'):]
+        app_js = _read("src/local_cpa/static/app.js")
+
+        targets = {
+            "docs/cpa-quickstart.md": _read("docs/cpa-quickstart.md"),
+            "README.md": _read("README.md"),
+            "index.html#modal-setup": setup_block,
+        }
+        required_tokens = (
+            "Mac Mini",
+            "MacBook Air",
+            "ThinkPad",
+            "RTX",
+            "qwen3:4b",
+            "LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL",
+            "LocalCPA-Qwen3-14B-v0.1-GGUF:UD-Q4_K_XL",
+            "Allow Office LAN Server",
+        )
+        for label, text in targets.items():
+            for token in required_tokens:
+                self.assertIn(token, text, f"{label} missing device guidance token {token!r}")
+
+        self.assertIn("[data-copy-ollama]", app_js)
+
+
 if __name__ == "__main__":
     unittest.main()

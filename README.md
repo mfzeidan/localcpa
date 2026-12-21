@@ -165,9 +165,9 @@ flowchart LR
 
 | Tier | Hardware | What Runs | Speed *(1,200 txns / ~150 payees)* |
 |---|---|---|---|
-| **Tier 0: Deterministic** | Any 8 GB Windows/Mac office PC *(no LLM)* | Exact cent tie-outs, transfer pairing, guardrails, Open US Merchant Pack, firm/client rules, keyboard review, Lead Sheets, 1099-NEC & `.zip` packet | **Instant (`<1s`)** |
-| **Tier 1: Laptop / 8 GB GPU Local AI** | 16 GB laptop or **8 GB GPU (RTX 3060 Ti)** + Ollama / `llama.cpp` | Tier 0 + stateless loopback payee classifier & LocalCPA tools using [`mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF) (`4.9 GB` `UD-Q4_K_XL`) or stock `qwen3:4b`/`8b` (**never auto-posts**) | **~40s–2 min** |
-| **Tier 2: Office "CPA Box"** | 12–32 GB GPU or 24–64 GB Mac Mini / Studio | Tier 1 + [`mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF) (`8.6 GB` `UD-Q4_K_XL` / `15.0 GB` `Q8_0`) or `Qwen4-35B-A3B` multi-turn `Ask`, Vision receipt OCR & deep GAAP/GASB/Tax reasoning | **Seconds** |
+| **Tier 0: Deterministic** | Any 8 GB+ Windows/Mac office PC *(Lenovo ThinkPad, Dell Latitude/OptiPlex, 8 GB Mac — no LLM)* | Exact cent tie-outs, transfer pairing, guardrails, Open US Merchant Pack, firm/client rules, keyboard review, Lead Sheets, 1099-NEC & `.zip` packet | **Instant (`<1s`)** |
+| **Tier 1: Laptop / 8 GB GPU Local AI** | 16 GB Apple Mac *(M4 Mac Mini, MacBook Air/Pro)* or **8 GB NVIDIA RTX PC** *(RTX 3060 Ti / 4060 / 5060)* + Ollama / `llama.cpp` | Tier 0 + stateless loopback payee classifier & LocalCPA tools using [`mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF) (`4.9 GB` `UD-Q4_K_XL`) or stock `qwen3:4b`/`8b` (**never auto-posts**) | **~40s–2 min** |
+| **Tier 2: Office "CPA Box"** | 24–64 GB Mac Mini / MacBook Pro / Mac Studio or 12–32 GB NVIDIA RTX PC *(RTX 3060 12GB / 4070 / 4090 / 5070)* | Tier 1 + [`mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF) (`8.6 GB` `UD-Q4_K_XL` / `15.0 GB` `Q8_0`) or `Qwen4-35B-A3B` multi-turn `Ask`, Vision receipt OCR & deep GAAP/GASB/Tax reasoning | **Seconds** |
 
 ### Optional Turnkey Companion Models (Apache-2.0, Hugging Face GGUF)
 
@@ -175,8 +175,11 @@ LocalCPA works with **any** stock Ollama or `llama.cpp` model (and needs zero LL
 
 | Hardware Tier | Hugging Face GGUF (Apache-2.0) | One-Command Ollama Pull | Verified Highlights *(receipt: [`localcpa_hf_models_v0_1_summary.json`](https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/localcpa_hf_models_v0_1_summary.json))* |
 |---|---|---|---|
-| **8 GB GPU (RTX 3060 Ti) / 16 GB Laptop** | [`mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF) (`4.9 GB` `UD-Q4_K_XL` · `8.2 GB` `Q8_0`) | `ollama run hf.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL` | `72.6%` (`207/285`) full MMLU Accounting (`+7.6` pts vs stock), `94/100` fast tools, `82/100` think tools, `10/10` SMB (`0%` quant loss) |
-| **12–24 GB GPU / 16–32 GB Mac** | [`mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF) (`8.6 GB` `UD-Q4_K_XL` · `15.0 GB` `Q8_0`) | `ollama run hf.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF:UD-Q4_K_XL` | **6-for-6 sweep vs stock 14B:** `100/100` fast tools (`99/100` Q4), `79.0%` MMLU (`+6.0` pts), `23/30` Red-Team-30 core, **`17/24` (`0.0%` drift)** on blind `TaxBench-24` |
+| **16 GB Mac (M4 Mac Mini / MacBook Air) or 8 GB RTX PC (3060 Ti / 4060)** | [`mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF) (`4.9 GB` `UD-Q4_K_XL` · `8.2 GB` `Q8_0`) | `ollama run hf.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL` | `72.6%` (`207/285`) full MMLU Accounting (`+7.6` pts vs stock), `94/100` fast tools, `82/100` think tools, `10/10` SMB (`0%` quant loss) |
+| **24–32 GB+ Mac Mini / Studio or 12–24 GB RTX PC (4070 / 4090)** | [`mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF) (`8.6 GB` `UD-Q4_K_XL` · `15.0 GB` `Q8_0`) | `ollama run hf.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF:UD-Q4_K_XL` | **6-for-6 sweep vs stock 14B:** `100/100` fast tools (`99/100` Q4), `79.0%` MMLU (`+6.0` pts), `23/30` Red-Team-30 core, **`17/24` (`0.0%` drift)** on blind `TaxBench-24` |
+
+- **Standard Windows office laptops without an NVIDIA RTX card (ThinkPad, Dell Latitude, HP EliteBook):** Tier 0 runs in `<1s` with no AI; for light CPU AI run `ollama run qwen3:4b` (`2.5 GB`), or check **`Allow Office LAN Server (e.g. Mac Mini)`** in LocalCPA to share one quiet office Mac Mini or RTX PC across your LAN.
+- **Older 8 GB M1/M2 Macs:** Stick to Tier 0 or `qwen3:4b` (`2.5 GB`); choose **16 GB+** for `LocalCPA-Qwen3-8B` (`4.9 GB`) and **24 GB+** for `LocalCPA-Qwen3-14B` (`8.6 GB`).
 
 ---
 

@@ -50,8 +50,17 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
    - Double-click **LocalCPA** — it opens in a native desktop app window with a green **`Offline · On This PC Only`** badge (unplug Wi-Fi and it still works).
    - Click **Load Sample Client (Apex Plumbing Demo)**.
    - Review the flagged items, inspect the `$0.00` tie-out, and export **`10_WORKPAPERS.xlsx`** to open in Microsoft Excel.
-3. **Optional Local Offline AI (Still 100% Offline):**
-   - Download [Ollama](https://ollama.com/download) (standard Windows/Mac installer) to run an offline open-weight model strictly on `127.0.0.1`. LocalCPA detects it automatically.
+3. **Optional Local Offline AI — Which Computer / Model Fits My Desk? (Still 100% Offline):**
+   - **Remember:** LocalCPA needs **zero AI** for `$0.00` bank tie-outs, transfer matching, review queues, reconciliations, and Excel/.zip tax lead sheets (runs in `<1 second` on any 8 GB+ Windows or Mac office computer).
+   - If you want 100% offline payee suggestions and `Ask` Q&A (`IRC § 7216`-safe, zero cloud uploads), install [Ollama](https://ollama.com/download) and run the one-line command matching your computer in **Terminal** (Mac) or **PowerShell** (Windows) — LocalCPA detects it automatically:
+
+   | Computer on Your Desk | Best Offline Model *(Download Size)* | One-Line Ollama Command |
+   |---|---|---|
+   | **Standard Windows Office Laptop** *(Lenovo ThinkPad, Dell Latitude, HP EliteBook — no NVIDIA graphics card)* **or Older 8 GB Mac** | `qwen3:4b` (`2.5 GB` light CPU model) — *or skip AI entirely* | `ollama run qwen3:4b` |
+   | **16 GB Apple Mac** *(M4 Mac Mini $599 base, MacBook Air / Pro, iMac)* **or Windows PC with 8 GB NVIDIA RTX** *(RTX 3060 Ti / 4060 / 5060)* | **LocalCPA 8B Companion** (`4.9 GB`) | `ollama run hf.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL` |
+   | **24–32 GB+ Apple Mac** *(Mac Mini, MacBook Pro, Mac Studio)* **or Windows PC with 12–24 GB+ NVIDIA RTX** *(RTX 3060 12GB / 4070 / 4080 / 4090 / 5070)* | **LocalCPA 14B Companion** (`8.6 GB`) | `ollama run hf.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF:UD-Q4_K_XL` |
+
+   - **Shared Office Mac Mini Tip (Great for Windows Firms):** Have standard ThinkPads or Dells at staff desks? One quiet 16–32 GB Mac Mini (or RTX desktop) on your office network can power local AI for the whole team — just check **Allow Office LAN Server (e.g. Mac Mini)** on LocalCPA's Review or Ask tab. *(Older 8 GB M1/M2 Macs should stick to `qwen3:4b` or no-AI mode so Excel and Chrome keep plenty of RAM.)*
 
 ---
 
