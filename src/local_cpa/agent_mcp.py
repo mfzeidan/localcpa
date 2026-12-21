@@ -2544,12 +2544,30 @@ def create_mcp_http_server(
         def log_message(self, fmt: str, *args: Any) -> None:
             return
 
+        def _drain_small_body_on_error(self, status: int) -> None:
+            """Drain <= 64 KiB unread request bodies before closing on 4xx/5xx to prevent Windows TCP RST (WinError 10053)."""
+            if getattr(self, "_body_consumed", False) or int(status) == int(HTTPStatus.REQUEST_ENTITY_TOO_LARGE):
+                return
+            hdrs = getattr(self, "headers", None)
+            raw_len = hdrs.get("Content-Length") if hdrs is not None else None
+            if raw_len is None:
+                return
+            try:
+                cl = int(raw_len.strip())
+                if 0 < cl <= 65536:
+                    self._body_consumed = True
+                    self.rfile.read(cl)
+            except Exception:
+                pass
+
         def _send_json(
             self,
             payload: Any,
             status: int = HTTPStatus.OK,
             extra_headers: Optional[Dict[str, str]] = None,
         ) -> None:
+            if int(status) >= 400:
+                self._drain_small_body_on_error(int(status))
             raw = json.dumps(payload).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -2685,6 +2703,7 @@ def create_mcp_http_server(
                         HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
                     )
                     return None
+                self._body_consumed = True
                 return self.rfile.read(length)
 
             # Reject missing Content-Length on HTTP/1.1 keep-alive connections (411 Length Required)
