@@ -61,6 +61,24 @@ class TestTax1040OBBBA2026(unittest.TestCase):
         self.assertEqual(nf["status"], "NEEDS_FACTS")
         self.assertIn("agi", nf["missing_facts"])
 
+        # Passing taxable_income without agi alongside SALT / itemized / mortgage / QBI / § 68 also returns NEEDS_FACTS
+        for kw in (
+            {"salt_paid": 15000},
+            {"itemized_other": 20000},
+            {"mortgage_interest": 12000, "mortgage_acquisition_debt": 500000},
+            {"qbi_deduction": 10000},
+            {"apply_irc_68": True},
+        ):
+            nf_d = calc_tax1040(taxable_income=200000, year=2026, status="single", **kw)
+            self.assertEqual(nf_d["status"], "NEEDS_FACTS", f"Expected NEEDS_FACTS for {kw}")
+            self.assertIn("agi", nf_d["missing_facts"])
+
+        # Verify TOOL_DEFINITIONS lists `agi` before `taxable_income` with clear guidance
+        t_schema = next(t for t in TOOL_DEFINITIONS if t["name"] == "calc_tax1040")
+        props = list(t_schema["inputSchema"]["properties"].keys())
+        self.assertLess(props.index("agi"), props.index("taxable_income"))
+        self.assertIn("agi", t_schema["inputSchema"]["properties"]["agi"]["description"].lower())
+
     def test_2026_charitable_non_itemizer_and_floor_optimization(self) -> None:
         # Non-itemizer Single: $1,500 cash charity -> $1,000 above-the-line IRC § 170(p)
         r_std = calc_tax1040(agi=100000, year=2026, status="single", charitable_cash=1500)

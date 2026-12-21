@@ -709,15 +709,23 @@ def calc_tax1040(
         "Schedule SE self-employment tax, tax credits (CTC/EITC), and state/local taxes."
     )
 
-    if taxable_income is not None and agi is None and (seniors > 0 or char_cash > Decimal("0.00")):
+    if taxable_income is not None and agi is None and (
+        seniors > 0
+        or char_cash > Decimal("0.00")
+        or r2(D(salt_paid)) > Decimal("0.00")
+        or r2(D(itemized_other)) > Decimal("0.00")
+        or (mortgage_interest is not None and r2(D(mortgage_interest)) > Decimal("0.00"))
+        or r2(D(qbi_deduction)) > Decimal("0.00")
+        or use_apply_irc_68
+    ):
         return {
             "status": "NEEDS_FACTS",
             "missing_facts": ["agi"],
-            "standard": f"OBBBA IRC § 151(d)(5)(C) / § 170 ({year}, {st.upper()})",
+            "standard": f"IRC § 63 / OBBBA § 151(d)(5)(C) / § 170 / § 68 ({year}, {st.upper()})",
             "error": (
-                "NEEDS_FACTS: Supply `agi` (not just `taxable_income`) when `seniors_65_plus > 0` or "
-                "`charitable_cash > 0` so the OBBBA senior MAGI phaseout ($75k/$150k) and 2026 charitable "
-                "0.5% AGI floor can be computed accurately."
+                "NEEDS_FACTS: Pass `agi` (NOT `taxable_income`) whenever supplying deductions "
+                "(`salt_paid`, `itemized_other`, `mortgage_interest`, `qbi_deduction`, `seniors_65_plus`, "
+                "`charitable_cash`, or `apply_irc_68=true`). `taxable_income` skips all deductions."
             ),
             "scope_limitations": scope_limitations,
         }
@@ -1522,8 +1530,14 @@ TOOL_DEFINITIONS: List[Dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "taxable_income": {"type": "number"},
-                "agi": {"type": "number"},
+                "agi": {
+                    "type": "number",
+                    "description": "AGI; use for deductions, SALT, mortgage, 65+, charity, QBI, or § 68.",
+                },
+                "taxable_income": {
+                    "type": "number",
+                    "description": "Final TI only (no SALT/itemized/mortgage/65+/charity/§ 68).",
+                },
                 "year": {"type": "integer", "default": 2026},
                 "status": {"type": "string", "enum": ["single", "mfj", "hoh", "mfs"], "default": "single"},
                 "itemized_other": {"type": "number"},
