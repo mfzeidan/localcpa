@@ -1159,36 +1159,52 @@
       <div id="setup-action-result" class="mt-10 hidden"></div>
     </div>
     <div class="card mb-10">
-      <h3>Optional 100% Offline Local AI — Which Computer / Model Fits My Desk?</h3>
-      <p class="hint">LocalCPA needs <strong>zero AI</strong> for bank tie-outs, reconciliations, and Excel/.zip tax lead sheets. Want 100% offline payee suggestions and Q&amp;A (<code>IRC § 7216</code>-safe, zero cloud uploads)? Install <strong>Ollama</strong> (<code>ollama.com</code>) and copy the command matching your computer:</p>
-      <table class="detail-table">
-        <thead>
-          <tr>
-            <th>Computer on Your Desk</th>
-            <th>Best Offline Model</th>
-            <th>Ollama Command</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Standard Windows Office Laptop</strong> (ThinkPad, Dell Latitude, HP — no NVIDIA card) or <strong>8 GB Mac</strong></td>
-            <td><code>qwen3:4b</code> (2.5 GB, light CPU) — or skip AI</td>
-            <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run qwen3:4b">Copy 4B Command</button></td>
-          </tr>
-          <tr>
-            <td><strong>16 GB Apple Mac</strong> (M4 Mac Mini, MacBook Air/Pro) or <strong>8 GB NVIDIA RTX PC</strong> (3060 Ti / 4060 / 5060)</td>
-            <td><code>LocalCPA-Qwen3-8B</code> (4.9 GB)</td>
-            <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run hf.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL">Copy 8B Command</button></td>
-          </tr>
-          <tr>
-            <td><strong>24–32 GB+ Apple Mac</strong> (Mac Mini, MacBook Pro, Mac Studio) or <strong>12–24 GB+ NVIDIA RTX PC</strong> (4070 / 4090 / 5070)</td>
-            <td><code>LocalCPA-Qwen3-14B</code> (8.6 GB)</td>
-            <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run hf.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF:UD-Q4_K_XL">Copy 14B Command</button></td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="hint mt-10"><strong>Windows office tip:</strong> One quiet 16–32 GB Mac Mini (or RTX desktop) on your office network can power local AI for the whole team — check <strong>Allow Office LAN Server (e.g. Mac Mini)</strong> on the Review or Ask tab.</p>
-      <div id="setup-ollama-result" class="mt-10 hidden"></div>
+      <h3>Private Offline AI (1-Click Setup — No Ollama or Terminal Needed)</h3>
+      <p class="hint">LocalCPA already works with <strong>zero AI</strong> for bank tie-outs, reconciliations, and Excel/.zip tax lead sheets. Want an offline helper for payee suggestions and Q&amp;A that never leaves your computer (<code>IRC § 7216</code>-safe)? Click once below — LocalCPA checks your computer, picks the right model automatically, checks the download for errors, and runs it strictly on this computer.</p>
+      <div id="setup-local-ai-summary" class="hint mb-10">Checking your computer's memory and disk space...</div>
+      <label class="inline-check mb-10">
+        <input id="setup-ack-local-download" type="checkbox" />
+        Allow a one-time download of the recommended free offline AI model (open-source Apache-2.0, automatically checked for errors). No client data is ever uploaded.
+      </label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btn-setup-local-ai-enable">Turn On Private Offline AI</button>
+        <button type="button" class="btn btn-sec hidden" id="btn-setup-local-ai-stop">Turn Off Offline AI</button>
+      </div>
+      <div id="setup-local-ai-progress-wrap" class="mt-10 hidden">
+        <progress id="setup-local-ai-progress" max="100" value="0"></progress>
+      </div>
+      <div id="setup-local-ai-status" class="mt-10 hidden"></div>
+      <details class="mt-10">
+        <summary>Advanced: Already use Ollama or want to copy a terminal command?</summary>
+        <table class="detail-table mt-10">
+          <thead>
+            <tr>
+              <th>Computer on Your Desk</th>
+              <th>Best Offline Model</th>
+              <th>Ollama Command</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Standard Windows Office Laptop</strong> (ThinkPad, Dell Latitude, HP — no NVIDIA card) or <strong>8 GB Mac</strong></td>
+              <td><code>qwen3:4b</code> (2.5 GB, light CPU) — or skip AI</td>
+              <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run qwen3:4b">Copy 4B Command</button></td>
+            </tr>
+            <tr>
+              <td><strong>16 GB Apple Mac</strong> (M4 Mac Mini, MacBook Air/Pro) or <strong>8 GB NVIDIA RTX PC</strong> (3060 Ti / 4060 / 5060)</td>
+              <td><code>LocalCPA-Qwen3-8B</code> (4.9 GB)</td>
+              <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run hf.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL">Copy 8B Command</button></td>
+            </tr>
+            <tr>
+              <td><strong>24–32 GB+ Apple Mac</strong> (Mac Mini, MacBook Pro, Mac Studio) or <strong>12–24 GB+ NVIDIA RTX PC</strong> (4070 / 4090 / 5070)</td>
+              <td><code>LocalCPA-Qwen3-14B</code> (8.6 GB)</td>
+              <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run hf.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF:UD-Q4_K_XL">Copy 14B Command</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="hint mt-10"><strong>Windows office tip:</strong> One quiet 16–32 GB Mac Mini (or RTX desktop) on your office network can power local AI for the whole team — check <strong>Allow Office LAN Server (e.g. Mac Mini)</strong> on the Review or Ask tab.</p>
+        <div id="setup-ollama-result" class="mt-10 hidden"></div>
+      </details>
     </div>
     <div class="card">
       <h3>10-Second Local Check Prompt (Paste Into Claude Desktop After Connecting)</h3>

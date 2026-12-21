@@ -3932,6 +3932,14 @@
     if (btnSetupSandbox) {
       btnSetupSandbox.addEventListener("click", () => runSetupAction("/api/setup/claude-code"));
     }
+    const btnLocalAiEnable = $("btn-setup-local-ai-enable");
+    if (btnLocalAiEnable) {
+      btnLocalAiEnable.addEventListener("click", () => enableLocalAi());
+    }
+    const btnLocalAiStop = $("btn-setup-local-ai-stop");
+    if (btnLocalAiStop) {
+      btnLocalAiStop.addEventListener("click", () => stopLocalAi());
+    }
     const btnCopyDiag = $("btn-setup-copy-diag");
     if (btnCopyDiag) {
       btnCopyDiag.addEventListener("click", async () => {
@@ -4053,8 +4061,98 @@
       if (btnStop && doc.allow_shutdown) {
         btnStop.classList.remove("hidden");
       }
+      await loadLocalAiStatus();
     } catch (err) {
       sumEl.innerHTML = '<div class="banner banner-err">Diagnostics failed: ' + esc(err.message) + "</div>";
+    }
+  }
+
+  let _localAiPollTimer = null;
+
+  function _showLocalAiStatus(kind, msg) {
+    const el = $("setup-local-ai-status");
+    if (!el) return;
+    const cls =
+      kind === "err" ? "banner-err"
+      : kind === "warn" ? "banner-warn"
+      : kind === "info" ? "banner-info"
+      : "banner-ok";
+    el.className = "mt-10 banner " + cls;
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
+  async function loadLocalAiStatus() {
+    const sumEl = $("setup-local-ai-summary");
+    const progWrap = $("setup-local-ai-progress-wrap");
+    const progEl = $("setup-local-ai-progress");
+    const btnEnable = $("btn-setup-local-ai-enable");
+    const btnStop = $("btn-setup-local-ai-stop");
+    if (!sumEl) return;
+    try {
+      const st = await api("/api/setup/local-ai");
+      const rec = st.recommended_tier || {};
+      const engNote = st.engine_installed
+        ? "Built-in engine ready."
+        : "Note: built-in AI engine is not included in this build yet — downloading still saves and checks the model for later use.";
+      sumEl.textContent =
+        "Recommended: " + (rec.display_name || "Built-In Exact Math") + " — " +
+        (st.reason_plain_english || "") + " " + engNote;
+      if (btnEnable) {
+        if (rec.tier_id === "tier0_deterministic") {
+          btnEnable.classList.add("hidden");
+        } else {
+          btnEnable.classList.remove("hidden");
+          btnEnable.disabled = st.state === "downloading" || st.state === "starting" || st.state === "running";
+          btnEnable.textContent = rec.already_downloaded ? "Start Private Offline AI" : "Turn On Private Offline AI";
+        }
+      }
+      if (btnStop) {
+        btnStop.classList.toggle("hidden", st.state !== "running" && st.state !== "downloading" && st.state !== "starting");
+        btnStop.textContent = st.state === "downloading" ? "Cancel Download" : "Turn Off Offline AI";
+      }
+      if (progWrap && progEl) {
+        const active = st.state === "downloading" || st.state === "starting";
+        progWrap.classList.toggle("hidden", !active);
+        progEl.value = Math.max(0, Math.min(100, Number(st.percent || 0)));
+      }
+      if (st.message) {
+        const kind = st.state === "error" ? "err" : st.state === "running" ? "ok" : "info";
+        _showLocalAiStatus(kind, st.message);
+      }
+      if (_localAiPollTimer) {
+        clearTimeout(_localAiPollTimer);
+        _localAiPollTimer = null;
+      }
+      if (st.state === "downloading" || st.state === "starting") {
+        _localAiPollTimer = setTimeout(() => loadLocalAiStatus(), 1500);
+      } else if (st.state === "running") {
+        await detectLlms();
+      }
+    } catch (err) {
+      sumEl.textContent = "Could not check offline AI status: " + err.message;
+    }
+  }
+
+  async function enableLocalAi() {
+    const ackEl = $("setup-ack-local-download");
+    const consent = Boolean(ackEl && ackEl.checked);
+    try {
+      const res = await api("/api/setup/local-ai/enable", { consent_download: consent });
+      _showLocalAiStatus("info", res.message || "Starting Private Offline AI...");
+      await loadLocalAiStatus();
+    } catch (err) {
+      _showLocalAiStatus("warn", err.message);
+    }
+  }
+
+  async function stopLocalAi() {
+    try {
+      await api("/api/setup/local-ai/stop", {});
+      _showLocalAiStatus("info", "Private Offline AI stopped. Built-in exact math remains active.");
+      await loadLocalAiStatus();
+    } catch (err) {
+      _showLocalAiStatus("err", err.message);
     }
   }
 

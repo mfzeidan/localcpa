@@ -159,6 +159,12 @@ def detect_local_llm_endpoints(
         if candidates is not None
         else (
             {
+                "name": "LocalCPA Managed AI (18090)",
+                "base_url": "http://127.0.0.1:18090/v1",
+                "health_url": "http://127.0.0.1:18090/health",
+                "models_url": "http://127.0.0.1:18090/v1/models",
+            },
+            {
                 "name": "llama.cpp (18080)",
                 "base_url": "http://127.0.0.1:18080/v1",
                 "health_url": "http://127.0.0.1:18080/health",

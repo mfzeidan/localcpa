@@ -115,6 +115,7 @@ from .setup_wizard import (
     detect_local_llm_endpoints,
     run_doctor,
 )
+from .local_llm_runtime import LocalAIRuntimeManager
 from .smb_chat_tools import (
     SMB_ASK_TOOLS,
     SMB_SMALL_MODEL_SYSTEM_PROMPT,
@@ -1237,6 +1238,16 @@ class LocalCPAServer(ThreadingHTTPServer):
     daemon_threads = True
     session_token: str = ""
     allowed_hosts: set[str] = set()
+    local_llm_manager: Optional[LocalAIRuntimeManager] = None
+
+    def server_close(self) -> None:
+        mgr = self.local_llm_manager
+        if mgr is not None:
+            try:
+                mgr.stop()
+            except Exception:
+                pass
+        super().server_close()
 
 
 def create_server(
@@ -1423,6 +1434,9 @@ def create_server(
                     doc = run_doctor(probe_llms=True, data_dir=ddir)
                     doc["allow_shutdown"] = bool(allow_shutdown)
                     self._send_json(doc)
+                elif p == "/api/setup/local-ai":
+                    mgr = self.server.local_llm_manager  # type: ignore[attr-defined]
+                    self._send_json(mgr.get_status())
 
                 # --- v0.3 SMB CPA Workbench routes (strictly slug-confined) ---
                 elif p == "/api/smb/firm-overview":
@@ -2430,6 +2444,16 @@ def create_server(
                         data_dir=ddir,
                     )
                     self._send_json(res)
+                elif p == "/api/setup/local-ai/enable":
+                    mgr = self.server.local_llm_manager  # type: ignore[attr-defined]
+                    res = mgr.enable_async(
+                        tier_id=str(body.get("tier_id") or "").strip() or None,
+                        consent_download=bool(body.get("consent_download", False)),
+                    )
+                    self._send_json(res)
+                elif p == "/api/setup/local-ai/stop":
+                    mgr = self.server.local_llm_manager  # type: ignore[attr-defined]
+                    self._send_json(mgr.stop())
                 elif p == "/api/shutdown":
                     if not allow_shutdown:
                         self._send_json(
@@ -2475,6 +2499,7 @@ def create_server(
     srv = LocalCPAServer((host, port), LocalCPAHandler)
     actual_port = srv.server_address[1]
     srv.session_token = token
+    srv.local_llm_manager = LocalAIRuntimeManager(data_dir=ddir)
     srv.allowed_hosts = {
         f"127.0.0.1:{actual_port}",
         f"localhost:{actual_port}",

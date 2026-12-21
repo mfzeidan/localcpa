@@ -1,0 +1,677 @@
+"""
+LocalCPA Zero-Ollama One-Click Managed Local AI Runtime (Pure Python Stdlib).
+
+Makes running LocalCPA's offline accounting model effortless for any CPA —
+zero terminal commands, zero Ollama install, zero model-tag jargon, zero cloud
+egress on startup (IRC § 7216 safe).
+
+Architectural invariants (per AGENTS.md):
+  1. Zero third-party dependencies (pure Python stdlib).
+  2. Zero automatic network calls on import, app launch, or GET /api/setup/local-ai.
+     Model downloads start ONLY after explicit user opt-in (`consent_download=True`).
+  3. Strict loopback binding (`127.0.0.1` only), proxy bypass (`ProxyHandler({})`),
+     HTTPS host allowlist, pinned SHA-256 verification before atomic `os.replace`,
+     `0600` model file permissions, and clean subprocess shutdown on server exit.
+  4. Always degrades gracefully to Tier 0 (built-in exact-cent tools, zero AI).
+"""
+from __future__ import annotations
+
+import atexit
+import hashlib
+import json
+import os
+import platform
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Tuple
+
+
+DEFAULT_BIND_HOST = "127.0.0.1"
+DEFAULT_MANAGED_PORT = 18090
+_ALLOWED_DOWNLOAD_HOSTS = frozenset({"huggingface.co", "cas-bridge.xethub.hf.co"})
+
+
+@dataclass(frozen=True)
+class ModelTierSpec:
+    tier_id: str
+    display_name: str
+    plain_english_label: str
+    repo_id: str
+    filename: str
+    size_bytes: int
+    min_ram_gb: int
+    min_vram_gb: int
+    ctx_size: int
+    parallel_slots: int
+    expected_sha256: str
+    license_spdx: str = "Apache-2.0"
+
+    @property
+    def approx_size_gb(self) -> float:
+        return round(self.size_bytes / (1024 ** 3), 1) if self.size_bytes > 0 else 0.0
+
+    @property
+    def download_url(self) -> str:
+        if not self.repo_id or not self.filename:
+            return ""
+        return f"https://huggingface.co/{self.repo_id}/resolve/main/{self.filename}"
+
+
+@dataclass(frozen=True)
+class HardwareProfile:
+    os_name: str
+    arch: str
+    total_ram_gb: float
+    free_disk_gb: float
+    is_apple_silicon: bool
+    nvidia_gpu_name: Optional[str]
+    nvidia_vram_gb: float
+
+
+@dataclass(frozen=True)
+class RuntimeRecommendation:
+    hardware: HardwareProfile
+    tier: ModelTierSpec
+    gpu_backend: str  # "none" | "metal" | "cuda" | "vulkan_or_cpu"
+    n_gpu_layers: int
+    reason_plain_english: str
+
+
+# Curated Apache-2.0 tiers with LIVE verified Hugging Face LFS SHA-256 digests.
+# Update `tier1` / `tier2` to `LocalCPA-Qwen3.5-9B-v0.3` / `LocalCPA-Qwen4-35B-A3B-v0.3`
+# once released and SHA-256 verified!
+MODEL_TIERS: Tuple[ModelTierSpec, ...] = (
+    ModelTierSpec(
+        tier_id="tier0_deterministic",
+        display_name="Built-In Exact Math Only (No AI Needed)",
+        plain_english_label="Instant on any office computer · Zero downloads · $0.00 tie-outs & workpapers",
+        repo_id="",
+        filename="",
+        size_bytes=0,
+        min_ram_gb=4,
+        min_vram_gb=0,
+        ctx_size=0,
+        parallel_slots=0,
+        expected_sha256="",
+    ),
+    ModelTierSpec(
+        tier_id="tier1_laptop_8b",
+        display_name="LocalCPA Offline Assistant (Standard · Laptop)",
+        plain_english_label="Best for 16 GB Mac or 8 GB RTX laptop · Fast & 100% offline",
+        repo_id="mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF",
+        filename="LocalCPA-Qwen3-8B-v0.1-UD-Q4_K_XL.gguf",
+        size_bytes=5188228416,
+        min_ram_gb=14,
+        min_vram_gb=7,
+        ctx_size=16384,
+        parallel_slots=2,
+        expected_sha256="7b8c0ce3e7a861935777638bc7b20fa61c89392f840dcada01a6f98bae287f81",
+    ),
+    ModelTierSpec(
+        tier_id="tier2_office_box_14b",
+        display_name="LocalCPA Pro Offline Assistant (Office Box)",
+        plain_english_label="Best for 24–64 GB Mac Mini/Pro or 12 GB+ RTX PC · Deepest close & tax review",
+        repo_id="mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF",
+        filename="LocalCPA-Qwen3-14B-v0.1-UD-Q4_K_XL.gguf",
+        size_bytes=9202308992,
+        min_ram_gb=24,
+        min_vram_gb=11,
+        ctx_size=16384,
+        parallel_slots=2,
+        expected_sha256="9798ee9f14ad1d108ac7477ca08a8b9f1aa6f73a6977283bf3c7db5dce3b90d4",
+    ),
+)
+
+
+def get_default_models_dir(data_dir: Optional[Path] = None) -> Path:
+    base = Path(data_dir) if data_dir is not None else Path.home() / ".local-cpa"
+    return base / "models"
+
+
+def get_default_runtime_dir(data_dir: Optional[Path] = None) -> Path:
+    base = Path(data_dir) if data_dir is not None else Path.home() / ".local-cpa"
+    return base / "runtime"
+
+
+def find_llama_server_binary(data_dir: Optional[Path] = None) -> Optional[Path]:
+    """
+    Locate a local `llama-server` executable without installing anything:
+      1. Bundled sibling next to the frozen desktop executable (`LocalCPA.app/.../llama-server`)
+      2. App-managed runtime folder (`<data_dir>/runtime/llama-server[.exe]`)
+      3. System PATH (`shutil.which("llama-server")`)
+    """
+    names = ("llama-server.exe", "llama-server") if os.name == "nt" else ("llama-server",)
+    candidates: List[Path] = []
+    exe_dir = Path(sys.executable).resolve().parent
+    rt_dir = get_default_runtime_dir(data_dir)
+    for nm in names:
+        candidates.append(exe_dir / nm)
+        candidates.append(rt_dir / nm)
+    for cand in candidates:
+        if cand.is_file() and (os.name == "nt" or os.access(cand, os.X_OK)):
+            return cand
+    for nm in names:
+        found = shutil.which(nm)
+        if found:
+            return Path(found)
+    return None
+
+
+def _detect_total_ram_gb() -> float:
+    sys_name = platform.system().lower()
+    try:
+        if sys_name == "darwin":
+            out = subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True, timeout=3).strip()
+            return round(int(out) / (1024 ** 3), 1)
+        if sys_name == "linux":
+            with open("/proc/meminfo", "r", encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("MemTotal:"):
+                        return round(int(line.split()[1]) / (1024 ** 2), 1)
+        if sys_name == "windows":
+            out = subprocess.check_output(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-Command",
+                    "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory",
+                ],
+                text=True,
+                timeout=5,
+            ).strip()
+            return round(int(out) / (1024 ** 3), 1)
+    except Exception:
+        pass
+    return 8.0
+
+
+def _detect_nvidia_gpu() -> Tuple[Optional[str], float]:
+    nvsmi = shutil.which("nvidia-smi")
+    if not nvsmi:
+        return None, 0.0
+    try:
+        out = subprocess.check_output(
+            [nvsmi, "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
+            text=True,
+            timeout=4,
+        ).strip()
+        if not out:
+            return None, 0.0
+        parts = [p.strip() for p in out.splitlines()[0].split(",")]
+        name = parts[0] if parts else "NVIDIA GPU"
+        vram_mb = float(parts[1]) if len(parts) > 1 else 0.0
+        return name, round(vram_mb / 1024.0, 1)
+    except Exception:
+        return None, 0.0
+
+
+def detect_hardware(models_dir: Optional[Path] = None) -> HardwareProfile:
+    target = models_dir or get_default_models_dir()
+    probe = target if target.exists() else Path.home()
+    try:
+        free_gb = round(shutil.disk_usage(probe).free / (1024 ** 3), 1)
+    except Exception:
+        free_gb = 0.0
+    sys_name = platform.system().lower()
+    arch = platform.machine().lower()
+    is_apple_silicon = sys_name == "darwin" and arch in ("arm64", "aarch64")
+    gpu_name, vram_gb = _detect_nvidia_gpu()
+    return HardwareProfile(
+        os_name=sys_name,
+        arch=arch,
+        total_ram_gb=_detect_total_ram_gb(),
+        free_disk_gb=free_gb,
+        is_apple_silicon=is_apple_silicon,
+        nvidia_gpu_name=gpu_name,
+        nvidia_vram_gb=vram_gb,
+    )
+
+
+def recommend_tier(hw: HardwareProfile, *, disk_headroom_gb: float = 4.0) -> RuntimeRecommendation:
+    """Map hardware specs to one simple recommendation with zero technical jargon."""
+    tier0, tier1, tier2 = MODEL_TIERS
+    if hw.is_apple_silicon:
+        backend = "metal"
+    elif hw.nvidia_gpu_name and hw.nvidia_vram_gb >= 6.0:
+        backend = "cuda"
+    else:
+        backend = "vulkan_or_cpu"
+
+    can_tier2 = (
+        (hw.is_apple_silicon and hw.total_ram_gb >= 24.0)
+        or (backend == "cuda" and hw.nvidia_vram_gb >= 11.0 and hw.total_ram_gb >= 16.0)
+    )
+    if can_tier2 and hw.free_disk_gb >= tier2.approx_size_gb + disk_headroom_gb:
+        return RuntimeRecommendation(
+            hardware=hw,
+            tier=tier2,
+            gpu_backend=backend,
+            n_gpu_layers=999,
+            reason_plain_english=(
+                f"Your computer ({hw.total_ram_gb:.0f} GB memory) is ready for the "
+                f"Pro offline accounting assistant (~{tier2.approx_size_gb:.1f} GB one-time download)."
+            ),
+        )
+
+    can_tier1 = (
+        (hw.is_apple_silicon and hw.total_ram_gb >= 14.0)
+        or (backend == "cuda" and hw.nvidia_vram_gb >= 7.0)
+        or hw.total_ram_gb >= 24.0
+    )
+    if can_tier1 and hw.free_disk_gb >= tier1.approx_size_gb + disk_headroom_gb:
+        return RuntimeRecommendation(
+            hardware=hw,
+            tier=tier1,
+            gpu_backend=backend,
+            n_gpu_layers=999 if backend in ("metal", "cuda") else 0,
+            reason_plain_english=(
+                f"Your computer ({hw.total_ram_gb:.0f} GB memory) is a great fit for the "
+                f"standard offline accounting assistant (~{tier1.approx_size_gb:.1f} GB one-time download)."
+            ),
+        )
+
+    why = (
+        f"Free disk space is low ({hw.free_disk_gb:.1f} GB free). Using instant built-in exact math mode."
+        if hw.free_disk_gb < tier1.approx_size_gb + disk_headroom_gb
+        else f"Your computer ({hw.total_ram_gb:.0f} GB memory) will feel fastest using instant built-in exact math mode (no download needed)."
+    )
+    return RuntimeRecommendation(
+        hardware=hw,
+        tier=tier0,
+        gpu_backend="none",
+        n_gpu_layers=0,
+        reason_plain_english=why,
+    )
+
+
+def list_installed_models(models_dir: Path) -> List[Dict[str, object]]:
+    if not models_dir.exists():
+        return []
+    out: List[Dict[str, object]] = []
+    for p in sorted(models_dir.glob("*.gguf")):
+        if not p.is_file():
+            continue
+        out.append({
+            "filename": p.name,
+            "size_gb": round(p.stat().st_size / (1024 ** 3), 2),
+            "path": str(p),
+        })
+    return out
+
+
+def _sha256_file(path: Path, chunk_bytes: int = 1024 * 1024) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while True:
+            buf = f.read(chunk_bytes)
+            if not buf:
+                break
+            h.update(buf)
+    return h.hexdigest()
+
+
+def _validate_https_download_url(url: str) -> None:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in _ALLOWED_DOWNLOAD_HOSTS:
+        raise ValueError(f"Blocked non-allowlisted model download URL: {url}")
+
+
+class _SafeDownloadRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+        _validate_https_download_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def download_model_resumable(
+    spec: ModelTierSpec,
+    dest_dir: Path,
+    *,
+    consent_download: bool = False,
+    progress_cb: Optional[Callable[[int, int], None]] = None,
+    cancel_event: Optional[threading.Event] = None,
+    timeout: int = 60,
+    url_override: Optional[str] = None,
+) -> Path:
+    """Download a pinned GGUF with Range resume + SHA-256 verification + atomic rename."""
+    if not consent_download:
+        raise PermissionError("Offline AI download requires explicit user opt-in (consent_download=True).")
+    if not spec.filename:
+        raise ValueError("Built-in exact math mode requires no model download.")
+    if not spec.expected_sha256:
+        raise ValueError(f"Refusing to download '{spec.filename}' without a pinned SHA-256 digest.")
+
+    url = url_override or spec.download_url
+    if url_override is None:
+        _validate_https_download_url(url)
+
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = Path(spec.filename).name
+    final_path = dest_dir / safe_name
+    part_path = dest_dir / f"{safe_name}.part"
+
+    if final_path.exists():
+        if _sha256_file(final_path).lower() == spec.expected_sha256.lower():
+            if progress_cb:
+                sz = final_path.stat().st_size
+                progress_cb(sz, sz)
+            return final_path
+        final_path.unlink()
+
+    existing = part_path.stat().st_size if part_path.exists() else 0
+    headers = {"User-Agent": "LocalCPA-Desktop/0.5"}
+    if existing > 0:
+        headers["Range"] = f"bytes={existing}-"
+
+    req = urllib.request.Request(url, headers=headers)
+    handlers: List[urllib.request.BaseHandler] = [urllib.request.ProxyHandler({})]
+    if url_override is None:
+        handlers.append(_SafeDownloadRedirectHandler())
+    opener = urllib.request.build_opener(*handlers)
+
+    with opener.open(req, timeout=timeout) as resp:
+        status = getattr(resp, "status", 200)
+        if existing > 0 and status == 206:
+            mode = "ab"
+            done = existing
+        else:
+            mode = "wb"
+            done = 0
+        cl = int(resp.headers.get("Content-Length") or "0")
+        total = max(spec.size_bytes, done + cl) if (cl > 0 or spec.size_bytes > 0) else 0
+        with part_path.open(mode) as out:
+            while True:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise RuntimeError("Download cancelled.")
+                chunk = resp.read(1024 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+                done += len(chunk)
+                if progress_cb:
+                    progress_cb(done, total)
+
+    actual = _sha256_file(part_path).lower()
+    if actual != spec.expected_sha256.lower():
+        part_path.unlink(missing_ok=True)
+        raise ValueError(f"Download verification failed (SHA-256 mismatch for {safe_name}).")
+
+    os.replace(part_path, final_path)
+    try:
+        os.chmod(final_path, 0o600)
+    except OSError:
+        pass
+    return final_path
+
+
+def find_free_loopback_port(preferred: int = DEFAULT_MANAGED_PORT) -> int:
+    for port in (preferred, 0):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            try:
+                s.bind((DEFAULT_BIND_HOST, port))
+                return int(s.getsockname()[1])
+            except OSError:
+                continue
+    raise RuntimeError("No free loopback port available on 127.0.0.1.")
+
+
+def build_llama_server_command(
+    binary_path: Path,
+    model_path: Path,
+    *,
+    alias: str,
+    port: int,
+    ctx_size: int,
+    parallel_slots: int,
+    n_gpu_layers: int,
+    flash_attn: bool = True,
+) -> List[str]:
+    """Strictly loopback-only llama-server argv (zero network exposure)."""
+    cmd = [
+        str(binary_path),
+        "--model", str(model_path),
+        "--alias", alias,
+        "--host", DEFAULT_BIND_HOST,
+        "--port", str(int(port)),
+        "--ctx-size", str(int(ctx_size)),
+        "--parallel", str(max(1, int(parallel_slots))),
+        "--n-gpu-layers", str(int(n_gpu_layers)),
+        "--jinja",
+        "--no-webui",
+    ]
+    if flash_attn:
+        cmd.extend(["--flash-attn", "on"])
+    return cmd
+
+
+class LocalAIRuntimeManager:
+    """Thread-safe controller owning optional one-click download + loopback `llama-server`."""
+
+    def __init__(self, data_dir: Optional[Path] = None) -> None:
+        self.data_dir = Path(data_dir) if data_dir is not None else None
+        self.models_dir = get_default_models_dir(self.data_dir)
+        self._lock = threading.Lock()
+        self._state: str = "idle"  # idle | downloading | starting | running | error | stopped
+        self._message: str = ""
+        self._bytes_done: int = 0
+        self._bytes_total: int = 0
+        self._active_tier_id: str = ""
+        self._active_model_name: str = ""
+        self._port: int = 0
+        self._proc: Optional[subprocess.Popen[bytes]] = None
+        self._worker: Optional[threading.Thread] = None
+        self._cancel = threading.Event()
+        atexit.register(self.stop)
+
+    def _health_check(self, port: int, timeout: float = 1.0) -> bool:
+        if port <= 0:
+            return False
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            with opener.open(f"http://{DEFAULT_BIND_HOST}:{port}/health", timeout=timeout) as resp:
+                return getattr(resp, "status", 0) == 200
+        except Exception:
+            return False
+
+    def get_status(self) -> Dict[str, object]:
+        hw = detect_hardware(self.models_dir)
+        rec = recommend_tier(hw)
+        bin_path = find_llama_server_binary(self.data_dir)
+        installed = list_installed_models(self.models_dir)
+        with self._lock:
+            running_alive = self._proc is not None and self._proc.poll() is None
+            if self._state == "running" and not running_alive:
+                self._state = "stopped"
+                self._message = "Offline AI stopped."
+            total = self._bytes_total
+            done = self._bytes_done
+            pct = round(100.0 * done / total, 1) if total > 0 else 0.0
+            state = self._state
+            msg = self._message
+            base_url = f"http://{DEFAULT_BIND_HOST}:{self._port}/v1" if (state == "running" and self._port > 0) else ""
+            active_model = self._active_model_name
+        return {
+            "state": state,
+            "message": msg,
+            "bytes_done": done,
+            "bytes_total": total,
+            "percent": pct,
+            "base_url": base_url,
+            "active_model": active_model,
+            "engine_installed": bin_path is not None,
+            "engine_path": str(bin_path) if bin_path else None,
+            "models_dir": str(self.models_dir),
+            "installed_models": installed,
+            "hardware": asdict(hw),
+            "recommended_tier": {
+                **asdict(rec.tier),
+                "approx_size_gb": rec.tier.approx_size_gb,
+                "already_downloaded": any(m["filename"] == rec.tier.filename for m in installed),
+                "download_ready": bool(rec.tier.expected_sha256 and rec.tier.filename),
+            },
+            "gpu_backend": rec.gpu_backend,
+            "reason_plain_english": rec.reason_plain_english,
+            "tiers": [
+                {
+                    **asdict(t),
+                    "approx_size_gb": t.approx_size_gb,
+                    "already_downloaded": bool(t.filename and any(m["filename"] == t.filename for m in installed)),
+                }
+                for t in MODEL_TIERS
+            ],
+        }
+
+    def enable_async(
+        self,
+        *,
+        tier_id: Optional[str] = None,
+        consent_download: bool = False,
+    ) -> Dict[str, object]:
+        rec = recommend_tier(detect_hardware(self.models_dir))
+        chosen = rec.tier
+        if tier_id:
+            match = next((t for t in MODEL_TIERS if t.tier_id == tier_id), None)
+            if match is None:
+                raise ValueError(f"Unknown offline AI tier: {tier_id}")
+            chosen = match
+        if chosen.tier_id == "tier0_deterministic":
+            return {
+                "ok": True,
+                "state": "idle",
+                "message": "Built-in exact math mode is already active — no download needed.",
+            }
+
+        target_file = self.models_dir / Path(chosen.filename).name
+        needs_download = not target_file.is_file()
+        if needs_download and not consent_download:
+            raise PermissionError(
+                f"Downloading {chosen.display_name} (~{chosen.approx_size_gb:.1f} GB) requires checking the one-time download box first."
+            )
+
+        with self._lock:
+            if self._state in ("downloading", "starting"):
+                return {"ok": True, "state": self._state, "message": self._message}
+            if self._state == "running" and self._proc is not None and self._proc.poll() is None and self._active_tier_id == chosen.tier_id:
+                return {
+                    "ok": True,
+                    "state": "running",
+                    "base_url": f"http://{DEFAULT_BIND_HOST}:{self._port}/v1",
+                    "message": "Private Offline AI is already running.",
+                }
+            self._cancel.clear()
+            self._state = "downloading" if needs_download else "starting"
+            self._message = (
+                f"Preparing one-time download for {chosen.display_name} (~{chosen.approx_size_gb:.1f} GB)..."
+                if needs_download
+                else f"Starting {chosen.display_name} locally on 127.0.0.1..."
+            )
+            self._bytes_done = 0
+            self._bytes_total = chosen.size_bytes
+            self._active_tier_id = chosen.tier_id
+            self._active_model_name = chosen.display_name
+            t = threading.Thread(
+                target=self._run_enable_worker,
+                args=(chosen, rec.n_gpu_layers, consent_download),
+                daemon=True,
+            )
+            self._worker = t
+            t.start()
+        return {"ok": True, "state": self._state, "message": self._message}
+
+    def _run_enable_worker(self, spec: ModelTierSpec, n_gpu_layers: int, consent_download: bool) -> None:
+        try:
+            def _on_prog(done: int, total: int) -> None:
+                with self._lock:
+                    self._bytes_done = done
+                    self._bytes_total = total
+                    pct = (100.0 * done / total) if total > 0 else 0.0
+                    self._message = f"Downloading {spec.display_name}: {done / (1024 ** 3):.2f} / {total / (1024 ** 3):.2f} GB ({pct:.0f}%)"
+
+            existing_model = self.models_dir / Path(spec.filename).name
+            if existing_model.is_file() and _sha256_file(existing_model).lower() == spec.expected_sha256.lower():
+                model_path = existing_model
+            else:
+                model_path = download_model_resumable(
+                    spec,
+                    self.models_dir,
+                    consent_download=consent_download,
+                    progress_cb=_on_prog,
+                    cancel_event=self._cancel,
+                )
+
+            bin_path = find_llama_server_binary(self.data_dir)
+            if bin_path is None:
+                with self._lock:
+                    self._state = "stopped"
+                    self._message = (
+                        f"Model verified and saved to {model_path}. Install the LocalCPA desktop AI engine "
+                        "(or `llama-server`) to launch it directly — built-in exact math remains ready right now."
+                    )
+                return
+
+            self.stop(keep_state=True)
+            with self._lock:
+                self._state = "starting"
+                self._message = f"Starting {spec.display_name} privately on your computer..."
+            port = find_free_loopback_port(DEFAULT_MANAGED_PORT)
+            cmd = build_llama_server_command(
+                bin_path,
+                model_path,
+                alias=spec.tier_id,
+                port=port,
+                ctx_size=spec.ctx_size,
+                parallel_slots=spec.parallel_slots,
+                n_gpu_layers=n_gpu_layers,
+            )
+            env = os.environ.copy()
+            for k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+                env.pop(k, None)
+            env["NO_PROXY"] = "127.0.0.1,localhost"
+            proc = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+            with self._lock:
+                self._proc = proc
+                self._port = port
+
+            deadline = time.monotonic() + 60.0
+            while time.monotonic() < deadline:
+                if proc.poll() is not None:
+                    raise RuntimeError(f"Offline AI engine exited early (code {proc.returncode}).")
+                if self._health_check(port):
+                    with self._lock:
+                        self._state = "running"
+                        self._message = f"Private Offline AI is ON ({spec.display_name} · 127.0.0.1:{port} · Zero uploads)."
+                    return
+                time.sleep(0.35)
+            raise TimeoutError("Offline AI engine took too long to finish loading.")
+        except Exception as exc:
+            with self._lock:
+                self._state = "error"
+                self._message = str(exc)
+
+    def stop(self, *, keep_state: bool = False) -> Dict[str, object]:
+        self._cancel.set()
+        with self._lock:
+            proc = self._proc
+            self._proc = None
+            self._port = 0
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=2.0)
+        if not keep_state:
+            with self._lock:
+                self._state = "stopped"
+                self._message = "Private Offline AI is stopped. Built-in exact math remains active."
+        return {"ok": True, "state": self._state}
