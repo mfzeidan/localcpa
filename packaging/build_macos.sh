@@ -33,7 +33,21 @@ if [[ "${BUILD_DMG:-0}" == "1" ]]; then
   mkdir -p "$STAGE_DIR"
   cp -R "$APP_PATH" "$STAGE_DIR/"
   ln -s /Applications "$STAGE_DIR/Applications"
-  hdiutil create -volname "LocalCPA" -srcfolder "$STAGE_DIR" -ov -format UDZO "$DMG_PATH"
+  sync
+  DMG_OK=0
+  for attempt in 1 2 3 4 5; do
+    rm -f "$DMG_PATH"
+    if hdiutil create -volname "LocalCPA" -srcfolder "$STAGE_DIR" -ov -format UDZO "$DMG_PATH"; then
+      DMG_OK=1
+      break
+    fi
+    echo "WARN: hdiutil create failed on attempt ${attempt}/5 (transient Spotlight/XProtect lock); retrying in $((attempt * 2))s..." >&2
+    sleep $((attempt * 2))
+  done
+  if [[ "$DMG_OK" != "1" ]]; then
+    echo "ERROR: hdiutil create failed after 5 attempts." >&2
+    exit 1
+  fi
   rm -rf "$STAGE_DIR"
   shasum -a 256 "$DMG_PATH"
 fi

@@ -57,6 +57,11 @@ Every version bump must stay synchronized across all 8 files:
 7. `tests/test_v03_m1_foundation.py`
 8. `tests/test_v05_m4_packaging.py`
 
+Additional CI & platform invariants (`v0.5.8+`):
+- **MCP tool-count sync (`47` core + `26` SMB = `73` total):** Whenever adding or removing MCP tools, keep `README.md`, `llms.txt`, `pyproject.toml`, `server.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.github/workflows/ci.yml`, `.github/workflows/release-desktop.yml`, `deployments/`, and `skills/` synchronized (enforced by `TestReadmeSync` in `tests/test_audit_fixes_benchmarks.py` and `TestCounts` in `tests/test_boomer_proof_docs.py`).
+- **Windows HTTP early-error body drain (`WinError 10053`):** In `BaseHTTPRequestHandler` servers (`src/local_cpa/agent_mcp.py`), drain small (`<= 64 KiB`) unread `Content-Length` request bodies before closing connections on `4xx`/`5xx` so Windows Winsock sends `FIN` rather than `RST`.
+- **macOS `hdiutil create` retry (`packaging/build_macos.sh`):** Preserve the 5-attempt retry backoff around `hdiutil create` so transient Spotlight/XProtect scans on `macos-15-intel` (`x86_64`) runners never fail DMG creation with `Resource busy`.
+
 Use the workspace maintainer skills in `.agents/skills/` for repeatable release and wrap-up discipline:
 - **`desktop-release-ship`** (`.agents/skills/desktop-release-ship/SKILL.md`): End-to-end 8-file bump → 4-gate verification (`unittest`, macOS `.app`, CI build, Windows 11 UTM VM) → GitHub Release + PyPI/MCP/Desktop asset watch.
 - **`end-of-session-handoff`** (`.agents/skills/end-of-session-handoff/SKILL.md`): End-of-session repo hygiene (git status, stale worktrees, orphan processes), test proof, `AGENTS.md` drift audit, and structured handoff artifact for the next agent.
