@@ -127,6 +127,12 @@ class TestReadmeSync(unittest.TestCase):
             text = (REPO_ROOT / rel).read_text(encoding="utf-8")
             self.assertIn(str(full_n), text, f"{rel} missing total tool count {full_n}")
 
+        ci_yml = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn(
+            f'(("core", {core_n}), ("smb-agent", {smb_n}), ("full", {full_n}))',
+            ci_yml,
+        )
+
         # IRC § 68 accurately documented as opt-in apply_irc_68=True
         self.assertIn("apply_irc_68=True", readme)
         self.assertNotIn(

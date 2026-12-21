@@ -240,13 +240,14 @@ jobs:
           trap - EXIT
           echo "macOS LocalCPA.app native check + HTTP/favicon smoke test PASSED."
 
-          # 3. Verify 72-tool MCP JSON-RPC
+          # 3. Verify 73-tool MCP JSON-RPC
           OUT=$(printf '%s\n%s\n' \
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"1.0"}}}' \
             '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
             | "$MCP_BIN" mcp --profile full)
           echo "$OUT" | grep -q "split_1099b_statement"
           echo "$OUT" | grep -q "smb_import_feed"
+          echo "$OUT" | grep -q "smb_audit_prior_books"
           echo "macOS frozen MCP smoke test PASSED."
 
       - name: Upload macOS desktop artifacts

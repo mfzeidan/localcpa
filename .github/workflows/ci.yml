@@ -66,7 +66,7 @@ jobs:
       - name: Verify zero core dependencies
         run: python -c "import tomllib;d=tomllib.load(open('pyproject.toml','rb'));assert d['project']['dependencies']==[],d['project']['dependencies']"
 
-      - name: MCP stdio tools/list smoke (47/25/72)
+      - name: MCP stdio tools/list smoke (47/26/73)
         env:
           PYTHONPATH: src
         run: |
@@ -74,7 +74,7 @@ jobs:
           import json, subprocess, sys
           init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "ci", "version": "1"}}}
           lst = {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}
-          for prof, want in (("core", 47), ("smb-agent", 25), ("full", 72)):
+          for prof, want in (("core", 47), ("smb-agent", 26), ("full", 73)):
               frames = (json.dumps(init) + "\n" + json.dumps(lst) + "\n").encode("utf-8")
               p = subprocess.run([sys.executable, "-m", "local_cpa.mcp_server", "--profile", prof], input=frames, capture_output=True, timeout=60, check=True)
               out = [json.loads(line) for line in p.stdout.decode("utf-8").splitlines() if line.strip()]
