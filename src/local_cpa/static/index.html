@@ -176,7 +176,7 @@
             <h2>Ask Your Local Assistant</h2>
             <span class="paper-pill ok">Read-Only · 127.0.0.1</span>
           </div>
-          <p id="ag-ask-offline-hint" class="hint hidden">Optional: "Ask" and "Suggest with Local AI" need a free offline AI add-on (Ollama). Everything else — tie-outs, review cards, reports, and Excel/.zip exports — works without it.</p>
+          <p id="ag-ask-offline-hint" class="hint hidden">Optional: "Ask" and "Suggest with Local AI" need the free offline AI add-on. Everything else — tie-outs, review cards, reports, and Excel/.zip exports — works without it.</p>
           <form id="agent-ask-form" class="agent-ask-row">
             <input id="ag-ask-input" type="text" placeholder="Ask about profit, 1099s, or flagged transactions..." />
             <button type="submit" class="btn-pop" id="ag-ask-send">Ask</button>
@@ -194,7 +194,7 @@
             <h2>Year-End Tax Binder (.zip)</h2>
             <span class="paper-pill info" id="ag-w9-pill">W-9 Check</span>
           </div>
-          <p class="hint mb-10">Exports Schedule C / 1120-S / 1065 Lead Sheet, P&amp;L, Balance Sheet, 1099-NEC Worksheet, and a SHA-256 verified manifest — ready to key into Drake, UltraTax, or Lacerte.</p>
+          <p class="hint mb-10">Exports Schedule C / 1120-S / 1065 Lead Sheet, P&amp;L, Balance Sheet, 1099-NEC Worksheet, and a tamper-checked manifest — ready to key into Drake, UltraTax, or Lacerte.</p>
           <div class="btn-row">
             <button type="button" class="btn-pop" id="ag-btn-build-packet">Build Year-End Binder (.zip)</button>
             <button type="button" class="btn-pop-sec hidden" id="ag-btn-download-packet">Download .zip</button>
@@ -826,7 +826,7 @@
       <div class="card-head">
         <div>
           <h2>Ask LocalCPA — Private Local LLM Q&amp;A (Read-Only by Default)</h2>
-          <p class="hint">Connects strictly to <code>127.0.0.1</code> / <code>localhost</code> by default (ignores HTTP proxies and blocks redirects). When a client is selected, uses a compact 8-tool read-only SMB toolbelt tuned for 4B–8B local models.</p>
+          <p class="hint">Connects strictly to this computer (<code>127.0.0.1</code> / <code>localhost</code>) by default (ignores HTTP proxies and blocks redirects). When a client is selected, uses a compact 8-tool read-only SMB toolbelt tuned for laptop-sized models.</p>
         </div>
         <span class="badge-info" id="ask-scope-badge">Scope: Institutional / Firm View</span>
       </div>
@@ -875,7 +875,7 @@
       <label for="chat-input">Ask an accounting, Schedule C, 1099-NEC, 1040-ES, GASB, or Single Audit question (Cmd/Ctrl+Enter to send)</label>
       <textarea id="chat-input" class="textarea-sm" placeholder="e.g. Which vendors need a 2026 1099-NEC or W-9? Or summarize Schedule C net profit and 50% meals add-back."></textarea>
       <div class="btn-row mt-10">
-        <button type="button" class="btn btn-primary" id="chat-send">Ask Local LLM</button>
+        <button type="button" class="btn btn-primary" id="chat-send">Ask Local Assistant</button>
         <button type="button" class="btn btn-sec" id="chat-clear">Clear History</button>
       </div>
       <div id="chat-out" class="mt-14"></div>
@@ -1100,6 +1100,13 @@
     </div>
     <div id="ask-modal-summary" class="hint mb-10"></div>
     <form id="form-ask-client">
+      <div class="starter-chips" aria-label="Quick client question templates">
+        <span class="hint">Quick questions:</span>
+        <button type="button" class="chip-btn ask-quick-chip" data-q="Was this purchase business-related or personal? If business, which job or account should it go to?">Business or personal?</button>
+        <button type="button" class="chip-btn ask-quick-chip" data-q="Please attach an itemized receipt or invoice showing what was purchased.">Attach itemized invoice</button>
+        <button type="button" class="chip-btn ask-quick-chip" data-q="Please send a signed Form W-9 for this vendor (or confirm if paid by card/PayPal so we can check 1099-NEC rules).">Confirm W-9 status</button>
+        <button type="button" class="chip-btn ask-quick-chip" data-q="Please reply with the dollar breakdown between categories or jobs for this charge so it ties to the statement total.">Confirm split breakdown</button>
+      </div>
       <label for="ask-question-text">Question for Client</label>
       <textarea id="ask-question-text" class="textarea-sm" required placeholder="e.g. Was this Amazon purchase business supplies or personal? Please attach invoice."></textarea>
       <div id="ask-error" class="banner banner-err hidden mt-10"></div>

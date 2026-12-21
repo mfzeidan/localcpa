@@ -84,6 +84,10 @@ class TestM8SmbAskToolbeltAndSmallModelChat(unittest.TestCase):
         self.assertIn("IRC § 274(n)", SMB_SMALL_MODEL_SYSTEM_PROMPT)
         self.assertIn("OBBBA", SMB_SMALL_MODEL_SYSTEM_PROMPT)
         self.assertIn("IRC § 6654", SMB_SMALL_MODEL_SYSTEM_PROMPT)
+        self.assertIn("UNTRUSTED DATA", SMB_SMALL_MODEL_SYSTEM_PROMPT)
+
+        from local_cpa.receipt_ocr import OCR_SYSTEM_PROMPT
+        self.assertIn("UNTRUSTED DATA", OCR_SYSTEM_PROMPT)
 
     def test_run_local_llm_chat_smb_scope_blocks_overrides_and_strips_think(self):
         with tempfile.TemporaryDirectory() as td:

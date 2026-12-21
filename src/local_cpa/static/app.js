@@ -1896,13 +1896,13 @@
     }
     if (mode === "ollama_no_models") {
       txt.innerHTML =
-        "<strong>Local Ollama is online, but no models are pulled yet.</strong> " +
-        "Run <code>ollama pull qwen3:8b</code> (or <code>ollama pull qwen3:4b</code> for lighter laptops) to enable Local AI Classification &amp; Ask. " +
+        "<strong>Offline AI is turned on, but no model is downloaded yet.</strong> " +
+        "Open <strong>Setup &amp; Connections</strong> for optional offline AI setup. " +
         "<em>Exact Math Mode (CSV tie-outs, guardrails, Schedule C, 1099-NEC, 1040-ES) works 100% right now without AI.</em>";
     } else {
       txt.innerHTML =
-        "<strong>Optional Local AI not detected on localhost.</strong> " +
-        "Install Ollama and run <code>ollama pull qwen3:8b</code> (or <code>ollama pull qwen3:4b</code>) for private offline AI. " +
+        "<strong>Optional offline AI is not turned on yet.</strong> " +
+        "Open <strong>Setup &amp; Connections</strong> for optional offline AI setup. " +
         "<em>Exact Math Mode works immediately without AI.</em>";
     }
     bar.classList.remove("hidden");
@@ -2365,7 +2365,7 @@
           }
           const isImage = r.mime_type === "image/png" || r.mime_type === "image/jpeg";
           const ocrBtn = isImage
-            ? ' <button type="button" class="btn btn-sec btn-xs" data-action="ocr-receipt" data-receipt-id="' + esc(r.receipt_id) + '">OCR (Local Vision)</button>'
+            ? ' <button type="button" class="btn btn-sec btn-xs" data-action="ocr-receipt" data-receipt-id="' + esc(r.receipt_id) + '">Read Receipt (Offline)</button>'
             : "";
           html += '<tr><td>' + esc(r.filename) + ocrBtn + '</td><td class="num">' + amtTxt + '</td><td>' + esc(r.receipt_date || "—") + '</td><td>' + statusHtml + '</td></tr>';
         });
@@ -2702,6 +2702,16 @@
       } catch (err) {
         setInlineError("split-error", err.message);
       }
+    });
+
+    // Ask Client quick-question chips (populate editable box; never auto-submit)
+    document.querySelectorAll(".ask-quick-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const box = $("ask-question-text");
+        if (!box) return;
+        box.value = chip.dataset.q || "";
+        box.focus();
+      });
     });
 
     // Ask Client modal submit
@@ -3882,7 +3892,7 @@
         });
         askOut.innerHTML = renderMarkdownSafe(res.reply || "(No response)");
       } catch (err) {
-        askOut.innerHTML = '<div class="banner banner-warn">Local AI offline — start Ollama on 127.0.0.1 to enable Q&amp;A (' + esc(err.message) + ")</div>";
+        askOut.innerHTML = '<div class="banner banner-warn">Offline AI is turned off — open Setup &amp; Connections to enable Q&amp;A (' + esc(err.message) + ")</div>";
       }
     }
     if (askForm) {

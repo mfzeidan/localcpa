@@ -61,6 +61,7 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
    | **24–32 GB+ Apple Mac** *(Mac Mini, MacBook Pro, Mac Studio)* **or Windows PC with 12–24 GB+ NVIDIA RTX** *(RTX 3060 12GB / 4070 / 4080 / 4090 / 5070)* | **LocalCPA 14B Companion** (`8.6 GB`) | `ollama run hf.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF:UD-Q4_K_XL` |
 
    - **Shared Office Mac Mini Tip (Great for Windows Firms):** Have standard ThinkPads or Dells at staff desks? One quiet 16–32 GB Mac Mini (or RTX desktop) on your office network can power local AI for the whole team — just check **Allow Office LAN Server (e.g. Mac Mini)** on LocalCPA's Review or Ask tab. *(Older 8 GB M1/M2 Macs should stick to `qwen3:4b` or no-AI mode so Excel and Chrome keep plenty of RAM.)*
+   - **Optional — Speaking Short Notes (No Extra Download):** On **Apple Silicon Macs (M1–M4+)** and **Windows 11 PCs (Voice Access, 22H2+)**, built-in OS dictation can run on-device into any LocalCPA text box once enabled in System Settings. **Caution:** Dictation on **Intel Macs** and Windows **`Win+H` Voice Typing** send audio to Apple or Microsoft cloud servers — avoid speaking identifiable client names, EINs, or tax figures unless your firm policy and `IRC § 7216` consent allow it.
 
 ---
 
