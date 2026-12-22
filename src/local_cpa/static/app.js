@@ -4461,7 +4461,7 @@
       }
 
       sumEl.textContent = isLightMachine
-        ? "We scanned your PC: built-in Exact Math ($0.00 tie-outs & tax exports) + lightweight Offline Voice Notes (~322 MB) will run fast and lag-free here. Check the box above too only if you also want the full 5.3 GB accounting model."
+        ? "We scanned your PC: built-in Exact Math ($0.00 tie-outs & tax exports) + lightweight Offline Voice Notes will run fast and lag-free here. Check the first box below only if you also want the full 5.3 GB accounting model."
         : (st.reason_plain_english || "Your computer is a great match for full private offline AI + voice notes.") + " Includes the built-in offline engine automatically.";
 
       _refreshSuggestedBundleCta();

@@ -271,17 +271,21 @@ textarea.textarea-sm {
 
 .inline-check {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 9px;
   cursor: pointer;
   font-weight: 600;
   color: var(--ink);
   font-size: 13px;
+  line-height: 1.45;
 }
 
-.inline-check input[type="checkbox"] {
-  width: auto;
-  margin: 0;
+.inline-check input[type="checkbox"],
+.inline-check input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin: 2px 0 0;
 }
 
 /* Buttons */
@@ -1818,7 +1822,7 @@ body.theme-dark .modal-card {
 .setup-bundle-items {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   padding: 12px 14px;
   border-radius: 10px;
   border: 1.5px solid var(--line-soft);
@@ -1826,10 +1830,20 @@ body.theme-dark .modal-card {
 }
 .setup-bundle-row {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 10px;
   margin: 0;
+}
+.setup-bundle-row > span:first-of-type {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.setup-bundle-row > .badge-info,
+.setup-bundle-row > .badge-ok,
+.setup-bundle-row > .badge-warn {
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 .btn-bundle-cta {
   font-size: 14px;
