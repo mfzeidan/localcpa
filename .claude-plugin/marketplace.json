@@ -6,14 +6,14 @@
   },
   "metadata": {
     "description": "Official LocalCPA plugin marketplace — 100% local AI-agent bookkeeping, bank reconciliation, CPA write-up, Excel & prior-books audit, GAAP, GASB, Single Audit & tax MCP server (73 tools) and skills.",
-    "version": "0.5.8"
+    "version": "0.5.9"
   },
   "plugins": [
     {
       "name": "localcpa",
       "source": "./",
       "description": "100% local, IRC 7216-safe bookkeeping, accounting, bank reconciliation, tax (Schedule C/1120/1120-S/1065/1099-NEC/1099-B), Excel & prior-bookkeeper audit, GAAP, GASB & Single Audit MCP server (73 deterministic tools) and agent skills.",
-      "version": "0.5.8",
+      "version": "0.5.9",
       "author": {
         "name": "LocalCPA Contributors",
         "url": "https://github.com/mozap01"
