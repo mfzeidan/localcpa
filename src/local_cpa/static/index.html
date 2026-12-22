@@ -24,7 +24,7 @@
   </div>
   <div class="topbar-pills">
     <span class="pill pill-ok">Offline · On This PC Only (IRC § 7216 Safe)</span>
-    <button type="button" class="pill pill-ai-cta pill-btn" id="pill-ai-status" data-open-offline-ai="1" title="Click for 1-click Private Offline AI &amp; Voice Notes setup (optional — all exact math tie-outs, reports and exports work without AI).">+ Turn On Offline AI (1-Click)</button>
+    <button type="button" class="pill pill-ai-cta pill-btn" id="pill-ai-status" data-open-offline-ai="1" title="Click to scan this PC for a 1-click Private Offline AI bundle or connect Claude / Grok.">+ Set Up AI (Local or Claude/Grok)</button>
     <span class="pill pill-neutral" id="pill-chain-status">Firm View</span>
     <button type="button" class="btn-view-toggle btn-setup-cta" id="btn-open-setup">Setup &amp; Connections</button>
     <button type="button" class="btn-view-toggle hidden" id="btn-stop-server">Stop LocalCPA</button>
@@ -36,38 +36,52 @@
 <!-- AGENT-FIRST 2-PANE WORKSPACE (DEFAULT VIEW) -->
 <section id="agent-shell" class="agent-shell">
   <div id="agent-banner" class="banner hidden mb-10" role="status" aria-live="polite"></div>
-  <div id="agent-empty-state" class="agent-empty">
+  <div id="agent-empty-state" class="agent-empty agent-empty-wide">
     <h1>Your Private Local CPA Workbench</h1>
-    <p>Drop in messy bank statements, answer plain-English review cards on the left, and watch your tax-ready financials update live on the right. Zero cloud disclosure.</p>
-    <div class="btn-row btn-row-center">
-      <button type="button" class="btn-pop" id="agent-btn-seed-demo" data-action="seed-demo">Load Sample Client (Apex Plumbing Demo)</button>
-      <button type="button" class="btn-pop-sec" id="agent-btn-new-client">+ New Client Workspace</button>
-    </div>
-    <div class="ai-spotlight-card" id="empty-ai-callout">
-      <div class="ai-spotlight-copy">
-        <div class="ai-spotlight-head">
-          <span class="paper-pill info" id="empty-ai-badge">Optional · 100% Offline</span>
-          <strong id="empty-ai-title">Private Offline AI &amp; Voice Notes (1-Click Setup)</strong>
-        </div>
-        <span class="hint" id="empty-ai-desc">Want smart payee categorization, plain-English Q&amp;A, and spoken voice memos without a terminal or cloud uploads? Turn them on in one click.</span>
+    <p>Drop in messy bank statements, answer plain-English review cards, and export tax-ready financials. First, pick how you want to work:</p>
+
+    <div class="mode-choice-grid" id="empty-ai-callout">
+      <div class="mode-choice-card mode-choice-featured">
+        <span class="paper-pill ok" id="empty-ai-badge">100% On This PC · IRC § 7216 Safe</span>
+        <h3 id="empty-ai-title">Truly Local AI Bundle</h3>
+        <p class="hint" id="empty-ai-desc">Zero cloud uploads. We scan this computer's memory &amp; disk and recommend the best offline AI + voice bundle for your hardware.</p>
+        <button type="button" class="btn-pop" id="empty-btn-open-ai" data-open-offline-ai="1">Scan My PC &amp; Get Bundle</button>
       </div>
-      <button type="button" class="btn-pop" id="empty-btn-open-ai" data-open-offline-ai="1">Set Up Offline AI &amp; Voice</button>
+
+      <div class="mode-choice-card">
+        <span class="paper-pill info">Use Your Existing AI</span>
+        <h3>Claude Desktop or Grok</h3>
+        <p class="hint">Already pay for Claude or use Grok? Connect LocalCPA's 73 exact-math accounting &amp; tax tools in one click (great for the sample client or per firm policy).</p>
+        <button type="button" class="btn-pop-sec" id="empty-btn-open-cloud-ai" data-open-cloud-ai="1">Connect Claude / Grok</button>
+      </div>
+
+      <div class="mode-choice-card">
+        <span class="paper-pill">0 MB Download · Instant</span>
+        <h3>Exact Math Only (No AI)</h3>
+        <p class="hint">Tie out bank CSVs/PDFs to $0.00, review payees, and export Schedule C, 1099-NEC, Excel &amp; .zip binders immediately without any AI.</p>
+        <div class="btn-row btn-row-center">
+          <button type="button" class="btn-pop" id="agent-btn-seed-demo" data-action="seed-demo">Load Sample Client (Apex Plumbing Demo)</button>
+          <button type="button" class="btn-pop-sec" id="agent-btn-new-client">+ New Client Workspace</button>
+        </div>
+      </div>
     </div>
-    <p class="hint">Want to explore with Claude? Load the fake Apex Plumbing Demo first, or click <strong>Setup &amp; Connections</strong> above to connect the Claude Desktop app in one click.</p>
+
+    <p class="hint">You can switch modes anytime from <strong>Setup &amp; Connections</strong> in the top bar.</p>
   </div>
 
   <div id="agent-active-body" class="hidden">
-    <div class="ai-spotlight-bar hidden" id="agent-ai-callout" role="region" aria-label="1-Click Offline AI and Voice Setup">
+    <div class="ai-spotlight-bar hidden" id="agent-ai-callout" role="region" aria-label="Choose AI Mode">
       <div class="ai-spotlight-copy">
         <div class="ai-spotlight-head">
-          <span class="paper-pill info">1-Click Optional Add-On</span>
-          <strong>Turn On Private Offline AI &amp; Voice Notes</strong>
+          <span class="paper-pill info">Optional AI Setup</span>
+          <strong>Want AI help with payee suggestions, Q&amp;A, or voice notes?</strong>
         </div>
-        <span class="hint">Enable smart payee suggestions, plain-English Q&amp;A, and offline voice memos 100% on this computer. (Exact math tie-outs &amp; Excel/.zip exports already work without AI.)</span>
+        <span class="hint">Scan this PC for a 100% private offline bundle, or connect Claude Desktop / Grok to drive LocalCPA's tools. (Exact math tie-outs &amp; exports already work without AI.)</span>
       </div>
       <div class="btn-row">
-        <button type="button" class="btn-pop" id="ag-callout-btn-open-ai" data-open-offline-ai="1">Set Up Offline AI &amp; Voice</button>
-        <button type="button" class="btn-pop-sec" id="ag-callout-btn-dismiss" aria-label="Dismiss offline AI setup prompt">Not Now</button>
+        <button type="button" class="btn-pop" id="ag-callout-btn-open-ai" data-open-offline-ai="1">100% Local Bundle</button>
+        <button type="button" class="btn-pop-sec" id="ag-callout-btn-open-cloud" data-open-cloud-ai="1">Connect Claude / Grok</button>
+        <button type="button" class="btn-pop-sec" id="ag-callout-btn-dismiss" aria-label="Dismiss AI setup prompt">No AI Needed</button>
       </div>
     </div>
     <div class="agent-progress" id="agent-progress-bar">
@@ -1189,119 +1203,163 @@
   </div>
 </div>
 
-<!-- MODAL: SETUP & CONNECTIONS (PLAIN-ENGLISH CPA ONBOARDING) -->
+<!-- MODAL: SETUP & CONNECTIONS (GUIDED MODE CHOICE + MACHINE-SCANNED BUNDLE) -->
 <div id="modal-setup" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-setup-title">
   <div class="modal-card modal-wide">
     <div class="card-head">
-      <h2 id="modal-setup-title">Setup &amp; Connections (Plain-English Health Check)</h2>
+      <h2 id="modal-setup-title">How Would You Like to Use AI With LocalCPA?</h2>
       <button type="button" class="btn-close" data-close-modal="modal-setup" aria-label="Close">×</button>
     </div>
-    <div id="setup-doctor-summary" class="mb-10">
-      <p class="hint">Checking your local LocalCPA vault, PDF support, offline AI, and Claude Desktop status...</p>
-    </div>
-    <div class="card setup-card-primary mb-10" id="setup-offline-ai-card">
-      <h3>Private Offline AI &amp; Voice (1-Click Setup — No Ollama or Terminal Needed)</h3>
-      <p class="hint">LocalCPA already works with <strong>zero AI</strong> for bank tie-outs, reconciliations, and Excel/.zip tax lead sheets. Want an offline helper for payee suggestions, Q&amp;A, and voice memos that never leaves your computer (<code>IRC § 7216</code>-safe)? Click once below — LocalCPA installs the private engine and recommended accounting model automatically and runs strictly on this computer.</p>
-      <div id="setup-local-ai-summary" class="hint mb-10">Checking your computer's memory and disk space...</div>
-      <div id="setup-local-ai-model-row" class="mb-10 hidden">
-        <label for="setup-local-ai-model-select">Offline Accounting Model</label>
-        <select id="setup-local-ai-model-select"></select>
-      </div>
-      <label class="inline-check mb-10">
-        <input id="setup-ack-local-download" type="checkbox" />
-        Allow a one-time download of the selected free offline AI model &amp; engine (automatically checked for errors). No client data is ever uploaded.
-      </label>
-      <div class="btn-row">
-        <button type="button" class="btn btn-primary" id="btn-setup-local-ai-enable">Turn On Private Offline AI</button>
-        <button type="button" class="btn btn-sec hidden" id="btn-setup-local-ai-cancel">Pause Download</button>
-        <button type="button" class="btn btn-sec hidden" id="btn-setup-local-ai-stop">Turn Off Offline AI</button>
-      </div>
-      <div id="setup-local-ai-progress-wrap" class="mt-10 hidden">
-        <progress id="setup-local-ai-progress" class="setup-progress" max="100" value="0"></progress>
-      </div>
-      <div id="setup-local-ai-status" class="mt-10 hidden"></div>
 
-      <details id="setup-voice-details" class="mt-14 setup-addon-box">
-        <summary><strong>Optional Add-On: Offline Voice Notes</strong> <span id="setup-voice-badge" class="badge-info">Off · ~322 MB</span></summary>
-        <p class="hint mt-10">Speak a client question, dictate a receipt split note, or transcribe a client voice memo (<code>.wav</code> / <code>.m4a</code> / <code>.mp3</code>) 100% offline. Runs on 8 GB+ Macs and Windows laptops alongside LocalCPA and always opens as an editable draft (never auto-posts).</p>
-        <div class="mb-10">
-          <label for="setup-voice-model-select">Offline Speech Model</label>
-          <select id="setup-voice-model-select">
-            <option value="voice_cohere_nano_apache">Standard Offline Voice Notes (~322 MB · Apache-2.0 · Recommended)</option>
-            <option value="voice_parakeet_unified_nvidia">Parakeet Unified English 0.6B (~458 MB · NVIDIA Open Model License)</option>
-          </select>
+    <div class="setup-mode-tabs mb-12" role="tablist" aria-label="AI Mode">
+      <button type="button" class="setup-mode-tab active" id="tab-btn-mode-local" data-setup-mode="local" role="tab" aria-selected="true">
+        <strong>1. Truly Local on This PC</strong>
+        <span>100% Offline · Zero Cloud · IRC § 7216 Safe</span>
+      </button>
+      <button type="button" class="setup-mode-tab" id="tab-btn-mode-cloud" data-setup-mode="cloud" role="tab" aria-selected="false">
+        <strong>2. Connect Claude or Grok</strong>
+        <span>Let Claude / Grok Use LocalCPA's 73 Tools</span>
+      </button>
+    </div>
+
+    <!-- PANE 1: TRULY LOCAL (MACHINE SCAN + SUGGESTED BUNDLE) -->
+    <div id="setup-pane-local">
+      <div class="card setup-card-primary mb-10" id="setup-offline-ai-card">
+        <div class="setup-scan-box mb-12" id="setup-machine-scan-box">
+          <div class="setup-scan-label">Machine Scan</div>
+          <div class="setup-scan-value" id="setup-machine-scan-line">Scanning your computer's memory, processor, and free disk space...</div>
         </div>
+
+        <h3 id="setup-bundle-headline">Suggested Offline Bundle for Your Computer</h3>
+        <p class="hint" id="setup-local-ai-summary">Checking the best offline setup for your machine...</p>
+
+        <div class="setup-bundle-items mb-12" id="setup-bundle-items">
+          <label class="inline-check setup-bundle-row" id="setup-bundle-llm-row">
+            <input id="setup-bundle-include-llm" type="checkbox" checked />
+            <span id="setup-bundle-llm-label"><strong>Offline Accounting Assistant</strong> — smart payee categorization &amp; read-only Q&amp;A</span>
+          </label>
+          <label class="inline-check setup-bundle-row" id="setup-bundle-voice-row">
+            <input id="setup-bundle-include-voice" type="checkbox" checked />
+            <span id="setup-bundle-voice-label"><strong>Offline Voice Notes (~322 MB)</strong> — speak client questions, splits, or transcribe voice memos</span>
+            <span id="setup-voice-badge" class="badge-info">~322 MB</span>
+          </label>
+        </div>
+
+        <label class="inline-check mb-12">
+          <input id="setup-ack-local-download" type="checkbox" checked />
+          Allow LocalCPA to download &amp; verify this free offline bundle. Zero client data is ever uploaded.
+        </label>
+
         <div class="btn-row">
-          <button type="button" class="btn btn-primary" id="btn-setup-voice-install">Install Offline Voice Notes</button>
-          <button type="button" class="btn btn-sec hidden" id="btn-setup-voice-cancel">Pause Download</button>
-          <button type="button" class="btn btn-sec hidden" id="btn-setup-voice-remove">Remove Download (Free Space)</button>
+          <button type="button" class="btn btn-primary btn-bundle-cta" id="btn-setup-local-ai-enable">Download Suggested Bundle</button>
+          <button type="button" class="btn btn-sec hidden" id="btn-setup-local-ai-cancel">Pause Download</button>
+          <button type="button" class="btn btn-sec hidden" id="btn-setup-local-ai-stop">Turn Off Offline AI</button>
         </div>
+
+        <div id="setup-local-ai-progress-wrap" class="mt-10 hidden">
+          <progress id="setup-local-ai-progress" class="setup-progress" max="100" value="0"></progress>
+        </div>
+        <div id="setup-local-ai-status" class="mt-10 hidden"></div>
         <div id="setup-voice-progress-wrap" class="mt-10 hidden">
           <progress id="setup-voice-progress" class="setup-progress" max="100" value="0"></progress>
         </div>
         <div id="setup-voice-status" class="mt-10 hidden"></div>
-      </details>
-      <input type="file" id="voice-hidden-file-input" class="hidden" accept=".wav,.mp3,.m4a,.aac,.ogg,audio/*" />
-      <details class="mt-10">
-        <summary>Advanced: Already use Ollama or want to copy a terminal command?</summary>
-        <table class="detail-table mt-10">
-          <thead>
-            <tr>
-              <th>Computer on Your Desk</th>
-              <th>Best Offline Model</th>
-              <th>Ollama Command</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Standard Windows Office Laptop</strong> (ThinkPad, Dell Latitude, HP — no NVIDIA card) or <strong>8 GB Mac</strong></td>
-              <td><code>qwen3:4b</code> (2.5 GB, light CPU) — or skip AI</td>
-              <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run qwen3:4b">Copy 4B Command</button></td>
-            </tr>
-            <tr>
-              <td><strong>16 GB Apple Mac</strong> (M4 Mac Mini, MacBook Air/Pro) or <strong>8 GB NVIDIA RTX PC</strong> (3060 Ti / 4060 / 5060)</td>
-              <td><code>LocalCPA-Qwen3-8B</code> (4.9 GB)</td>
-              <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run hf.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL">Copy 8B Command</button></td>
-            </tr>
-            <tr>
-              <td><strong>24–32 GB+ Apple Mac</strong> (Mac Mini, MacBook Pro, Mac Studio) or <strong>12–24 GB+ NVIDIA RTX PC</strong> (4070 / 4090 / 5070)</td>
-              <td><code>LocalCPA-Qwen3-14B</code> (8.6 GB)</td>
-              <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run hf.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF:UD-Q4_K_XL">Copy 14B Command</button></td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="hint mt-10"><strong>Windows office tip:</strong> One quiet 16–32 GB Mac Mini (or RTX desktop) on your office network can power local AI for the whole team — check <strong>Allow Office LAN Server (e.g. Mac Mini)</strong> on the Review or Ask tab.</p>
-        <div id="setup-ollama-result" class="mt-10 hidden"></div>
-      </details>
-    </div>
-    <div class="banner banner-warn mb-10" role="note">
-      <strong>Privacy Note ("Local Hands, Cloud Brain"):</strong> Exploring with Claude on the built-in <strong>Apex Plumbing Demo</strong> (or dummy data) involves zero real client data! Working right here in LocalCPA (or with a local offline model on <code>127.0.0.1</code>) keeps 100% of data on your computer. When connecting <strong>Claude, ChatGPT, or Grok</strong> to live client files, follow your firm's AI policy (paid tax preparers generally need signed <strong>Rev. Proc. 2013-14 / IRC § 7216</strong> taxpayer consent).
-    </div>
-    <div class="card mb-10">
-      <h3>Explore &amp; Work With Claude Desktop (1-Click Connect — No Terminal or JSON)</h3>
-      <p class="hint">Use the installed <strong>Claude Desktop app</strong> — not <code>claude.ai</code> in Chrome (web chat cannot save local files or reach LocalCPA). Great for exploring the fake <strong>Apex Plumbing Demo</strong> or policy-approved books conversationally while LocalCPA does exact cent-for-cent math. Using ChatGPT, Grok, or Gemini? You can also use LocalCPA standalone right here with zero AI needed.</p>
-      <div id="setup-claude-status" class="hint mb-10"></div>
-      <label class="inline-check mb-10">
-        <input id="setup-ack-cloud" type="checkbox" />
-        I understand Claude sends chat &amp; tool data to Anthropic's cloud (great for the Apex Plumbing Demo, dummy data, or policy/IRC § 7216-authorized work).
-      </label>
-      <div class="btn-row">
-        <button type="button" class="btn btn-primary" id="btn-setup-connect-claude">Connect Claude Desktop</button>
-        <button type="button" class="btn btn-sec" id="btn-setup-copy-diag">Copy Redacted Support Report</button>
-        <button type="button" class="btn btn-sec" id="btn-setup-refresh">Re-Check</button>
+
+        <input type="file" id="voice-hidden-file-input" class="hidden" accept=".wav,.mp3,.m4a,.aac,.ogg,audio/*" />
+
+        <details id="setup-voice-details" class="mt-14">
+          <summary>Customize models manually or already use Ollama?</summary>
+          <div class="setup-addon-box mt-10">
+            <div id="setup-local-ai-model-row" class="mb-10">
+              <label for="setup-local-ai-model-select">Accounting Model Override</label>
+              <select id="setup-local-ai-model-select"></select>
+            </div>
+            <div class="mb-10">
+              <label for="setup-voice-model-select">Speech Model Override</label>
+              <select id="setup-voice-model-select">
+                <option value="voice_cohere_nano_apache">Standard Offline Voice Notes (~322 MB · Apache-2.0 · Recommended)</option>
+                <option value="voice_parakeet_unified_nvidia">Parakeet Unified English 0.6B (~458 MB · NVIDIA Open Model License)</option>
+              </select>
+            </div>
+            <div class="btn-row mb-10">
+              <button type="button" class="btn btn-sec" id="btn-setup-voice-install">Install Voice Notes Only</button>
+              <button type="button" class="btn btn-sec hidden" id="btn-setup-voice-cancel">Pause Voice Download</button>
+              <button type="button" class="btn btn-sec hidden" id="btn-setup-voice-remove">Remove Voice Download (Free Space)</button>
+            </div>
+            <table class="detail-table mt-10">
+              <thead>
+                <tr>
+                  <th>Computer on Your Desk</th>
+                  <th>Best Offline Model</th>
+                  <th>Ollama Command</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Standard Windows Office Laptop</strong> (ThinkPad, Dell Latitude, HP — no NVIDIA card) or <strong>8 GB Mac</strong></td>
+                  <td><code>qwen3:4b</code> (2.5 GB, light CPU) — or skip AI</td>
+                  <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run qwen3:4b">Copy 4B Command</button></td>
+                </tr>
+                <tr>
+                  <td><strong>16 GB Apple Mac</strong> (M4 Mac Mini, MacBook Air/Pro) or <strong>8 GB NVIDIA RTX PC</strong> (3060 Ti / 4060 / 5060)</td>
+                  <td><code>LocalCPA-Qwen3-8B</code> (4.9 GB)</td>
+                  <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run hf.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL">Copy 8B Command</button></td>
+                </tr>
+                <tr>
+                  <td><strong>24–32 GB+ Apple Mac</strong> (Mac Mini, MacBook Pro, Mac Studio) or <strong>12–24 GB+ NVIDIA RTX PC</strong> (4070 / 4090 / 5070)</td>
+                  <td><code>LocalCPA-Qwen3-14B</code> (8.6 GB)</td>
+                  <td><button type="button" class="btn btn-sec" data-copy-ollama="ollama run hf.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF:UD-Q4_K_XL">Copy 14B Command</button></td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="hint mt-10"><strong>Windows office tip:</strong> One quiet 16–32 GB Mac Mini (or RTX desktop) on your office network can power local AI for the whole team — check <strong>Allow Office LAN Server (e.g. Mac Mini)</strong> on the Review or Ask tab.</p>
+            <div id="setup-ollama-result" class="mt-10 hidden"></div>
+          </div>
+        </details>
       </div>
-      <details class="mt-10"><summary>Advanced: Claude Code (terminal users / IT only)</summary><div class="btn-row mt-10"><button type="button" class="btn btn-sec" id="btn-setup-claude-sandbox">Create Safe Claude Code Sandbox</button></div></details>
-      <div id="setup-action-result" class="mt-10 hidden"></div>
     </div>
-    <div class="card">
-      <h3>10-Second Local Check Prompt (Paste Into Claude Desktop After Connecting)</h3>
-      <p class="hint">Paste this into Claude Desktop to confirm it is truly connected to LocalCPA on your computer:</p>
-      <pre id="setup-check-prompt" class="code-out">Before we look at any files, check whether you have LocalCPA tools connected (smb_list_workspaces or split_1099b_statement) and tell me the exact folder path on my PC where LocalCPA stores data. Do NOT make up an answer or create a web artifact. If you do not see LocalCPA tools, stop and tell me: "NOT CONNECTED — running in cloud-only mode."</pre>
-      <div class="btn-row mt-10">
-        <button type="button" class="btn btn-sec" id="btn-setup-copy-prompt">Copy Check Prompt</button>
+
+    <!-- PANE 2: CONNECT CLAUDE DESKTOP / GROK / CODEX -->
+    <div id="setup-pane-cloud" class="hidden">
+      <div class="banner banner-warn mb-10" role="note">
+        <strong>Privacy Note ("Local Hands, Cloud Brain"):</strong> Exploring with Claude or Grok on the built-in <strong>Apex Plumbing Demo</strong> (or dummy data) involves zero real client data! When connecting <strong>Claude, ChatGPT, or Grok</strong> to live client files, follow your firm's AI policy (paid tax preparers generally need signed <strong>Rev. Proc. 2013-14 / IRC § 7216</strong> taxpayer consent).
+      </div>
+      <div class="card mb-10">
+        <h3>Connect Claude Desktop (1-Click — No Terminal or JSON)</h3>
+        <p class="hint">Use the installed <strong>Claude Desktop app</strong> — not <code>claude.ai</code> in Chrome (web chat cannot reach local files). LocalCPA does all exact cent-for-cent math locally while Claude drives the conversation.</p>
+        <div id="setup-claude-status" class="hint mb-10"></div>
+        <label class="inline-check mb-10">
+          <input id="setup-ack-cloud" type="checkbox" />
+          I understand Claude / Grok sends chat &amp; tool outputs to the AI provider's cloud (great for the Apex Plumbing Demo, dummy data, or policy/IRC § 7216-authorized work).
+        </label>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btn-setup-connect-claude">Connect Claude Desktop</button>
+          <button type="button" class="btn btn-sec" id="btn-setup-copy-grok">Copy Grok / MCP Command</button>
+          <button type="button" class="btn btn-sec" id="btn-setup-refresh">Re-Check</button>
+        </div>
+        <details class="mt-10"><summary>Advanced: Claude Code (terminal users / IT only)</summary><div class="btn-row mt-10"><button type="button" class="btn btn-sec" id="btn-setup-claude-sandbox">Create Safe Claude Code Sandbox</button></div></details>
+        <div id="setup-action-result" class="mt-10 hidden"></div>
+      </div>
+      <div class="card mb-10">
+        <h3>10-Second Check Prompt (Paste Into Claude or Grok After Connecting)</h3>
+        <p class="hint">Paste this to confirm your AI assistant is truly connected to LocalCPA on your computer:</p>
+        <pre id="setup-check-prompt" class="code-out">Before we look at any files, check whether you have LocalCPA tools connected (smb_list_workspaces or split_1099b_statement) and tell me the exact folder path on my PC where LocalCPA stores data. Do NOT make up an answer or create a web artifact. If you do not see LocalCPA tools, stop and tell me: "NOT CONNECTED — running in cloud-only mode."</pre>
+        <div class="btn-row mt-10">
+          <button type="button" class="btn btn-sec" id="btn-setup-copy-prompt">Copy Check Prompt</button>
+        </div>
+      </div>
+    </div>
+
+    <details class="mt-10">
+      <summary class="hint">System Health &amp; Support Diagnostics</summary>
+      <div id="setup-doctor-summary" class="mt-10 mb-10">
+        <p class="hint">Checking your local LocalCPA vault, PDF support, offline AI, and Claude Desktop status...</p>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-sec" id="btn-setup-copy-diag">Copy Redacted Support Report</button>
         <button type="button" class="btn btn-sec" data-close-modal="modal-setup">Close</button>
       </div>
-    </div>
+    </details>
   </div>
 </div>
 </body>

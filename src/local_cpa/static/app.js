@@ -1944,11 +1944,11 @@
     const emptyBadge = $("empty-ai-badge");
     const emptyBtn = $("empty-btn-open-ai");
     if (emptyBadge) {
-      emptyBadge.className = isReady ? "paper-pill ok" : "paper-pill info";
-      emptyBadge.textContent = isReady ? "Active · 100% Offline" : "Optional · 100% Offline";
+      emptyBadge.className = "paper-pill ok";
+      emptyBadge.textContent = isReady ? "Active · 100% Offline" : "100% On This PC · IRC § 7216 Safe";
     }
     if (emptyBtn) {
-      emptyBtn.textContent = isReady ? "Manage Offline AI & Voice" : "Set Up Offline AI & Voice";
+      emptyBtn.textContent = isReady ? "Manage Local Bundle" : "Scan My PC & Get Bundle";
     }
     ["ag-ask-send", "ag-ask-input", "ag-btn-ai-classify"].forEach((id) => {
       const el = $(id);
@@ -2010,14 +2010,14 @@
             '<span class="badge-warn">ONLINE (0 MODELS): ' + esc(names) + "</span> " +
             '<span class="hint">Click Setup &amp; Connections above to finish 1-click Offline AI setup.</span>';
           pill.className = "pill pill-ai-cta pill-btn";
-          pill.textContent = "+ Finish Offline AI Setup";
+          pill.textContent = "+ Finish AI Setup";
           renderOnboardingBar("ollama_no_models");
           applyLocalAiAvailability(false);
         }
       } else {
         el.textContent = "No local LLM detected on localhost yet (Exact Math Mode works 100% without an LLM).";
         pill.className = "pill pill-ai-cta pill-btn";
-        pill.textContent = "+ Turn On Offline AI (1-Click)";
+        pill.textContent = "+ Set Up AI (Local or Claude/Grok)";
         renderOnboardingBar("offline");
         applyLocalAiAvailability(false);
       }
@@ -3951,26 +3951,62 @@
       });
     });
 
-    // Setup & Connections Modal (Plain-English CPA Health Check + 1-Click Offline AI / Voice / Claude)
-    async function openSetupModal(focusOfflineAi) {
+    // Setup & Connections Modal (Guided Mode Choice: Truly Local Scanned Bundle vs Claude/Grok)
+    function switchSetupModeTab(mode) {
+      const isCloud = mode === "cloud";
+      const tabLocal = $("tab-btn-mode-local");
+      const tabCloud = $("tab-btn-mode-cloud");
+      const paneLocal = $("setup-pane-local");
+      const paneCloud = $("setup-pane-cloud");
+      if (tabLocal) {
+        tabLocal.classList.toggle("active", !isCloud);
+        tabLocal.setAttribute("aria-selected", String(!isCloud));
+      }
+      if (tabCloud) {
+        tabCloud.classList.toggle("active", isCloud);
+        tabCloud.setAttribute("aria-selected", String(isCloud));
+      }
+      if (paneLocal) paneLocal.classList.toggle("hidden", isCloud);
+      if (paneCloud) paneCloud.classList.toggle("hidden", !isCloud);
+    }
+    async function openSetupModal(mode) {
       const m = $("modal-setup");
       if (m) m.classList.remove("hidden");
+      switchSetupModeTab(mode === "cloud" ? "cloud" : "local");
       const aiCard = $("setup-offline-ai-card");
       if (aiCard) {
-        aiCard.classList.toggle("setup-card-highlight", Boolean(focusOfflineAi));
-        if (focusOfflineAi) {
-          aiCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
+        aiCard.classList.toggle("setup-card-highlight", mode === true || mode === "local");
       }
       await loadSetupDoctor();
     }
     const btnOpenSetup = $("btn-open-setup");
     if (btnOpenSetup) {
-      btnOpenSetup.addEventListener("click", () => openSetupModal(false));
+      btnOpenSetup.addEventListener("click", () => openSetupModal("local"));
     }
     document.querySelectorAll("[data-open-offline-ai]").forEach((btn) => {
-      btn.addEventListener("click", () => openSetupModal(true));
+      btn.addEventListener("click", () => openSetupModal("local"));
     });
+    document.querySelectorAll("[data-open-cloud-ai]").forEach((btn) => {
+      btn.addEventListener("click", () => openSetupModal("cloud"));
+    });
+    document.querySelectorAll("[data-setup-mode]").forEach((tab) => {
+      tab.addEventListener("click", () => switchSetupModeTab(tab.getAttribute("data-setup-mode") || "local"));
+    });
+    ["setup-bundle-include-llm", "setup-bundle-include-voice", "setup-local-ai-model-select", "setup-voice-model-select"].forEach((id) => {
+      const el = $(id);
+      if (el) el.addEventListener("change", () => _refreshSuggestedBundleCta());
+    });
+    const btnCopyGrok = $("btn-setup-copy-grok");
+    if (btnCopyGrok) {
+      btnCopyGrok.addEventListener("click", async () => {
+        const cmd = STATE.lastMcpCommandLine || "localcpa setup --client grok --acknowledge-cloud-egress";
+        const ok = await copyTextToClipboard(cmd);
+        showSetupResult(
+          ok ? "ok" : "info",
+          (ok ? "Copied MCP command: " : "Run or add to Grok / Codex MCP config: ") + cmd
+        );
+      });
+    }
     const btnDismissAiCallout = $("ag-callout-btn-dismiss");
     if (btnDismissAiCallout) {
       btnDismissAiCallout.addEventListener("click", () => {
@@ -4104,6 +4140,10 @@
     try {
       const doc = await api("/api/doctor");
       STATE.lastSupportReport = doc.redacted_support_report || "";
+      if (doc.mcp_command && doc.mcp_command.command) {
+        const mc = doc.mcp_command;
+        STATE.lastMcpCommandLine = '"' + mc.command + '" ' + (mc.args || []).join(" ");
+      }
       const syncHtml = doc.cloud_sync_warning
         ? '<div class="banner banner-err mt-10">' + esc(doc.cloud_sync_warning) + "</div>"
         : '<div class="banner banner-ok mt-10">Local Vault Safe: <code>' + esc(doc.data_dir) + "</code> (not inside OneDrive/Dropbox/iCloud)</div>";
@@ -4192,18 +4232,15 @@
 
     if (badge) {
       if (vst.ready) {
-        badge.textContent = "Ready · 100% Offline";
+        badge.textContent = "Ready · Offline";
         badge.className = "badge-ok";
       } else if (vst.state === "downloading") {
         badge.textContent = "Downloading (" + Math.round(Number(vst.percent || 0)) + "%)";
         badge.className = "badge-warn";
       } else {
-        badge.textContent = "Off · ~" + Math.round(Number(vst.total_download_mb || 322)) + " MB";
+        badge.textContent = "~" + Math.round(Number(vst.total_download_mb || 322)) + " MB";
         badge.className = "badge-info";
       }
-    }
-    if (details && (vst.ready || vst.state === "downloading")) {
-      details.open = true;
     }
     if (selEl && vst.active_voice_id && vst.state !== "downloading") {
       selEl.value = vst.active_voice_id;
@@ -4230,39 +4267,141 @@
     }
   }
 
+  let _lastLocalAiSnapshot = null;
+  let _bundleDefaultsInitialized = false;
+
+  function _describeScannedMachine(hw) {
+    if (!hw) return "Local computer detected";
+    let osLabel = "Computer";
+    if (hw.os_name === "darwin") {
+      osLabel = hw.is_apple_silicon ? "Apple Mac (Apple Silicon)" : "Intel Mac";
+    } else if (hw.os_name === "windows") {
+      osLabel = hw.arch === "arm64" ? "Windows 11 ARM PC" : "Windows PC";
+    } else if (hw.os_name === "linux") {
+      osLabel = "Linux Workstation";
+    }
+    const gpuPart = hw.nvidia_gpu_name
+      ? " · " + hw.nvidia_gpu_name + " (" + hw.nvidia_vram_gb + " GB VRAM)"
+      : "";
+    return osLabel + gpuPart + " · " + hw.total_ram_gb + " GB Memory · " + hw.free_disk_gb + " GB Free Disk";
+  }
+
+  function _refreshSuggestedBundleCta() {
+    const st = _lastLocalAiSnapshot;
+    if (!st) return;
+    const btnEnable = $("btn-setup-local-ai-enable");
+    const chkLlm = $("setup-bundle-include-llm");
+    const chkVoice = $("setup-bundle-include-voice");
+    const modelSel = $("setup-local-ai-model-select");
+    const voiceSel = $("setup-voice-model-select");
+    if (!btnEnable) return;
+
+    const busy =
+      st.state === "downloading" ||
+      st.state === "starting" ||
+      Boolean(st.voice && st.voice.state === "downloading");
+    if (busy) {
+      btnEnable.disabled = true;
+      return;
+    }
+
+    const wantLlm = Boolean(chkLlm && chkLlm.checked);
+    const wantVoice = Boolean(chkVoice && chkVoice.checked && st.voice && st.voice.engine_supported !== false);
+    if (!wantLlm && !wantVoice) {
+      btnEnable.disabled = true;
+      btnEnable.textContent = "Select At Least One Offline Feature Above";
+      return;
+    }
+
+    let downloadGb = 0;
+    let llmAlreadyReady = !wantLlm;
+    if (wantLlm) {
+      const tiers = Array.isArray(st.tiers) ? st.tiers : [];
+      const selVal = modelSel ? modelSel.value : "";
+      if (selVal.startsWith("file:")) {
+        llmAlreadyReady = Boolean(st.engine_installed);
+        if (!st.engine_installed && st.engine_auto_install_available) {
+          downloadGb += Number(st.engine_download_mb || 20) / 1024;
+        }
+      } else {
+        const tid = selVal.startsWith("tier:") ? selVal.slice(5) : (st.recommended_tier && st.recommended_tier.tier_id);
+        const tObj = tiers.find((t) => t.tier_id === tid) || tiers.find((t) => t.tier_id !== "tier0_deterministic");
+        if (tObj) {
+          if (!tObj.already_downloaded) {
+            downloadGb += Number(tObj.approx_size_gb || 0);
+          }
+          if (!st.engine_installed && st.engine_auto_install_available) {
+            downloadGb += Number(st.engine_download_mb || 20) / 1024;
+          }
+          llmAlreadyReady = Boolean(tObj.already_downloaded && st.engine_installed);
+        }
+      }
+    }
+
+    let voiceAlreadyReady = !wantVoice;
+    if (wantVoice && st.voice) {
+      const vId = voiceSel ? voiceSel.value : (st.voice.active_voice_id || "voice_cohere_nano_apache");
+      const vTiers = Array.isArray(st.voice.tiers) ? st.voice.tiers : [];
+      const vObj = vTiers.find((v) => v.voice_id === vId) || vTiers[0];
+      const vModelReady = Boolean(vObj && vObj.already_downloaded);
+      const vEngReady = Boolean(st.voice.engine_installed);
+      voiceAlreadyReady = vModelReady && vEngReady;
+      if (!vModelReady && vObj) {
+        downloadGb += Number(vObj.approx_size_mb || 320) / 1024;
+      }
+      if (!vEngReady) {
+        downloadGb += 0.018;
+      }
+    }
+
+    const llmRunning = st.state === "running";
+    if ((!wantLlm || llmRunning) && voiceAlreadyReady) {
+      btnEnable.disabled = true;
+      btnEnable.textContent = "Suggested Offline Bundle Ready";
+      return;
+    }
+
+    btnEnable.disabled = false;
+    if (llmAlreadyReady && voiceAlreadyReady) {
+      btnEnable.textContent = "Start Offline Bundle (Already Downloaded)";
+    } else {
+      const sizeLabel = downloadGb >= 1.0
+        ? "~" + downloadGb.toFixed(1) + " GB"
+        : "~" + Math.max(20, Math.round(downloadGb * 1024)) + " MB";
+      btnEnable.textContent = "Download Suggested Bundle (" + sizeLabel + ")";
+    }
+  }
+
   async function loadLocalAiStatus() {
     const sumEl = $("setup-local-ai-summary");
+    const scanLineEl = $("setup-machine-scan-line");
+    const headlineEl = $("setup-bundle-headline");
+    const llmLblEl = $("setup-bundle-llm-label");
+    const chkLlm = $("setup-bundle-include-llm");
+    const chkVoice = $("setup-bundle-include-voice");
+    const voiceRow = $("setup-bundle-voice-row");
     const progWrap = $("setup-local-ai-progress-wrap");
     const progEl = $("setup-local-ai-progress");
-    const btnEnable = $("btn-setup-local-ai-enable");
     const btnCancel = $("btn-setup-local-ai-cancel");
     const btnStop = $("btn-setup-local-ai-stop");
     const modelRow = $("setup-local-ai-model-row");
     const modelSel = $("setup-local-ai-model-select");
     try {
       const st = await api("/api/setup/local-ai");
+      _lastLocalAiSnapshot = st;
       if (st.voice) {
         _renderVoiceSetupState(st.voice);
       }
+      if (scanLineEl) {
+        scanLineEl.textContent = _describeScannedMachine(st.hardware);
+      }
       if (!sumEl) return;
       const rec = st.recommended_tier || {};
-      let engNote = "";
-      if (st.engine_installed) {
-        engNote = "Built-in offline engine ready.";
-      } else if (st.engine_auto_install_available) {
-        engNote = "One-click setup automatically includes the private engine (~" + Math.max(15, Math.round(Number(st.engine_download_mb || 20))) + " MB).";
-      } else {
-        engNote = "Install llama-server on this platform to run local GGUF models.";
-      }
-      sumEl.textContent =
-        "Recommended: " + (rec.display_name || "Built-In Exact Math") + " — " +
-        (st.reason_plain_english || "") + " " + engNote;
-
-      // Populate model selector with curated tiers + any local .gguf files staged in ~/.local-cpa/models
       const installed = Array.isArray(st.installed_models) ? st.installed_models : [];
       const tiers = Array.isArray(st.tiers) ? st.tiers.filter((t) => t.tier_id !== "tier0_deterministic") : [];
       const knownFiles = new Set(tiers.map((t) => t.filename));
       const customFiles = installed.filter((m) => m.filename && !knownFiles.has(m.filename));
+
       if (modelRow && modelSel) {
         const prevVal = modelSel.value;
         modelSel.innerHTML = "";
@@ -4289,22 +4428,47 @@
         } else if (tiers.length > 0) {
           modelSel.value = "tier:" + tiers[0].tier_id;
         }
-        modelRow.classList.toggle("hidden", tiers.length === 0 && customFiles.length === 0);
       }
 
-      const canEnableAny = tiers.length > 0 || customFiles.length > 0;
-      if (btnEnable) {
-        if (!canEnableAny) {
-          btnEnable.classList.add("hidden");
+      const voiceSupported = Boolean(st.voice && st.voice.engine_supported !== false);
+      if (voiceRow) {
+        voiceRow.classList.toggle("hidden", !voiceSupported);
+      }
+
+      const isLightMachine = rec.tier_id === "tier0_deterministic" && customFiles.length === 0;
+      if (!_bundleDefaultsInitialized) {
+        _bundleDefaultsInitialized = true;
+        if (chkLlm) chkLlm.checked = !isLightMachine;
+        if (chkVoice) chkVoice.checked = voiceSupported;
+      }
+
+      if (headlineEl) {
+        if (rec.tier_id === "tier2_office_box_14b") {
+          headlineEl.textContent = "Suggested Bundle: Pro Accounting AI + Offline Voice Notes";
+        } else if (!isLightMachine) {
+          headlineEl.textContent = "Suggested Bundle: Standard Accounting AI + Offline Voice Notes";
         } else {
-          btnEnable.classList.remove("hidden");
-          btnEnable.disabled = st.state === "downloading" || st.state === "starting" || st.state === "running";
-          const readyLocal = (rec.already_downloaded && st.engine_installed) || (customFiles.length > 0 && st.engine_installed);
-          btnEnable.textContent = readyLocal ? "Start Private Offline AI" : "Turn On Private Offline AI";
+          headlineEl.textContent = "Suggested Bundle for This PC: Exact Math + Offline Voice Notes";
         }
       }
+      if (llmLblEl) {
+        const chosenTier = tiers.find((t) => modelSel && modelSel.value === "tier:" + t.tier_id) || tiers[0];
+        const tName = chosenTier ? chosenTier.display_name : "Offline Accounting Assistant";
+        const tSize = chosenTier ? " (~" + chosenTier.approx_size_gb + " GB)" : "";
+        const lowRamNote = isLightMachine ? " — optional (16 GB+ memory recommended for fast replies)" : "";
+        llmLblEl.innerHTML =
+          "<strong>" + esc(tName + tSize) + "</strong> — smart payee categorization &amp; read-only Q&amp;A" + esc(lowRamNote);
+      }
+
+      sumEl.textContent = isLightMachine
+        ? "We scanned your PC: built-in Exact Math ($0.00 tie-outs & tax exports) + lightweight Offline Voice Notes (~322 MB) will run fast and lag-free here. Check the box above too only if you also want the full 5.3 GB accounting model."
+        : (st.reason_plain_english || "Your computer is a great match for full private offline AI + voice notes.") + " Includes the built-in offline engine automatically.";
+
+      _refreshSuggestedBundleCta();
+
+      const anyDownloading = st.state === "downloading" || Boolean(st.voice && st.voice.state === "downloading");
       if (btnCancel) {
-        btnCancel.classList.toggle("hidden", st.state !== "downloading");
+        btnCancel.classList.toggle("hidden", !anyDownloading);
       }
       if (btnStop) {
         btnStop.classList.toggle("hidden", st.state !== "running" && st.state !== "starting");
@@ -4336,18 +4500,34 @@
   async function enableLocalAi() {
     const ackEl = $("setup-ack-local-download");
     const consent = Boolean(ackEl && ackEl.checked);
-    const modelSel = $("setup-local-ai-model-select");
-    const payload = { consent_download: consent };
-    if (modelSel && modelSel.value) {
-      if (modelSel.value.startsWith("file:")) {
-        payload.custom_filename = modelSel.value.slice(5);
-      } else if (modelSel.value.startsWith("tier:")) {
-        payload.tier_id = modelSel.value.slice(5);
-      }
-    }
+    const chkLlm = $("setup-bundle-include-llm");
+    const chkVoice = $("setup-bundle-include-voice");
+    const wantLlm = !chkLlm || chkLlm.checked;
+    const wantVoice = Boolean(chkVoice && chkVoice.checked);
+
     try {
-      const res = await api("/api/setup/local-ai/enable", payload);
-      _showLocalAiStatus("info", res.message || "Starting Private Offline AI...");
+      if (wantLlm) {
+        const modelSel = $("setup-local-ai-model-select");
+        const payload = { consent_download: consent };
+        if (modelSel && modelSel.value) {
+          if (modelSel.value.startsWith("file:")) {
+            payload.custom_filename = modelSel.value.slice(5);
+          } else if (modelSel.value.startsWith("tier:")) {
+            payload.tier_id = modelSel.value.slice(5);
+          }
+        }
+        const res = await api("/api/setup/local-ai/enable", payload);
+        _showLocalAiStatus("info", res.message || "Installing Private Offline AI...");
+      }
+      if (wantVoice && (!(_lastLocalAiSnapshot && _lastLocalAiSnapshot.voice && _lastLocalAiSnapshot.voice.ready))) {
+        const selEl = $("setup-voice-model-select");
+        const voiceId = selEl ? selEl.value : "voice_cohere_nano_apache";
+        const vRes = await api("/api/setup/local-voice/install", {
+          voice_id: voiceId,
+          consent_download: consent,
+        });
+        _showVoiceSetupStatus("info", vRes.message || "Installing Offline Voice Notes...");
+      }
       await loadLocalAiStatus();
     } catch (err) {
       _showLocalAiStatus("warn", err.message);
@@ -4356,8 +4536,11 @@
 
   async function cancelLocalAiDownload() {
     try {
-      const res = await api("/api/setup/local-ai/cancel", {});
-      _showLocalAiStatus("info", res.message || "Download paused.");
+      await Promise.allSettled([
+        api("/api/setup/local-ai/cancel", {}),
+        api("/api/setup/local-voice/cancel", {}),
+      ]);
+      _showLocalAiStatus("info", "Bundle download paused — click Download Suggested Bundle anytime to resume.");
       await loadLocalAiStatus();
     } catch (err) {
       _showLocalAiStatus("err", err.message);
