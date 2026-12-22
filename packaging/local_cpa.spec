@@ -87,6 +87,14 @@ hiddenimports = [
     "local_cpa.workbook_audit",
 ]
 
+# Bundle Mozilla CA roots (`certifi`, MPL-2.0) when available in the build environment
+# so frozen Windows & macOS desktop builds verify HTTPS downloads even on fresh OS installs.
+if importlib.util.find_spec("certifi") is not None:
+    from PyInstaller.utils.hooks import collect_data_files as _collect_certifi_data
+
+    datas += _collect_certifi_data("certifi")
+    hiddenimports.append("certifi")
+
 # Optional native desktop window backend (pywebview) — strictly build-time optional.
 # When absent, LocalCPA builds cleanly and falls back to the system web browser.
 if importlib.util.find_spec("webview") is not None:

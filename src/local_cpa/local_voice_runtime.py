@@ -36,6 +36,7 @@ from .local_llm_runtime import (
     EngineArtifactSpec,
     HardwareProfile,
     _download_verified_file_resumable,
+    _friendly_download_error,
     _sha256_file,
     detect_hardware,
     get_default_models_dir,
@@ -391,8 +392,24 @@ def run_voice_worker_cli(
     Loads `transcribe_cpp` via `TRANSCRIBE_LIBRARY`, runs offline speech-to-text, prints
     a single UTF-8 JSON line to stdout, and exits so the OS reclaims 100% of ASR memory.
     """
+    _dll_dir_handles: List[object] = []
     try:
-        os.environ["TRANSCRIBE_LIBRARY"] = str(lib_path.resolve())
+        resolved_lib = lib_path.resolve()
+        if os.name == "nt":
+            # Python 3.8+ on Windows uses restricted DLL search flags for ctypes.CDLL; register
+            # `transcribe.dll`'s directory (and any sibling DLL subdirectories) explicitly.
+            dll_dirs = {resolved_lib.parent}
+            for sub_dll in resolved_lib.parent.rglob("*.dll"):
+                dll_dirs.add(sub_dll.parent)
+            path_entries = [str(d) for d in sorted(dll_dirs)]
+            os.environ["PATH"] = os.pathsep.join(path_entries + [os.environ.get("PATH", "")])
+            if hasattr(os, "add_dll_directory"):
+                for d in sorted(dll_dirs):
+                    try:
+                        _dll_dir_handles.append(os.add_dll_directory(str(d)))
+                    except OSError:
+                        pass
+        os.environ["TRANSCRIBE_LIBRARY"] = str(resolved_lib)
         sys.path.insert(0, str(py_dir.resolve()))
         import transcribe_cpp  # type: ignore[import-not-found]
 
@@ -680,9 +697,10 @@ class LocalVoiceRuntimeManager:
                 self._bytes_done = self._bytes_total
                 self._message = f"Offline Voice Notes are ON ({spec.display_name} · Zero uploads)."
         except Exception as exc:
+            friendly = _friendly_download_error(exc)
             with self._lock:
-                self._state = "stopped" if "paused" in str(exc).lower() else "error"
-                self._message = str(exc)
+                self._state = "stopped" if "paused" in friendly.lower() else "error"
+                self._message = friendly
 
     def cancel_download(self) -> Dict[str, object]:
         self._cancel.set()

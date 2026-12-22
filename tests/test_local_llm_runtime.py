@@ -398,6 +398,36 @@ class TestLocalLLMRuntime(unittest.TestCase):
         self.assertIn("openSetupModal", app_js)
         self.assertNotIn('"X-LocalCPA-Token": TOKEN', app_js)
 
+    def test_ssl_context_curl_redirect_allowlist_and_friendly_errors(self) -> None:
+        import ssl
+        import subprocess
+        from local_cpa.local_llm_runtime import (
+            _build_verified_ssl_context,
+            _friendly_download_error,
+            _is_ssl_cert_verify_error,
+            _resolve_allowlisted_redirects_via_curl,
+        )
+
+        ctx = _build_verified_ssl_context()
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
+
+        ssl_exc = urllib.error.URLError(ssl.SSLCertVerificationError(1, "CERTIFICATE_VERIFY_FAILED"))
+        self.assertTrue(_is_ssl_cert_verify_error(ssl_exc))
+        friendly = _friendly_download_error(ssl_exc)
+        self.assertNotIn("_ssl.c", friendly)
+        self.assertNotIn("urlopen error", friendly)
+
+        # Fake curl redirect to an unallowlisted host must be blocked before payload download
+        fake_hdrs = b"HTTP/1.1 302 Found\r\nLocation: https://evil.example.com/payload.gguf\r\n\r\n"
+        fake_proc = subprocess.CompletedProcess(args=["curl"], returncode=0, stdout=fake_hdrs, stderr=b"")
+        with mock.patch("local_cpa.local_llm_runtime.subprocess.run", return_value=fake_proc):
+            with self.assertRaises(ValueError):
+                _resolve_allowlisted_redirects_via_curl(
+                    "/usr/bin/curl",
+                    "https://huggingface.co/mzeidan/LocalCPA-Qwen3.5-9B-v0.3.4-GGUF/resolve/main/model.gguf",
+                    {},
+                )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

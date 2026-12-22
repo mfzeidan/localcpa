@@ -217,6 +217,16 @@
             <span class="hint">Optional: "Ask" and "Suggest with Local AI" use the free offline AI add-on. Tie-outs, review cards, reports, and Excel/.zip exports work without it.</span>
             <button type="button" class="btn-pop-sec" data-open-offline-ai="1">Turn On Offline AI (1-Click)</button>
           </div>
+          <div class="voice-draft-bar hidden" data-voice-bar="ag-ask-input">
+            <button type="button" class="btn-pop-sec btn-voice-record" data-voice-target="ag-ask-input">Speak Note</button>
+            <button type="button" class="btn-pop-sec btn-voice-upload" data-voice-target="ag-ask-input">Upload Voice Memo</button>
+            <span class="voice-live-pill hidden" data-voice-live="ag-ask-input">
+              <strong data-voice-timer="ag-ask-input">0:00 / 1:00</strong>
+              <progress class="voice-meter" max="100" value="0" data-voice-meter="ag-ask-input"></progress>
+              <span data-voice-hear="ag-ask-input">Listening...</span>
+            </span>
+          </div>
+          <div class="banner banner-info hidden mb-10" id="voice-review-ag-ask-input"></div>
           <form id="agent-ask-form" class="agent-ask-row">
             <input id="ag-ask-input" type="text" placeholder="Ask about profit, 1099s, or flagged transactions..." />
             <button type="submit" class="btn-pop" id="ag-ask-send">Ask</button>

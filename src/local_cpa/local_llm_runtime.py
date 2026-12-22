@@ -24,6 +24,7 @@ import os
 import platform
 import shutil
 import socket
+import ssl
 import subprocess
 import sys
 import tarfile
@@ -474,6 +475,197 @@ class _SafeDownloadRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def _build_verified_ssl_context() -> ssl.SSLContext:
+    """
+    Build a verified TLS context that combines the OS trust store, system `/etc/ssl/cert.pem`
+    (macOS/BSD/Linux), and optional bundled `certifi` Mozilla CA roots (frozen PyInstaller apps).
+    """
+    ctx = ssl.create_default_context()
+    sys_pem = Path("/etc/ssl/cert.pem")
+    if sys_pem.is_file():
+        try:
+            ctx.load_verify_locations(cafile=str(sys_pem))
+        except ssl.SSLError:
+            pass
+    try:
+        import certifi  # type: ignore[import-not-found]
+
+        ca_path = certifi.where()
+        if ca_path and Path(ca_path).is_file():
+            ctx.load_verify_locations(cafile=ca_path)
+    except Exception:
+        pass
+    return ctx
+
+
+def _is_ssl_cert_verify_error(exc: BaseException) -> bool:
+    if isinstance(exc, ssl.SSLCertVerificationError):
+        return True
+    if isinstance(exc, urllib.error.URLError):
+        if isinstance(exc.reason, ssl.SSLCertVerificationError):
+            return True
+        if "CERTIFICATE_VERIFY_FAILED" in str(exc):
+            return True
+    return "CERTIFICATE_VERIFY_FAILED" in str(exc)
+
+
+def _friendly_download_error(exc: BaseException) -> str:
+    msg = str(exc).strip()
+    low = msg.lower()
+    if any(k in low for k in ("paused", "disk space", "sha-256", "allowlisted", "https", "opt-in", "requires")):
+        return msg
+    if _is_ssl_cert_verify_error(exc):
+        return (
+            "Secure HTTPS certificate check failed on this computer — please check your system clock "
+            "or corporate firewall/proxy settings and try again."
+        )
+    if isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError)) or "urlopen error" in low:
+        return (
+            "Could not reach the download server — please check your internet connection and click "
+            "Download Suggested Bundle to resume where it left off."
+        )
+    return msg
+
+
+def _find_os_curl_binary() -> Optional[str]:
+    if os.name == "nt":
+        sys_root = Path(os.environ.get("SystemRoot") or r"C:\Windows")
+        win_curl = sys_root / "System32" / "curl.exe"
+        if win_curl.is_file():
+            return str(win_curl)
+    for cand in ("/usr/bin/curl", shutil.which("curl") or ""):
+        if cand and Path(cand).is_file():
+            return cand
+    return None
+
+
+def _resolve_allowlisted_redirects_via_curl(curl_bin: str, start_url: str, clean_env: Dict[str, str]) -> str:
+    """
+    Resolve up to 8 HTTPS redirect hops using OS-native TLS (Windows Schannel / macOS SecureTransport),
+    validating EVERY single hop against `_validate_https_download_url` before streaming any file payload.
+    """
+    cur_url = start_url
+    _validate_https_download_url(cur_url)
+    null_sink = "NUL" if os.name == "nt" else "/dev/null"
+    for _ in range(8):
+        hdr_proc = subprocess.run(
+            [
+                curl_bin,
+                "-sS",
+                "--proto", "=https",
+                "--tlsv1.2",
+                "--max-redirs", "0",
+                "-D", "-",
+                "-o", null_sink,
+                "-r", "0-0",
+                "-A", "LocalCPA-Desktop/0.6",
+                cur_url,
+            ],
+            env=clean_env,
+            capture_output=True,
+            timeout=30,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if hdr_proc.returncode != 0:
+            err_txt = hdr_proc.stderr.decode("utf-8", errors="replace").strip()
+            raise urllib.error.URLError(err_txt or f"curl TLS handshake failed (code {hdr_proc.returncode})")
+        raw_hdrs = hdr_proc.stdout.decode("iso-8859-1", errors="replace").splitlines()
+        status_code = 200
+        location: Optional[str] = None
+        for ln in raw_hdrs:
+            s = ln.strip()
+            if s.upper().startswith("HTTP/"):
+                parts = s.split()
+                if len(parts) >= 2 and parts[1].isdigit():
+                    status_code = int(parts[1])
+            elif s.lower().startswith("location:"):
+                location = s.split(":", 1)[1].strip()
+        if status_code in (301, 302, 303, 307, 308) and location:
+            next_url = urllib.parse.urljoin(cur_url, location)
+            _validate_https_download_url(next_url)
+            cur_url = next_url
+            continue
+        return cur_url
+    raise ValueError("Too many download redirects (> 8 hops).")
+
+
+def _download_via_os_curl_resumable(
+    url: str,
+    part_path: Path,
+    size_bytes: int,
+    *,
+    progress_cb: Optional[Callable[[int, int], None]],
+    cancel_event: Optional[threading.Event],
+) -> None:
+    """
+    Fallback resumable HTTPS downloader using the OS-native `curl` binary (Windows Schannel /
+    macOS Keychain) when Python's bundled OpenSSL lacks lazy OS intermediate/root CAs.
+    Never disables TLS verification and validates every redirect hop against the allowlist.
+    """
+    curl_bin = _find_os_curl_binary()
+    if not curl_bin:
+        raise RuntimeError("System curl executable unavailable for OS-native TLS download fallback.")
+
+    clean_env = os.environ.copy()
+    for k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        clean_env.pop(k, None)
+
+    final_url = _resolve_allowlisted_redirects_via_curl(curl_bin, url, clean_env)
+
+    for attempt in range(2):
+        existing = part_path.stat().st_size if part_path.exists() else 0
+        cmd = [
+            curl_bin,
+            "-f",
+            "-sS",
+            "--proto", "=https",
+            "--tlsv1.2",
+            "--max-redirs", "0",
+            "-A", "LocalCPA-Desktop/0.6",
+        ]
+        if existing > 0:
+            cmd.extend(["-C", str(existing)])
+        cmd.extend(["-o", str(part_path), final_url])
+
+        proc = subprocess.Popen(
+            cmd,
+            env=clean_env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        try:
+            while proc.poll() is None:
+                if cancel_event is not None and cancel_event.is_set():
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                    raise RuntimeError("Download paused — click Download Suggested Bundle anytime to resume.")
+                if progress_cb and part_path.exists():
+                    cur_sz = part_path.stat().st_size
+                    progress_cb(cur_sz, max(size_bytes, cur_sz))
+                time.sleep(0.25)
+            _, stderr_bytes = proc.communicate(timeout=5)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+        if proc.returncode == 0:
+            if progress_cb and part_path.exists():
+                cur_sz = part_path.stat().st_size
+                progress_cb(cur_sz, max(size_bytes, cur_sz))
+            return
+        # curl exit 33 = HTTP Range error (e.g. stale .part); wipe and retry from 0 once
+        if proc.returncode == 33 and attempt == 0 and part_path.exists():
+            part_path.unlink(missing_ok=True)
+            continue
+        err_msg = (stderr_bytes or b"").decode("utf-8", errors="replace").strip()
+        raise urllib.error.URLError(err_msg or f"Download failed (curl exit {proc.returncode})")
+
+
 def _download_verified_file_resumable(
     url: str,
     dest_dir: Path,
@@ -539,9 +731,12 @@ def _download_verified_file_resumable(
     req = urllib.request.Request(url, headers=headers)
     handlers: List[urllib.request.BaseHandler] = [urllib.request.ProxyHandler({})]
     if not allow_insecure_override:
+        handlers.append(urllib.request.HTTPSHandler(context=_build_verified_ssl_context()))
         handlers.append(_SafeDownloadRedirectHandler())
     opener = urllib.request.build_opener(*handlers)
 
+    used_os_curl = False
+    resp_ctx = None
     try:
         resp_ctx = opener.open(req, timeout=timeout)
     except urllib.error.HTTPError as http_err:
@@ -553,28 +748,41 @@ def _download_verified_file_resumable(
             existing = 0
         else:
             raise
-
-    with resp_ctx as resp:
-        status = getattr(resp, "status", 200)
-        if existing > 0 and status == 206:
-            mode = "ab"
-            done = existing
+    except Exception as open_exc:
+        if not allow_insecure_override and _is_ssl_cert_verify_error(open_exc) and _find_os_curl_binary():
+            _download_via_os_curl_resumable(
+                url,
+                part_path,
+                size_bytes,
+                progress_cb=progress_cb,
+                cancel_event=cancel_event,
+            )
+            used_os_curl = True
         else:
-            mode = "wb"
-            done = 0
-        cl = int(resp.headers.get("Content-Length") or "0")
-        total = max(size_bytes, done + cl) if (cl > 0 or size_bytes > 0) else 0
-        with part_path.open(mode) as out:
-            while True:
-                if cancel_event is not None and cancel_event.is_set():
-                    raise RuntimeError("Download paused — click Turn On again anytime to resume where it left off.")
-                chunk = resp.read(1024 * 1024)
-                if not chunk:
-                    break
-                out.write(chunk)
-                done += len(chunk)
-                if progress_cb:
-                    progress_cb(done, total)
+            raise
+
+    if not used_os_curl and resp_ctx is not None:
+        with resp_ctx as resp:
+            status = getattr(resp, "status", 200)
+            if existing > 0 and status == 206:
+                mode = "ab"
+                done = existing
+            else:
+                mode = "wb"
+                done = 0
+            cl = int(resp.headers.get("Content-Length") or "0")
+            total = max(size_bytes, done + cl) if (cl > 0 or size_bytes > 0) else 0
+            with part_path.open(mode) as out:
+                while True:
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise RuntimeError("Download paused — click Turn On again anytime to resume where it left off.")
+                    chunk = resp.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    done += len(chunk)
+                    if progress_cb:
+                        progress_cb(done, total)
 
     actual = _sha256_file(part_path).lower()
     if actual != expected_sha256.lower():
@@ -1023,9 +1231,10 @@ class LocalAIRuntimeManager:
                 self._bytes_total = eng_spec.size_bytes
                 self._message = f"Offline AI engine installed and verified ({out_bin.name})."
         except Exception as exc:
+            friendly = _friendly_download_error(exc)
             with self._lock:
-                self._state = "stopped" if "paused" in str(exc).lower() else "error"
-                self._message = str(exc)
+                self._state = "stopped" if "paused" in friendly.lower() else "error"
+                self._message = friendly
 
     def _run_enable_worker(
         self,
@@ -1149,9 +1358,10 @@ class LocalAIRuntimeManager:
                 time.sleep(0.35)
             raise TimeoutError("Offline AI engine took too long to finish loading.")
         except Exception as exc:
+            friendly = _friendly_download_error(exc)
             with self._lock:
-                self._state = "stopped" if "paused" in str(exc).lower() else "error"
-                self._message = str(exc)
+                self._state = "stopped" if "paused" in friendly.lower() else "error"
+                self._message = friendly
 
     def cancel_download(self) -> Dict[str, object]:
         """Pause/cancel an active download while preserving `.part` bytes for instant resume."""

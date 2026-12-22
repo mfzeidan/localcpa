@@ -31,10 +31,10 @@ if [[ "$SKIP_BUILD" != "1" ]]; then
     echo "Creating isolated Python 3.12 build venv at $BUILD_VENV..."
     if command -v uv >/dev/null 2>&1; then
       uv venv "$BUILD_VENV" --python 3.12
-      uv pip install --python "$BUILD_VENV/bin/python" pyinstaller "pywebview>=5.0" "pdfplumber>=0.11.0"
+      uv pip install --python "$BUILD_VENV/bin/python" pyinstaller "pywebview>=5.0" "pdfplumber>=0.11.0" certifi
     else
       python3 -m venv "$BUILD_VENV"
-      "$BUILD_VENV/bin/python" -m pip install --upgrade pip pyinstaller "pywebview>=5.0" "pdfplumber>=0.11.0"
+      "$BUILD_VENV/bin/python" -m pip install --upgrade pip pyinstaller "pywebview>=5.0" "pdfplumber>=0.11.0" certifi
     fi
   fi
   PYTHON_BIN="$BUILD_VENV/bin/python" bash packaging/build_macos.sh

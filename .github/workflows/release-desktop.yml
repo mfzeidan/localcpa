@@ -71,7 +71,7 @@ jobs:
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          python -m pip install --upgrade pip pyinstaller "pywebview>=5.0"
+          python -m pip install --upgrade pip pyinstaller "pywebview>=5.0" certifi
           if ("${{ inputs.bundle_pdf_intake }}" -ne "false") {
             python -m pip install "pdfplumber>=0.11.0"
           }
@@ -185,7 +185,7 @@ jobs:
 
       - name: Install build-only dependencies (PyInstaller + pywebview + optional MIT pdfplumber)
         run: |
-          python3 -m pip install --upgrade pip pyinstaller "pywebview>=5.0"
+          python3 -m pip install --upgrade pip pyinstaller "pywebview>=5.0" certifi
           if [[ "${{ inputs.bundle_pdf_intake }}" != "false" ]]; then
             if [[ "${{ matrix.arch }}" == "x86_64" ]]; then
               # cryptography>=49 dropped prebuilt macOS x86_64/universal2 wheels on PyPI;

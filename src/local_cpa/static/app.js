@@ -1934,23 +1934,37 @@
 
   function applyLocalAiAvailability(ready) {
     const isReady = Boolean(ready);
+    const hasVoice = Boolean(STATE.voiceReady);
     STATE.llmReady = isReady;
     const hint = $("ag-ask-offline-hint");
     if (hint) hint.classList.toggle("hidden", isReady);
     const agCallout = $("agent-ai-callout");
     if (agCallout) {
-      agCallout.classList.toggle("hidden", isReady || Boolean(STATE.aiCalloutDismissed));
+      agCallout.classList.toggle("hidden", isReady || hasVoice || Boolean(STATE.aiCalloutDismissed));
     }
     const emptyBadge = $("empty-ai-badge");
     const emptyBtn = $("empty-btn-open-ai");
     if (emptyBadge) {
       emptyBadge.className = "paper-pill ok";
-      emptyBadge.textContent = isReady ? "Active · 100% Offline" : "100% On This PC · IRC § 7216 Safe";
+      emptyBadge.textContent = (isReady || hasVoice) ? "Active · 100% Offline" : "100% On This PC · IRC § 7216 Safe";
     }
     if (emptyBtn) {
-      emptyBtn.textContent = isReady ? "Manage Local Bundle" : "Scan My PC & Get Bundle";
+      emptyBtn.textContent = (isReady || hasVoice) ? "Manage Local Bundle" : "Scan My PC & Get Bundle";
     }
-    ["ag-ask-send", "ag-ask-input", "ag-btn-ai-classify"].forEach((id) => {
+    const pill = $("pill-ai-status");
+    if (pill && !isReady && hasVoice) {
+      pill.className = "pill pill-ok pill-btn";
+      pill.textContent = "Offline Voice: Ready";
+      pill.title = "Offline Voice Notes active — click to manage or add Offline Accounting Q&A / Claude / Grok";
+    }
+    const askInp = $("ag-ask-input");
+    if (askInp) {
+      askInp.disabled = !(isReady || hasVoice);
+      askInp.placeholder = (!isReady && hasVoice)
+        ? "Speak or upload a voice memo above to transcribe an editable draft..."
+        : "Ask about profit, 1099s, or flagged transactions...";
+    }
+    ["ag-ask-send", "ag-btn-ai-classify"].forEach((id) => {
       const el = $(id);
       if (el) el.disabled = !isReady;
     });
@@ -4212,10 +4226,14 @@
   }
 
   function _syncVoiceBarsVisibility(isReady) {
+    const prev = Boolean(STATE.voiceReady);
     STATE.voiceReady = Boolean(isReady);
     document.querySelectorAll("[data-voice-bar]").forEach((bar) => {
       bar.classList.toggle("hidden", !STATE.voiceReady);
     });
+    if (prev !== STATE.voiceReady) {
+      applyLocalAiAvailability(Boolean(STATE.llmReady));
+    }
   }
 
   function _renderVoiceSetupState(vst) {
@@ -4269,6 +4287,7 @@
 
   let _lastLocalAiSnapshot = null;
   let _bundleDefaultsInitialized = false;
+  let _pendingChainedVoiceInstall = null;
 
   function _describeScannedMachine(hw) {
     if (!hw) return "Local computer detected";
@@ -4296,12 +4315,17 @@
     const voiceSel = $("setup-voice-model-select");
     if (!btnEnable) return;
 
-    const busy =
-      st.state === "downloading" ||
-      st.state === "starting" ||
-      Boolean(st.voice && st.voice.state === "downloading");
-    if (busy) {
+    const llmBusy = st.state === "downloading" || st.state === "starting";
+    const voiceBusy = Boolean(st.voice && st.voice.state === "downloading");
+    if (llmBusy || voiceBusy) {
       btnEnable.disabled = true;
+      if (st.state === "starting") {
+        btnEnable.textContent = "Starting Offline AI...";
+      } else if (llmBusy) {
+        btnEnable.textContent = "Downloading Bundle... (" + Math.round(Number(st.percent || 0)) + "%)";
+      } else {
+        btnEnable.textContent = "Downloading Voice Notes... (" + Math.round(Number((st.voice && st.voice.percent) || 0)) + "%)";
+      }
       return;
     }
 
@@ -4489,8 +4513,21 @@
       const voiceDownloading = Boolean(st.voice && st.voice.state === "downloading");
       if (st.state === "downloading" || st.state === "starting" || voiceDownloading) {
         _localAiPollTimer = setTimeout(() => loadLocalAiStatus(), 1200);
-      } else if (st.state === "running") {
-        await detectLlms();
+      } else {
+        if (st.state === "running") {
+          await detectLlms();
+          if (_pendingChainedVoiceInstall && st.voice && !st.voice.ready) {
+            const chainReq = _pendingChainedVoiceInstall;
+            _pendingChainedVoiceInstall = null;
+            const vRes = await api("/api/setup/local-voice/install", chainReq);
+            _showVoiceSetupStatus("info", vRes.message || "Installing Offline Voice Notes...");
+            _localAiPollTimer = setTimeout(() => loadLocalAiStatus(), 1000);
+            return;
+          }
+        }
+        if (st.state === "error" || st.state === "stopped") {
+          _pendingChainedVoiceInstall = null;
+        }
       }
     } catch (err) {
       if (sumEl) sumEl.textContent = "Could not check offline AI status: " + err.message;
@@ -4505,8 +4542,21 @@
     const wantLlm = !chkLlm || chkLlm.checked;
     const wantVoice = Boolean(chkVoice && chkVoice.checked);
 
+    const aiStatEl = $("setup-local-ai-status");
+    const vStatEl = $("setup-voice-status");
+    if (aiStatEl && !wantLlm) aiStatEl.classList.add("hidden");
+    if (vStatEl && !wantVoice) vStatEl.classList.add("hidden");
+    _pendingChainedVoiceInstall = null;
+
     try {
+      const selEl = $("setup-voice-model-select");
+      const voiceId = selEl ? selEl.value : "voice_cohere_nano_apache";
+      const voiceNeedsInstall = wantVoice && !(_lastLocalAiSnapshot && _lastLocalAiSnapshot.voice && _lastLocalAiSnapshot.voice.ready);
+
       if (wantLlm) {
+        if (voiceNeedsInstall) {
+          _pendingChainedVoiceInstall = { voice_id: voiceId, consent_download: consent };
+        }
         const modelSel = $("setup-local-ai-model-select");
         const payload = { consent_download: consent };
         if (modelSel && modelSel.value) {
@@ -4518,10 +4568,7 @@
         }
         const res = await api("/api/setup/local-ai/enable", payload);
         _showLocalAiStatus("info", res.message || "Installing Private Offline AI...");
-      }
-      if (wantVoice && (!(_lastLocalAiSnapshot && _lastLocalAiSnapshot.voice && _lastLocalAiSnapshot.voice.ready))) {
-        const selEl = $("setup-voice-model-select");
-        const voiceId = selEl ? selEl.value : "voice_cohere_nano_apache";
+      } else if (voiceNeedsInstall) {
         const vRes = await api("/api/setup/local-voice/install", {
           voice_id: voiceId,
           consent_download: consent,
@@ -4530,7 +4577,12 @@
       }
       await loadLocalAiStatus();
     } catch (err) {
-      _showLocalAiStatus("warn", err.message);
+      _pendingChainedVoiceInstall = null;
+      if (wantLlm) {
+        _showLocalAiStatus("warn", err.message);
+      } else {
+        _showVoiceSetupStatus("warn", err.message);
+      }
     }
   }
 
@@ -4681,7 +4733,8 @@
       }
       if (box) {
         const cur = String(box.value || "").trim();
-        box.value = cur ? (cur + "\n" + heard) : heard;
+        const sep = box.tagName === "INPUT" ? " " : "\n";
+        box.value = cur ? (cur + sep + heard) : heard;
         box.focus();
       }
       if (revEl) {
