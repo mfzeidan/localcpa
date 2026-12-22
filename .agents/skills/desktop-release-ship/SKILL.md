@@ -65,7 +65,7 @@ Release notes **MUST** start with this plain-English download block (filled in w
 | Mac with Apple chip (M1+) | `LocalCPA-X.Y.Z-macos-arm64.dmg` |
 | Mac with Intel processor | `LocalCPA-X.Y.Z-macos-x86_64.dmg` |
 
-Ignore "Source code" and `portable.zip` (IT admins only). First launch shows a security warning because the app isn't code-signed yet — click-through steps: https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch
+Ignore "Source code" and `portable.zip` (IT admins only). First launch shows a security warning because the app isn't code-signed yet — click-through steps: https://github.com/mozap01/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch
 ```
 
 Create the GitHub Release (which triggers both `Publish to PyPI & MCP Registry` and `Build Desktop Installers`):

@@ -1,12 +1,12 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.mfzeidan/localcpa",
+  "name": "io.github.mozap01/localcpa",
   "title": "LocalCPA",
   "description": "100% local bookkeeping, CPA accounting, tax, Excel audit & GAAP/GASB ledger MCP server (73 tools).",
   "version": "0.5.8",
-  "websiteUrl": "https://github.com/mfzeidan/localcpa",
+  "websiteUrl": "https://github.com/mozap01/localcpa",
   "repository": {
-    "url": "https://github.com/mfzeidan/localcpa",
+    "url": "https://github.com/mozap01/localcpa",
     "source": "github"
   },
   "packages": [

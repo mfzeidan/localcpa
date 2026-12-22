@@ -69,10 +69,10 @@ localcpa smb packet --slug <slug> --tax-year 2026
 ## Install This Skill & MCP Server (Claude Code / Cursor / Codex / OpenClaw)
 ```bash
 # Install all LocalCPA agent skills via skills.sh:
-npx skills add mfzeidan/localcpa
+npx skills add mozap01/localcpa
 
 # Or install the Claude Code plugin (73-tool stdio MCP server + skills; requires uv):
-/plugin marketplace add mfzeidan/localcpa
+/plugin marketplace add mozap01/localcpa
 /plugin install localcpa@localcpa
 
 # Or run the 73-tool stdio MCP server directly (zero clone, zero pip dependencies):

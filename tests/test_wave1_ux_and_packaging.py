@@ -60,7 +60,7 @@ class TestWave1UXAndPackaging(unittest.TestCase):
             self.assertIn("Programming Language :: Python :: 3.14", classifiers)
             self.assertEqual(project["dependencies"], [])
             self.assertEqual(
-                project["urls"]["Repository"], "https://github.com/mfzeidan/localcpa"
+                project["urls"]["Repository"], "https://github.com/mozap01/localcpa"
             )
         else:  # pragma: no cover
             self.assertIn('"Programming Language :: Python :: 3.13"', pyproject_text)
@@ -79,7 +79,7 @@ class TestWave1UXAndPackaging(unittest.TestCase):
             re.search(r"What It's Not", readme, re.IGNORECASE),
             "README.md missing 'What it's not' section.",
         )
-        self.assertIn("https://github.com/mfzeidan/localcpa", readme)
+        self.assertIn("https://github.com/mozap01/localcpa", readme)
         self.assertIn("local-cpa", readme)
         self.assertIn("needs_review", readme)
         self.assertIn("ask_client", readme)

@@ -15,8 +15,8 @@ from pathlib import Path
 from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-REL = "https://github.com/mfzeidan/localcpa/releases/latest"
-TROUBLE = "https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch"
+REL = "https://github.com/mozap01/localcpa/releases/latest"
+TROUBLE = "https://github.com/mozap01/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch"
 
 
 def _read(rel: str) -> str:
@@ -213,7 +213,7 @@ class TestLinksResolve(unittest.TestCase):
                         self.assertIn(url[1:], _slugs_for(f), f"README.md dead anchor {url}")
                     continue
                 m = re.match(
-                    r"^https://github\.com/mfzeidan/localcpa/(?:blob|tree)/main/([^#?]+)(?:#(.+))?$",
+                    r"^https://github\.com/mozap01/localcpa/(?:blob|tree)/main/([^#?]+)(?:#(.+))?$",
                     url,
                 )
                 if m:
@@ -287,10 +287,10 @@ class TestPluginSyntax(unittest.TestCase):
     def test_claude_code_plugin_install_syntax(self) -> None:
         files = [REPO_ROOT / "README.md", REPO_ROOT / "llms.txt"] + sorted((REPO_ROOT / "skills").glob("*/SKILL.md"))
         for f in files:
-            self.assertNotIn("--marketplace mfzeidan/localcpa", f.read_text(encoding="utf-8"), f.name)
+            self.assertNotIn("--marketplace mozap01/localcpa", f.read_text(encoding="utf-8"), f.name)
 
         readme = _read("README.md")
-        self.assertIn("/plugin marketplace add mfzeidan/localcpa", readme)
+        self.assertIn("/plugin marketplace add mozap01/localcpa", readme)
         self.assertIn("/plugin install localcpa@localcpa", readme)
 
         mp = json.loads(_read(".claude-plugin/marketplace.json"))

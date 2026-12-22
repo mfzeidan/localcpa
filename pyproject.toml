@@ -65,12 +65,12 @@ local-cpa = "local_cpa.cli:main"
 local-cpa-mcp = "local_cpa.mcp_server:main"
 
 [project.urls]
-Homepage = "https://github.com/mfzeidan/localcpa"
-"Download (Windows & Mac)" = "https://github.com/mfzeidan/localcpa/releases/latest"
-Documentation = "https://github.com/mfzeidan/localcpa/blob/main/README.md"
-Repository = "https://github.com/mfzeidan/localcpa"
-Issues = "https://github.com/mfzeidan/localcpa/issues"
-Discussions = "https://github.com/mfzeidan/localcpa/discussions"
+Homepage = "https://github.com/mozap01/localcpa"
+"Download (Windows & Mac)" = "https://github.com/mozap01/localcpa/releases/latest"
+Documentation = "https://github.com/mozap01/localcpa/blob/main/README.md"
+Repository = "https://github.com/mozap01/localcpa"
+Issues = "https://github.com/mozap01/localcpa/issues"
+Discussions = "https://github.com/mozap01/localcpa/discussions"
 
 [tool.setuptools.packages.find]
 where = ["src"]

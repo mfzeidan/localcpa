@@ -64,10 +64,10 @@ Use this skill whenever the user needs to tie out bank or credit-card CSV/PDF st
 
 ```bash
 # Install LocalCPA agent skills via skills.sh:
-npx skills add mfzeidan/localcpa
+npx skills add mozap01/localcpa
 
 # Or install the Claude Code plugin (73-tool stdio MCP server + skills; requires uv):
-/plugin marketplace add mfzeidan/localcpa
+/plugin marketplace add mozap01/localcpa
 /plugin install localcpa@localcpa
 
 # Run stdio MCP server directly:
