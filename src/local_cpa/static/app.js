@@ -25,6 +25,8 @@
     lastReconCheck: null,
     selectedCsvFile: null,
     onboardingDismissed: false,
+    aiCalloutDismissed: false,
+    llmReady: false,
     llmEndpoints: [],
     detectedModels: [],
   };
@@ -1874,8 +1876,30 @@
 
   // ==================== TAB 6: ASK (READ-ONLY) ====================
 
+  function friendlyModelLabel(rawModel) {
+    const s = String(rawModel || "").trim();
+    if (!s) return "LocalCPA Assistant";
+    const low = s.toLowerCase();
+    if (low.includes("localcpa") || low.startsWith("tier1") || low.startsWith("tier2")) {
+      if (low.includes("14b") || low.includes("35b") || low.includes("tier2") || low.includes("pro")) {
+        return "LocalCPA Pro";
+      }
+      return "LocalCPA Assistant";
+    }
+    // Strip Hugging Face prefix, quantization suffixes, and .gguf extensions for third-party models
+    let clean = s.replace(/^hf\.co\/[^/]+\//i, "").replace(/\.gguf$/i, "");
+    clean = clean.split(":")[0].replace(/-(ud|q4|q5|q6|q8|iq4|mxfp4|gptq|seqgptq|intragptq|gguf).*$/i, "");
+    if (clean.length > 26) clean = clean.slice(0, 24) + "…";
+    return clean || "Offline Assistant";
+  }
+
   function pickPreferredModel(models) {
     if (!models || !models.length) return "";
+    const localCpaMatch = models.find((m) => {
+      const low = String(m || "").toLowerCase();
+      return low === "localcpa" || low === "localcpa-pro" || low.includes("localcpa");
+    });
+    if (localCpaMatch) return localCpaMatch;
     const preferredOrder = ["qwen3:8b", "qwen3:4b", "qwen3:14b", "qwen3", "llama3.1:8b", "llama3:8b"];
     for (const pref of preferredOrder) {
       const exact = models.find((m) => String(m).toLowerCase() === pref);
@@ -1909,14 +1933,29 @@
   }
 
   function applyLocalAiAvailability(ready) {
+    const isReady = Boolean(ready);
+    STATE.llmReady = isReady;
     const hint = $("ag-ask-offline-hint");
-    if (hint) hint.classList.toggle("hidden", Boolean(ready));
+    if (hint) hint.classList.toggle("hidden", isReady);
+    const agCallout = $("agent-ai-callout");
+    if (agCallout) {
+      agCallout.classList.toggle("hidden", isReady || Boolean(STATE.aiCalloutDismissed));
+    }
+    const emptyBadge = $("empty-ai-badge");
+    const emptyBtn = $("empty-btn-open-ai");
+    if (emptyBadge) {
+      emptyBadge.className = isReady ? "paper-pill ok" : "paper-pill info";
+      emptyBadge.textContent = isReady ? "Active · 100% Offline" : "Optional · 100% Offline";
+    }
+    if (emptyBtn) {
+      emptyBtn.textContent = isReady ? "Manage Offline AI & Voice" : "Set Up Offline AI & Voice";
+    }
     ["ag-ask-send", "ag-ask-input", "ag-btn-ai-classify"].forEach((id) => {
       const el = $(id);
-      if (el) el.disabled = !ready;
+      if (el) el.disabled = !isReady;
     });
     document.querySelectorAll(".ag-chip").forEach((chip) => {
-      chip.disabled = !ready;
+      chip.disabled = !isReady;
     });
   }
 
@@ -1956,28 +1995,29 @@
         if (bestModel) {
           $("llm-model").value = bestModel;
           $("classify-llm-model").value = bestModel;
-          const modelPreview = allModels.slice(0, 4).join(", ") + (allModels.length > 4 ? " +" + (allModels.length - 4) + " more" : "");
+          const niceLabel = friendlyModelLabel(bestModel);
           el.innerHTML =
-            '<span class="badge-ok">LOCAL AI READY: ' + esc(epWithModels.name) + " · " + esc(bestModel) + "</span> " +
-            '<span class="hint">Detected models: ' + esc(modelPreview) + "</span>";
-          pill.className = "pill pill-ok";
-          pill.textContent = "Local AI Ready: " + bestModel;
+            '<span class="badge-ok">OFFLINE AI READY · ' + esc(niceLabel) + "</span> " +
+            '<span class="hint">Running privately on this computer (zero uploads).</span>';
+          pill.className = "pill pill-ok pill-btn";
+          pill.textContent = "Offline AI: Ready";
+          pill.title = niceLabel + " (" + bestModel + ") — click to manage Offline AI & Voice Notes";
           renderOnboardingBar("ready");
           applyLocalAiAvailability(true);
         } else {
           const names = endpoints.map((e) => e.name).join(", ");
           el.innerHTML =
             '<span class="badge-warn">ONLINE (0 MODELS): ' + esc(names) + "</span> " +
-            '<span class="hint">Pull a small local model via <code>ollama pull qwen3:8b</code> or <code>ollama pull qwen3:4b</code>.</span>';
-          pill.className = "pill pill-warn";
-          pill.textContent = "Local AI: Pull Model";
+            '<span class="hint">Click Setup &amp; Connections above to finish 1-click Offline AI setup.</span>';
+          pill.className = "pill pill-ai-cta pill-btn";
+          pill.textContent = "+ Finish Offline AI Setup";
           renderOnboardingBar("ollama_no_models");
           applyLocalAiAvailability(false);
         }
       } else {
         el.textContent = "No local LLM detected on localhost yet (Exact Math Mode works 100% without an LLM).";
-        pill.className = "pill pill-neutral";
-        pill.textContent = "Exact Math Mode (No AI Needed)";
+        pill.className = "pill pill-ai-cta pill-btn";
+        pill.textContent = "+ Turn On Offline AI (1-Click)";
         renderOnboardingBar("offline");
         applyLocalAiAvailability(false);
       }
@@ -3911,13 +3951,32 @@
       });
     });
 
-    // Setup & Connections Modal (Plain-English CPA Health Check + 1-Click Claude Setup)
+    // Setup & Connections Modal (Plain-English CPA Health Check + 1-Click Offline AI / Voice / Claude)
+    async function openSetupModal(focusOfflineAi) {
+      const m = $("modal-setup");
+      if (m) m.classList.remove("hidden");
+      const aiCard = $("setup-offline-ai-card");
+      if (aiCard) {
+        aiCard.classList.toggle("setup-card-highlight", Boolean(focusOfflineAi));
+        if (focusOfflineAi) {
+          aiCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
+      await loadSetupDoctor();
+    }
     const btnOpenSetup = $("btn-open-setup");
     if (btnOpenSetup) {
-      btnOpenSetup.addEventListener("click", async () => {
-        const m = $("modal-setup");
-        if (m) m.classList.remove("hidden");
-        await loadSetupDoctor();
+      btnOpenSetup.addEventListener("click", () => openSetupModal(false));
+    }
+    document.querySelectorAll("[data-open-offline-ai]").forEach((btn) => {
+      btn.addEventListener("click", () => openSetupModal(true));
+    });
+    const btnDismissAiCallout = $("ag-callout-btn-dismiss");
+    if (btnDismissAiCallout) {
+      btnDismissAiCallout.addEventListener("click", () => {
+        STATE.aiCalloutDismissed = true;
+        const bar = $("agent-ai-callout");
+        if (bar) bar.classList.add("hidden");
       });
     }
     const btnSetupRefresh = $("btn-setup-refresh");
@@ -3936,10 +3995,27 @@
     if (btnLocalAiEnable) {
       btnLocalAiEnable.addEventListener("click", () => enableLocalAi());
     }
+    const btnLocalAiCancel = $("btn-setup-local-ai-cancel");
+    if (btnLocalAiCancel) {
+      btnLocalAiCancel.addEventListener("click", () => cancelLocalAiDownload());
+    }
     const btnLocalAiStop = $("btn-setup-local-ai-stop");
     if (btnLocalAiStop) {
       btnLocalAiStop.addEventListener("click", () => stopLocalAi());
     }
+    const btnVoiceInstall = $("btn-setup-voice-install");
+    if (btnVoiceInstall) {
+      btnVoiceInstall.addEventListener("click", () => installLocalVoice());
+    }
+    const btnVoiceCancel = $("btn-setup-voice-cancel");
+    if (btnVoiceCancel) {
+      btnVoiceCancel.addEventListener("click", () => cancelLocalVoiceDownload());
+    }
+    const btnVoiceRemove = $("btn-setup-voice-remove");
+    if (btnVoiceRemove) {
+      btnVoiceRemove.addEventListener("click", () => removeLocalVoice());
+    }
+    bindVoiceDraftControls();
     const btnCopyDiag = $("btn-setup-copy-diag");
     if (btnCopyDiag) {
       btnCopyDiag.addEventListener("click", async () => {
@@ -4082,34 +4158,154 @@
     el.classList.remove("hidden");
   }
 
+  function _showVoiceSetupStatus(kind, msg) {
+    const el = $("setup-voice-status");
+    if (!el) return;
+    const cls =
+      kind === "err" ? "banner-err"
+      : kind === "warn" ? "banner-warn"
+      : kind === "info" ? "banner-info"
+      : "banner-ok";
+    el.className = "mt-10 banner " + cls;
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
+  function _syncVoiceBarsVisibility(isReady) {
+    STATE.voiceReady = Boolean(isReady);
+    document.querySelectorAll("[data-voice-bar]").forEach((bar) => {
+      bar.classList.toggle("hidden", !STATE.voiceReady);
+    });
+  }
+
+  function _renderVoiceSetupState(vst) {
+    if (!vst) return;
+    _syncVoiceBarsVisibility(Boolean(vst.ready));
+    const badge = $("setup-voice-badge");
+    const details = $("setup-voice-details");
+    const btnInst = $("btn-setup-voice-install");
+    const btnCanc = $("btn-setup-voice-cancel");
+    const btnRem = $("btn-setup-voice-remove");
+    const progWrap = $("setup-voice-progress-wrap");
+    const progEl = $("setup-voice-progress");
+    const selEl = $("setup-voice-model-select");
+
+    if (badge) {
+      if (vst.ready) {
+        badge.textContent = "Ready · 100% Offline";
+        badge.className = "badge-ok";
+      } else if (vst.state === "downloading") {
+        badge.textContent = "Downloading (" + Math.round(Number(vst.percent || 0)) + "%)";
+        badge.className = "badge-warn";
+      } else {
+        badge.textContent = "Off · ~" + Math.round(Number(vst.total_download_mb || 322)) + " MB";
+        badge.className = "badge-info";
+      }
+    }
+    if (details && (vst.ready || vst.state === "downloading")) {
+      details.open = true;
+    }
+    if (selEl && vst.active_voice_id && vst.state !== "downloading") {
+      selEl.value = vst.active_voice_id;
+    }
+    if (btnInst) {
+      btnInst.disabled = vst.state === "downloading";
+      btnInst.textContent = vst.ready ? "Offline Voice Notes Ready" : "Install Offline Voice Notes";
+    }
+    if (btnCanc) {
+      btnCanc.classList.toggle("hidden", vst.state !== "downloading");
+    }
+    if (btnRem) {
+      const hasFiles = Boolean(vst.ready || (vst.installed_models && vst.installed_models.length > 0) || vst.engine_installed);
+      btnRem.classList.toggle("hidden", !hasFiles || vst.state === "downloading");
+    }
+    if (progWrap && progEl) {
+      const active = vst.state === "downloading";
+      progWrap.classList.toggle("hidden", !active);
+      progEl.value = Math.max(0, Math.min(100, Number(vst.percent || 0)));
+    }
+    if (vst.message) {
+      const kind = vst.state === "error" ? "err" : vst.ready ? "ok" : "info";
+      _showVoiceSetupStatus(kind, vst.message);
+    }
+  }
+
   async function loadLocalAiStatus() {
     const sumEl = $("setup-local-ai-summary");
     const progWrap = $("setup-local-ai-progress-wrap");
     const progEl = $("setup-local-ai-progress");
     const btnEnable = $("btn-setup-local-ai-enable");
+    const btnCancel = $("btn-setup-local-ai-cancel");
     const btnStop = $("btn-setup-local-ai-stop");
-    if (!sumEl) return;
+    const modelRow = $("setup-local-ai-model-row");
+    const modelSel = $("setup-local-ai-model-select");
     try {
       const st = await api("/api/setup/local-ai");
+      if (st.voice) {
+        _renderVoiceSetupState(st.voice);
+      }
+      if (!sumEl) return;
       const rec = st.recommended_tier || {};
-      const engNote = st.engine_installed
-        ? "Built-in engine ready."
-        : "Note: built-in AI engine is not included in this build yet — downloading still saves and checks the model for later use.";
+      let engNote = "";
+      if (st.engine_installed) {
+        engNote = "Built-in offline engine ready.";
+      } else if (st.engine_auto_install_available) {
+        engNote = "One-click setup automatically includes the private engine (~" + Math.max(15, Math.round(Number(st.engine_download_mb || 20))) + " MB).";
+      } else {
+        engNote = "Install llama-server on this platform to run local GGUF models.";
+      }
       sumEl.textContent =
         "Recommended: " + (rec.display_name || "Built-In Exact Math") + " — " +
         (st.reason_plain_english || "") + " " + engNote;
+
+      // Populate model selector with curated tiers + any local .gguf files staged in ~/.local-cpa/models
+      const installed = Array.isArray(st.installed_models) ? st.installed_models : [];
+      const tiers = Array.isArray(st.tiers) ? st.tiers.filter((t) => t.tier_id !== "tier0_deterministic") : [];
+      const knownFiles = new Set(tiers.map((t) => t.filename));
+      const customFiles = installed.filter((m) => m.filename && !knownFiles.has(m.filename));
+      if (modelRow && modelSel) {
+        const prevVal = modelSel.value;
+        modelSel.innerHTML = "";
+        tiers.forEach((t) => {
+          const opt = document.createElement("option");
+          opt.value = "tier:" + t.tier_id;
+          const dlTag = t.already_downloaded ? " · Downloaded" : " · ~" + t.approx_size_gb + " GB";
+          const recTag = t.tier_id === rec.tier_id ? " (Recommended)" : "";
+          opt.textContent = t.display_name + dlTag + recTag;
+          modelSel.appendChild(opt);
+        });
+        customFiles.forEach((m) => {
+          const opt = document.createElement("option");
+          opt.value = "file:" + m.filename;
+          opt.textContent = "Local Model: " + m.filename + " (" + m.size_gb + " GB · Ready on disk)";
+          modelSel.appendChild(opt);
+        });
+        if (prevVal && Array.from(modelSel.options).some((o) => o.value === prevVal)) {
+          modelSel.value = prevVal;
+        } else if (customFiles.length > 0 && rec.tier_id === "tier0_deterministic") {
+          modelSel.value = "file:" + customFiles[0].filename;
+        } else if (rec.tier_id && rec.tier_id !== "tier0_deterministic") {
+          modelSel.value = "tier:" + rec.tier_id;
+        }
+        modelRow.classList.toggle("hidden", customFiles.length === 0 && rec.tier_id === "tier0_deterministic");
+      }
+
+      const canEnableAny = rec.tier_id !== "tier0_deterministic" || customFiles.length > 0;
       if (btnEnable) {
-        if (rec.tier_id === "tier0_deterministic") {
+        if (!canEnableAny) {
           btnEnable.classList.add("hidden");
         } else {
           btnEnable.classList.remove("hidden");
           btnEnable.disabled = st.state === "downloading" || st.state === "starting" || st.state === "running";
-          btnEnable.textContent = rec.already_downloaded ? "Start Private Offline AI" : "Turn On Private Offline AI";
+          const readyLocal = (rec.already_downloaded && st.engine_installed) || (customFiles.length > 0 && st.engine_installed);
+          btnEnable.textContent = readyLocal ? "Start Private Offline AI" : "Turn On Private Offline AI";
         }
       }
+      if (btnCancel) {
+        btnCancel.classList.toggle("hidden", st.state !== "downloading");
+      }
       if (btnStop) {
-        btnStop.classList.toggle("hidden", st.state !== "running" && st.state !== "downloading" && st.state !== "starting");
-        btnStop.textContent = st.state === "downloading" ? "Cancel Download" : "Turn Off Offline AI";
+        btnStop.classList.toggle("hidden", st.state !== "running" && st.state !== "starting");
       }
       if (progWrap && progEl) {
         const active = st.state === "downloading" || st.state === "starting";
@@ -4124,25 +4320,45 @@
         clearTimeout(_localAiPollTimer);
         _localAiPollTimer = null;
       }
-      if (st.state === "downloading" || st.state === "starting") {
-        _localAiPollTimer = setTimeout(() => loadLocalAiStatus(), 1500);
+      const voiceDownloading = Boolean(st.voice && st.voice.state === "downloading");
+      if (st.state === "downloading" || st.state === "starting" || voiceDownloading) {
+        _localAiPollTimer = setTimeout(() => loadLocalAiStatus(), 1200);
       } else if (st.state === "running") {
         await detectLlms();
       }
     } catch (err) {
-      sumEl.textContent = "Could not check offline AI status: " + err.message;
+      if (sumEl) sumEl.textContent = "Could not check offline AI status: " + err.message;
     }
   }
 
   async function enableLocalAi() {
     const ackEl = $("setup-ack-local-download");
     const consent = Boolean(ackEl && ackEl.checked);
+    const modelSel = $("setup-local-ai-model-select");
+    const payload = { consent_download: consent };
+    if (modelSel && modelSel.value) {
+      if (modelSel.value.startsWith("file:")) {
+        payload.custom_filename = modelSel.value.slice(5);
+      } else if (modelSel.value.startsWith("tier:")) {
+        payload.tier_id = modelSel.value.slice(5);
+      }
+    }
     try {
-      const res = await api("/api/setup/local-ai/enable", { consent_download: consent });
+      const res = await api("/api/setup/local-ai/enable", payload);
       _showLocalAiStatus("info", res.message || "Starting Private Offline AI...");
       await loadLocalAiStatus();
     } catch (err) {
       _showLocalAiStatus("warn", err.message);
+    }
+  }
+
+  async function cancelLocalAiDownload() {
+    try {
+      const res = await api("/api/setup/local-ai/cancel", {});
+      _showLocalAiStatus("info", res.message || "Download paused.");
+      await loadLocalAiStatus();
+    } catch (err) {
+      _showLocalAiStatus("err", err.message);
     }
   }
 
@@ -4153,6 +4369,318 @@
       await loadLocalAiStatus();
     } catch (err) {
       _showLocalAiStatus("err", err.message);
+    }
+  }
+
+  async function installLocalVoice() {
+    const ackEl = $("setup-ack-local-download");
+    const consent = Boolean(ackEl && ackEl.checked);
+    const selEl = $("setup-voice-model-select");
+    const voiceId = selEl ? selEl.value : "voice_cohere_nano_apache";
+    try {
+      const res = await api("/api/setup/local-voice/install", {
+        voice_id: voiceId,
+        consent_download: consent,
+      });
+      _showVoiceSetupStatus("info", res.message || "Installing Offline Voice Notes...");
+      await loadLocalAiStatus();
+    } catch (err) {
+      _showVoiceSetupStatus("warn", err.message);
+    }
+  }
+
+  async function cancelLocalVoiceDownload() {
+    try {
+      const res = await api("/api/setup/local-voice/cancel", {});
+      _showVoiceSetupStatus("info", res.message || "Voice download paused.");
+      await loadLocalAiStatus();
+    } catch (err) {
+      _showVoiceSetupStatus("err", err.message);
+    }
+  }
+
+  async function removeLocalVoice() {
+    try {
+      const res = await api("/api/setup/local-voice/remove", {});
+      _showVoiceSetupStatus("info", res.message || "Offline Voice Notes removed.");
+      await loadLocalAiStatus();
+    } catch (err) {
+      _showVoiceSetupStatus("err", err.message);
+    }
+  }
+
+  // --- Offline Voice-to-Draft Recorder & Audio File Decoder (16 kHz Mono PCM16 WAV, Zero Auto-Post) ---
+  let _activeVoiceRec = null;
+  let _pendingVoiceUploadTarget = "";
+
+  function _encodeMonoFloat32ToWav16k(samplesFloat32, sampleRate) {
+    const numSamples = samplesFloat32.length;
+    const buffer = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, s) => {
+      for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+    };
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + numSamples * 2, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, numSamples * 2, true);
+    let offset = 44;
+    for (let i = 0; i < numSamples; i++) {
+      const s = Math.max(-1, Math.min(1, samplesFloat32[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      offset += 2;
+    }
+    return new Blob([buffer], { type: "audio/wav" });
+  }
+
+  function _downsampleFloat32(chunks, inRate, outRate) {
+    let totalLen = 0;
+    for (const c of chunks) totalLen += c.length;
+    if (totalLen === 0) return new Float32Array(0);
+    const merged = new Float32Array(totalLen);
+    let pos = 0;
+    for (const c of chunks) {
+      merged.set(c, pos);
+      pos += c.length;
+    }
+    if (inRate === outRate) return merged;
+    const ratio = inRate / outRate;
+    const outLen = Math.max(1, Math.round(totalLen / ratio));
+    const out = new Float32Array(outLen);
+    for (let i = 0; i < outLen; i++) {
+      const srcPos = i * ratio;
+      const idx = Math.floor(srcPos);
+      const frac = srcPos - idx;
+      const a = merged[Math.min(idx, totalLen - 1)];
+      const b = merged[Math.min(idx + 1, totalLen - 1)];
+      out[i] = a + (b - a) * frac;
+    }
+    return out;
+  }
+
+  async function _sendWavBlobForDraft(wavBlob, targetId) {
+    const revEl = $("voice-review-" + targetId);
+    const wrapSplit = targetId === "split-voice-note" ? $("split-voice-note-wrap") : null;
+    if (wrapSplit) wrapSplit.classList.remove("hidden");
+    if (revEl) {
+      revEl.className = "banner banner-info mb-10";
+      revEl.textContent = "Transcribing privately on your computer...";
+      revEl.classList.remove("hidden");
+    }
+    try {
+      const resp = await fetch("/api/voice/transcribe", {
+        method: "POST",
+        headers: {
+          "Content-Type": "audio/wav",
+          "X-LocalCPA-Token": SESSION_TOKEN,
+        },
+        body: wavBlob,
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || ("Voice transcription failed (HTTP " + resp.status + ")"));
+      }
+      const box = $(targetId);
+      const heard = String(data.text || "").trim();
+      if (!heard) {
+        throw new Error("We didn't catch any spoken words — try speaking a little closer to the microphone.");
+      }
+      if (box) {
+        const cur = String(box.value || "").trim();
+        box.value = cur ? (cur + "\n" + heard) : heard;
+        box.focus();
+      }
+      if (revEl) {
+        revEl.className = "banner banner-ok mb-10";
+        revEl.textContent = data.review_warning || "Draft inserted below — please double-check all numbers before submitting.";
+      }
+    } catch (err) {
+      if (revEl) {
+        revEl.className = "banner banner-warn mb-10";
+        revEl.textContent = err.message;
+      }
+    }
+  }
+
+  async function _stopActiveVoiceRecording(shouldTranscribe) {
+    const rec = _activeVoiceRec;
+    if (!rec) return;
+    _activeVoiceRec = null;
+    if (rec.timerId) clearInterval(rec.timerId);
+    try {
+      if (rec.processor) rec.processor.disconnect();
+      if (rec.source) rec.source.disconnect();
+    } catch (_e) { /* ignore */ }
+    try {
+      if (rec.stream) rec.stream.getTracks().forEach((t) => t.stop());
+    } catch (_e) { /* ignore */ }
+    try {
+      if (rec.audioCtx && rec.audioCtx.state !== "closed") await rec.audioCtx.close();
+    } catch (_e) { /* ignore */ }
+
+    if (rec.btn) {
+      rec.btn.classList.remove("recording");
+      rec.btn.textContent = rec.origLabel;
+    }
+    if (rec.liveEl) rec.liveEl.classList.add("hidden");
+
+    if (shouldTranscribe) {
+      const pcm16k = _downsampleFloat32(rec.chunks, rec.sampleRate, 16000);
+      if (pcm16k.length < 4000) {
+        const revEl = $("voice-review-" + rec.targetId);
+        if (revEl) {
+          revEl.className = "banner banner-warn mb-10";
+          revEl.textContent = "Recording was under 0.25 seconds — click Speak and talk clearly, then click Stop & Review.";
+          revEl.classList.remove("hidden");
+        }
+        return;
+      }
+      const wavBlob = _encodeMonoFloat32ToWav16k(pcm16k, 16000);
+      await _sendWavBlobForDraft(wavBlob, rec.targetId);
+    }
+  }
+
+  async function _toggleVoiceRecording(btn, targetId) {
+    if (_activeVoiceRec) {
+      const sameTarget = _activeVoiceRec.targetId === targetId;
+      await _stopActiveVoiceRecording(true);
+      if (sameTarget) return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      const revEl = $("voice-review-" + targetId);
+      if (revEl) {
+        revEl.className = "banner banner-warn mb-10";
+        revEl.textContent = "Microphone access is unavailable in this window — use 'Upload Audio Note' or system dictation.";
+        revEl.classList.remove("hidden");
+      }
+      return;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const audioCtx = new AudioCtx();
+      const source = audioCtx.createMediaStreamSource(stream);
+      const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+      const chunks = [];
+      const liveEl = document.querySelector('[data-voice-live="' + targetId + '"]');
+      const timerEl = document.querySelector('[data-voice-timer="' + targetId + '"]');
+      const meterEl = document.querySelector('[data-voice-meter="' + targetId + '"]');
+      const hearEl = document.querySelector('[data-voice-hear="' + targetId + '"]');
+
+      processor.onaudioprocess = (ev) => {
+        const ch0 = ev.inputBuffer.getChannelData(0);
+        chunks.push(new Float32Array(ch0));
+        let sumSq = 0;
+        for (let i = 0; i < ch0.length; i++) sumSq += ch0[i] * ch0[i];
+        const rms = Math.sqrt(sumSq / Math.max(1, ch0.length));
+        const lvl = Math.min(100, Math.round(rms * 450));
+        if (meterEl) meterEl.value = lvl;
+        if (hearEl) hearEl.textContent = lvl >= 6 ? "We hear you" : "Speak up slightly";
+      };
+      source.connect(processor);
+      processor.connect(audioCtx.destination);
+
+      const origLabel = btn.textContent;
+      btn.classList.add("recording");
+      btn.textContent = "Stop & Review";
+      if (liveEl) liveEl.classList.remove("hidden");
+      const startedAt = Date.now();
+      const timerId = setInterval(() => {
+        const sec = Math.min(60, Math.floor((Date.now() - startedAt) / 1000));
+        if (timerEl) timerEl.textContent = "0:" + String(sec).padStart(2, "0") + " / 1:00";
+        if (sec >= 60) {
+          _stopActiveVoiceRecording(true);
+        }
+      }, 250);
+
+      _activeVoiceRec = {
+        targetId,
+        btn,
+        origLabel,
+        stream,
+        audioCtx,
+        source,
+        processor,
+        chunks,
+        sampleRate: audioCtx.sampleRate || 48000,
+        liveEl,
+        timerId,
+      };
+    } catch (err) {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      const revEl = $("voice-review-" + targetId);
+      if (revEl) {
+        revEl.className = "banner banner-warn mb-10";
+        revEl.textContent = "Could not access microphone (" + err.message + "). You can allow microphone access or click 'Upload Voice Memo'.";
+        revEl.classList.remove("hidden");
+      }
+    }
+  }
+
+  async function _decodeUploadedAudioFileToWav16k(file) {
+    const arrBuf = await file.arrayBuffer();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    try {
+      const decoded = await ctx.decodeAudioData(arrBuf.slice(0));
+      const chCount = decoded.numberOfChannels || 1;
+      const len = decoded.length;
+      const mono = new Float32Array(len);
+      for (let c = 0; c < chCount; c++) {
+        const cd = decoded.getChannelData(c);
+        for (let i = 0; i < len; i++) mono[i] += cd[i] / chCount;
+      }
+      const resampled = _downsampleFloat32([mono], decoded.sampleRate, 16000);
+      return _encodeMonoFloat32ToWav16k(resampled, 16000);
+    } finally {
+      try { await ctx.close(); } catch (_e) { /* ignore */ }
+    }
+  }
+
+  function bindVoiceDraftControls() {
+    document.querySelectorAll(".btn-voice-record").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.getAttribute("data-voice-target") || "";
+        if (targetId) _toggleVoiceRecording(btn, targetId);
+      });
+    });
+    const fileInp = $("voice-hidden-file-input");
+    document.querySelectorAll(".btn-voice-upload").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.getAttribute("data-voice-target") || "";
+        if (!targetId || !fileInp) return;
+        _pendingVoiceUploadTarget = targetId;
+        fileInp.value = "";
+        fileInp.click();
+      });
+    });
+    if (fileInp) {
+      fileInp.addEventListener("change", async () => {
+        const f = fileInp.files && fileInp.files[0];
+        const targetId = _pendingVoiceUploadTarget;
+        if (!f || !targetId) return;
+        try {
+          const wavBlob = await _decodeUploadedAudioFileToWav16k(f);
+          await _sendWavBlobForDraft(wavBlob, targetId);
+        } catch (err) {
+          const revEl = $("voice-review-" + targetId);
+          if (revEl) {
+            revEl.className = "banner banner-warn mb-10";
+            revEl.textContent = "Could not read audio file (" + err.message + "). Try a standard .wav, .m4a, or .mp3 recording.";
+            revEl.classList.remove("hidden");
+          }
+        }
+      });
     }
   }
 
@@ -4199,7 +4727,7 @@
   async function boot() {
     bindEvents();
     updateClientVisibility();
-    await Promise.all([loadFirmOverview(), initCalcTab(), detectLlms(), checkDesktopShutdownSupport()]);
+    await Promise.all([loadFirmOverview(), initCalcTab(), detectLlms(), checkDesktopShutdownSupport(), loadLocalAiStatus()]);
     let savedSlug = "";
     try {
       savedSlug = sessionStorage.getItem("local_cpa_active_slug") || "";

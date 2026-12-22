@@ -533,6 +533,7 @@ _CLI_SUBCOMMANDS = frozenset({
     "calc",
     "audit",
     "rag",
+    "voice-worker",
 })
 
 _GLOBAL_VALUE_FLAGS = frozenset({"--data-dir"})

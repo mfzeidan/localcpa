@@ -80,6 +80,8 @@ hiddenimports = [
     "local_cpa.receipts",
     "local_cpa.csv_formats",
     "local_cpa.setup_wizard",
+    "local_cpa.local_llm_runtime",
+    "local_cpa.local_voice_runtime",
     "local_cpa.tax_1099",
     "local_cpa.tax_1099b",
     "local_cpa.workbook_audit",
@@ -198,5 +200,6 @@ if sys.platform == "darwin":
             "LSBackgroundOnly": False,
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "12.0",
+            "NSMicrophoneUsageDescription": "LocalCPA uses your microphone locally on this computer only when you click 'Speak a Note' to draft an offline note. No audio is ever uploaded.",
         },
     )

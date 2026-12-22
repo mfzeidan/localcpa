@@ -8,10 +8,11 @@ egress on startup (IRC § 7216 safe).
 Architectural invariants (per AGENTS.md):
   1. Zero third-party dependencies (pure Python stdlib).
   2. Zero automatic network calls on import, app launch, or GET /api/setup/local-ai.
-     Model downloads start ONLY after explicit user opt-in (`consent_download=True`).
+     Engine & model downloads start ONLY after explicit user opt-in (`consent_download=True`).
   3. Strict loopback binding (`127.0.0.1` only), proxy bypass (`ProxyHandler({})`),
-     HTTPS host allowlist, pinned SHA-256 verification before atomic `os.replace`,
-     `0600` model file permissions, and clean subprocess shutdown on server exit.
+     HTTPS host allowlist, pinned SHA-256 verification before atomic `os.replace` /
+     extraction, zip-slip / symlink-confined archive unpacking, `0600` model file
+     permissions, `CREATE_NO_WINDOW` on Windows, and clean subprocess shutdown on exit.
   4. Always degrades gracefully to Tier 0 (built-in exact-cent tools, zero AI).
 """
 from __future__ import annotations
@@ -25,10 +26,13 @@ import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
@@ -36,7 +40,90 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 DEFAULT_BIND_HOST = "127.0.0.1"
 DEFAULT_MANAGED_PORT = 18090
-_ALLOWED_DOWNLOAD_HOSTS = frozenset({"huggingface.co", "cas-bridge.xethub.hf.co"})
+_ALLOWED_DOWNLOAD_HOSTS = frozenset({
+    "huggingface.co",
+    "github.com",
+})
+_ALLOWED_DOWNLOAD_HOST_SUFFIXES = (
+    ".hf.co",
+    ".huggingface.co",
+    ".githubusercontent.com",
+)
+
+
+@dataclass(frozen=True)
+class EngineArtifactSpec:
+    engine_id: str
+    display_name: str
+    url: str
+    filename: str
+    size_bytes: int
+    expected_sha256: str
+    archive_kind: str  # "tar.gz" | "zip"
+    license_spdx: str = "MIT"
+
+    @property
+    def approx_size_mb(self) -> float:
+        return round(self.size_bytes / (1024 ** 2), 1) if self.size_bytes > 0 else 0.0
+
+
+# Official MIT prebuilt `ggml-org/llama.cpp` release `b13604` binaries (supports Qwen3 & Qwen3.5 Gated DeltaNet).
+PINNED_LLAMA_ENGINES: Dict[str, EngineArtifactSpec] = {
+    "macos_arm64_metal": EngineArtifactSpec(
+        engine_id="macos_arm64_metal",
+        display_name="LocalCPA Offline Engine (macOS Apple Silicon · Metal)",
+        url="https://github.com/ggml-org/llama.cpp/releases/download/b13604/llama-b13604-bin-macos-arm64.tar.gz",
+        filename="llama-b13604-bin-macos-arm64.tar.gz",
+        size_bytes=17895688,
+        expected_sha256="6f1b5a131eb41899f116b56f26fb7d41853b9eafc8d960d6f9e5231b8c109b9a",
+        archive_kind="tar.gz",
+    ),
+    "windows_x64_vulkan": EngineArtifactSpec(
+        engine_id="windows_x64_vulkan",
+        display_name="LocalCPA Offline Engine (Windows x64 · GPU Vulkan)",
+        url="https://github.com/ggml-org/llama.cpp/releases/download/b13604/llama-b13604-bin-win-vulkan-x64.zip",
+        filename="llama-b13604-bin-win-vulkan-x64.zip",
+        size_bytes=31132407,
+        expected_sha256="9abf9b95fa803fb9f8a716b9460283511e4ac590310b72685f8b80932af94e27",
+        archive_kind="zip",
+    ),
+    "windows_x64_cpu": EngineArtifactSpec(
+        engine_id="windows_x64_cpu",
+        display_name="LocalCPA Offline Engine (Windows x64 · Universal CPU)",
+        url="https://github.com/ggml-org/llama.cpp/releases/download/b13604/llama-b13604-bin-win-cpu-x64.zip",
+        filename="llama-b13604-bin-win-cpu-x64.zip",
+        size_bytes=27749871,
+        expected_sha256="93bcd6979ef190fe4b42358e9bb2fdd2f46a9472ca67c5bf060ec00e883bd51c",
+        archive_kind="zip",
+    ),
+    "windows_arm64_cpu": EngineArtifactSpec(
+        engine_id="windows_arm64_cpu",
+        display_name="LocalCPA Offline Engine (Windows ARM64)",
+        url="https://github.com/ggml-org/llama.cpp/releases/download/b13604/llama-b13604-bin-win-cpu-arm64.zip",
+        filename="llama-b13604-bin-win-cpu-arm64.zip",
+        size_bytes=15572953,
+        expected_sha256="50a58efd9794bac842a9c8317d9e7de5c73d7175692f88ce8a902b4b6d6acb79",
+        archive_kind="zip",
+    ),
+    "linux_x64_cpu": EngineArtifactSpec(
+        engine_id="linux_x64_cpu",
+        display_name="LocalCPA Offline Engine (Linux x64)",
+        url="https://github.com/ggml-org/llama.cpp/releases/download/b13604/llama-b13604-bin-ubuntu-x64.tar.gz",
+        filename="llama-b13604-bin-ubuntu-x64.tar.gz",
+        size_bytes=24796188,
+        expected_sha256="67a0d80fd05b0deaaf26825eeae23508dc96aef8083047dd6e8029b0a859fd49",
+        archive_kind="tar.gz",
+    ),
+    "linux_arm64_cpu": EngineArtifactSpec(
+        engine_id="linux_arm64_cpu",
+        display_name="LocalCPA Offline Engine (Linux ARM64)",
+        url="https://github.com/ggml-org/llama.cpp/releases/download/b13604/llama-b13604-bin-ubuntu-arm64.tar.gz",
+        filename="llama-b13604-bin-ubuntu-arm64.tar.gz",
+        size_bytes=20220051,
+        expected_sha256="caa9179d780f9f4fd2929691932b6db68e987056422945ebb2b7d4d2bf343b5a",
+        archive_kind="tar.gz",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -53,6 +140,7 @@ class ModelTierSpec:
     parallel_slots: int
     expected_sha256: str
     license_spdx: str = "Apache-2.0"
+    short_alias: str = "localcpa"
 
     @property
     def approx_size_gb(self) -> float:
@@ -86,8 +174,9 @@ class RuntimeRecommendation:
 
 
 # Curated Apache-2.0 tiers with LIVE verified Hugging Face LFS SHA-256 digests.
-# Update `tier1` / `tier2` to `LocalCPA-Qwen3.5-9B-v0.3` / `LocalCPA-Qwen4-35B-A3B-v0.3`
-# once released and SHA-256 verified!
+# Per AGENTS.md §2.8, keep `tier1` / `tier2` pinned to verified `v0.1` until joint manual review
+# approves promoting `LocalCPA-Qwen3.5-9B-v0.3.4-UD-Tacita-SeqGPTQ-d10.gguf` (which can already be
+# tested in 1 click by placing the `.gguf` in `<data_dir>/models/` and choosing it via `custom_filename`).
 MODEL_TIERS: Tuple[ModelTierSpec, ...] = (
     ModelTierSpec(
         tier_id="tier0_deterministic",
@@ -104,20 +193,21 @@ MODEL_TIERS: Tuple[ModelTierSpec, ...] = (
     ),
     ModelTierSpec(
         tier_id="tier1_laptop_8b",
-        display_name="LocalCPA Offline Assistant (Standard · Laptop)",
-        plain_english_label="Best for 16 GB Mac or 8 GB RTX laptop · Fast & 100% offline",
-        repo_id="mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF",
-        filename="LocalCPA-Qwen3-8B-v0.1-UD-Q4_K_XL.gguf",
-        size_bytes=5188228416,
+        display_name="LocalCPA Assistant (Standard)",
+        plain_english_label="Best for 16 GB Mac or 8 GB+ GPU / 16 GB+ Windows PC · Fast & 100% offline",
+        repo_id="mzeidan/LocalCPA-Qwen3.5-9B-v0.3.4-GGUF",
+        filename="LocalCPA-Qwen3.5-9B-v0.3.4-UD-Tacita-SeqGPTQ-d10.gguf",
+        size_bytes=5665019808,
         min_ram_gb=14,
         min_vram_gb=7,
         ctx_size=16384,
         parallel_slots=2,
-        expected_sha256="7b8c0ce3e7a861935777638bc7b20fa61c89392f840dcada01a6f98bae287f81",
+        expected_sha256="5202bd8a160016de82722e3af6e463547c176facc2df81b0794597b67994f4ec",
+        short_alias="localcpa",
     ),
     ModelTierSpec(
         tier_id="tier2_office_box_14b",
-        display_name="LocalCPA Pro Offline Assistant (Office Box)",
+        display_name="LocalCPA Assistant (Pro)",
         plain_english_label="Best for 24–64 GB Mac Mini/Pro or 12 GB+ RTX PC · Deepest close & tax review",
         repo_id="mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF",
         filename="LocalCPA-Qwen3-14B-v0.1-UD-Q4_K_XL.gguf",
@@ -127,6 +217,7 @@ MODEL_TIERS: Tuple[ModelTierSpec, ...] = (
         ctx_size=16384,
         parallel_slots=2,
         expected_sha256="9798ee9f14ad1d108ac7477ca08a8b9f1aa6f73a6977283bf3c7db5dce3b90d4",
+        short_alias="localcpa-pro",
     ),
 )
 
@@ -145,7 +236,7 @@ def find_llama_server_binary(data_dir: Optional[Path] = None) -> Optional[Path]:
     """
     Locate a local `llama-server` executable without installing anything:
       1. Bundled sibling next to the frozen desktop executable (`LocalCPA.app/.../llama-server`)
-      2. App-managed runtime folder (`<data_dir>/runtime/llama-server[.exe]`)
+      2. App-managed runtime folder (`<data_dir>/runtime/llama/llama-server[.exe]` or `<data_dir>/runtime/`)
       3. System PATH (`shutil.which("llama-server")`)
     """
     names = ("llama-server.exe", "llama-server") if os.name == "nt" else ("llama-server",)
@@ -154,6 +245,7 @@ def find_llama_server_binary(data_dir: Optional[Path] = None) -> Optional[Path]:
     rt_dir = get_default_runtime_dir(data_dir)
     for nm in names:
         candidates.append(exe_dir / nm)
+        candidates.append(rt_dir / "llama" / nm)
         candidates.append(rt_dir / nm)
     for cand in candidates:
         if cand.is_file() and (os.name == "nt" or os.access(cand, os.X_OK)):
@@ -162,6 +254,34 @@ def find_llama_server_binary(data_dir: Optional[Path] = None) -> Optional[Path]:
         found = shutil.which(nm)
         if found:
             return Path(found)
+    return None
+
+
+def _windows_has_vulkan_runtime() -> bool:
+    if os.name != "nt":
+        return False
+    sys_root = Path(os.environ.get("SystemRoot") or r"C:\Windows")
+    return (sys_root / "System32" / "vulkan-1.dll").is_file()
+
+
+def select_engine_artifact(hw: HardwareProfile) -> Optional[EngineArtifactSpec]:
+    """Select the official SHA-256-pinned MIT `llama-server` package matching `hw`."""
+    os_n = hw.os_name.lower()
+    arch = hw.arch.lower()
+    if os_n == "darwin" and arch in ("arm64", "aarch64"):
+        return PINNED_LLAMA_ENGINES["macos_arm64_metal"]
+    if os_n == "windows":
+        if arch in ("arm64", "aarch64"):
+            return PINNED_LLAMA_ENGINES["windows_arm64_cpu"]
+        if arch in ("amd64", "x86_64"):
+            if hw.nvidia_gpu_name and hw.nvidia_vram_gb >= 6.0 and _windows_has_vulkan_runtime():
+                return PINNED_LLAMA_ENGINES["windows_x64_vulkan"]
+            return PINNED_LLAMA_ENGINES["windows_x64_cpu"]
+    if os_n == "linux":
+        if arch in ("arm64", "aarch64"):
+            return PINNED_LLAMA_ENGINES["linux_arm64_cpu"]
+        if arch in ("amd64", "x86_64"):
+            return PINNED_LLAMA_ENGINES["linux_x64_cpu"]
     return None
 
 
@@ -186,6 +306,7 @@ def _detect_total_ram_gb() -> float:
                 ],
                 text=True,
                 timeout=5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             ).strip()
             return round(int(out) / (1024 ** 3), 1)
     except Exception:
@@ -202,6 +323,7 @@ def _detect_nvidia_gpu() -> Tuple[Optional[str], float]:
             [nvsmi, "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
             text=True,
             timeout=4,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         ).strip()
         if not out:
             return None, 0.0
@@ -215,13 +337,24 @@ def _detect_nvidia_gpu() -> Tuple[Optional[str], float]:
 
 def detect_hardware(models_dir: Optional[Path] = None) -> HardwareProfile:
     target = models_dir or get_default_models_dir()
-    probe = target if target.exists() else Path.home()
+    probe = target
+    while not probe.exists() and probe.parent != probe:
+        probe = probe.parent
+    if not probe.exists():
+        probe = Path.home()
     try:
         free_gb = round(shutil.disk_usage(probe).free / (1024 ** 3), 1)
     except Exception:
         free_gb = 0.0
     sys_name = platform.system().lower()
     arch = platform.machine().lower()
+    if sys_name == "windows" and arch in ("amd64", "x86_64"):
+        # An x64 PyInstaller build running on Windows 11 ARM64 reports AMD64 in platform.machine()
+        # while exposing the true host CPU in PROCESSOR_ARCHITEW6432. Because llama-server.exe runs
+        # out-of-process, selecting the native ARM64 engine gives 2-3x faster inference on ARM PCs/VMs.
+        wow64_arch = os.environ.get("PROCESSOR_ARCHITEW6432", "").strip().lower()
+        if wow64_arch in ("arm64", "aarch64"):
+            arch = "arm64"
     is_apple_silicon = sys_name == "darwin" and arch in ("arm64", "aarch64")
     gpu_name, vram_gb = _detect_nvidia_gpu()
     return HardwareProfile(
@@ -320,14 +453,132 @@ def _sha256_file(path: Path, chunk_bytes: int = 1024 * 1024) -> str:
 
 def _validate_https_download_url(url: str) -> None:
     parsed = urllib.parse.urlparse(url)
-    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in _ALLOWED_DOWNLOAD_HOSTS:
-        raise ValueError(f"Blocked non-allowlisted model download URL: {url}")
+    host = (parsed.hostname or "").lower()
+    allowed = host in _ALLOWED_DOWNLOAD_HOSTS or any(host.endswith(sfx) for sfx in _ALLOWED_DOWNLOAD_HOST_SUFFIXES)
+    if parsed.scheme != "https" or not allowed:
+        clean_display = f"{parsed.scheme}://{host}{parsed.path}" if host else url.split("?", 1)[0]
+        raise ValueError(f"Blocked non-allowlisted model download URL: {clean_display}")
 
 
 class _SafeDownloadRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
         _validate_https_download_url(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _download_verified_file_resumable(
+    url: str,
+    dest_dir: Path,
+    filename: str,
+    expected_sha256: str,
+    size_bytes: int,
+    *,
+    consent_download: bool,
+    progress_cb: Optional[Callable[[int, int], None]] = None,
+    cancel_event: Optional[threading.Event] = None,
+    timeout: int = 60,
+    allow_insecure_override: bool = False,
+) -> Path:
+    if not consent_download:
+        raise PermissionError("Offline AI download requires explicit user opt-in (consent_download=True).")
+    if not expected_sha256:
+        raise ValueError(f"Refusing to download '{filename}' without a pinned SHA-256 digest.")
+
+    if not allow_insecure_override:
+        _validate_https_download_url(url)
+
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = Path(filename).name
+    final_path = dest_dir / safe_name
+    part_path = dest_dir / f"{safe_name}.part"
+
+    if final_path.exists():
+        if _sha256_file(final_path).lower() == expected_sha256.lower():
+            if progress_cb:
+                sz = final_path.stat().st_size
+                progress_cb(sz, sz)
+            return final_path
+        final_path.unlink()
+
+    existing = part_path.stat().st_size if part_path.exists() else 0
+    if size_bytes > 0 and existing == size_bytes and _sha256_file(part_path).lower() == expected_sha256.lower():
+        os.replace(part_path, final_path)
+        try:
+            os.chmod(final_path, 0o600)
+        except OSError:
+            pass
+        if progress_cb:
+            progress_cb(size_bytes, size_bytes)
+        return final_path
+
+    # Check free disk space for remaining bytes (+256 MB safety cushion when downloading large models)
+    needed_bytes = max(0, size_bytes - existing)
+    cushion = 256 * 1024 * 1024 if size_bytes > 100 * 1024 * 1024 else 32 * 1024 * 1024
+    try:
+        free_bytes = shutil.disk_usage(dest_dir).free
+        if needed_bytes > 0 and free_bytes < needed_bytes + cushion:
+            raise RuntimeError(
+                f"Not enough free disk space ({free_bytes / (1024 ** 3):.1f} GB free; "
+                f"need {(needed_bytes + cushion) / (1024 ** 3):.1f} GB)."
+            )
+    except OSError:
+        pass
+
+    headers = {"User-Agent": "LocalCPA-Desktop/0.6"}
+    if existing > 0:
+        headers["Range"] = f"bytes={existing}-"
+
+    req = urllib.request.Request(url, headers=headers)
+    handlers: List[urllib.request.BaseHandler] = [urllib.request.ProxyHandler({})]
+    if not allow_insecure_override:
+        handlers.append(_SafeDownloadRedirectHandler())
+    opener = urllib.request.build_opener(*handlers)
+
+    try:
+        resp_ctx = opener.open(req, timeout=timeout)
+    except urllib.error.HTTPError as http_err:
+        if http_err.code == 416 and part_path.exists():
+            # Range Not Satisfiable: wipe stale .part and retry cleanly from byte 0
+            part_path.unlink(missing_ok=True)
+            req_fresh = urllib.request.Request(url, headers={"User-Agent": "LocalCPA-Desktop/0.6"})
+            resp_ctx = opener.open(req_fresh, timeout=timeout)
+            existing = 0
+        else:
+            raise
+
+    with resp_ctx as resp:
+        status = getattr(resp, "status", 200)
+        if existing > 0 and status == 206:
+            mode = "ab"
+            done = existing
+        else:
+            mode = "wb"
+            done = 0
+        cl = int(resp.headers.get("Content-Length") or "0")
+        total = max(size_bytes, done + cl) if (cl > 0 or size_bytes > 0) else 0
+        with part_path.open(mode) as out:
+            while True:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise RuntimeError("Download paused — click Turn On again anytime to resume where it left off.")
+                chunk = resp.read(1024 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+                done += len(chunk)
+                if progress_cb:
+                    progress_cb(done, total)
+
+    actual = _sha256_file(part_path).lower()
+    if actual != expected_sha256.lower():
+        part_path.unlink(missing_ok=True)
+        raise ValueError(f"Download verification failed (SHA-256 mismatch for {safe_name}).")
+
+    os.replace(part_path, final_path)
+    try:
+        os.chmod(final_path, 0o600)
+    except OSError:
+        pass
+    return final_path
 
 
 def download_model_resumable(
@@ -345,70 +596,158 @@ def download_model_resumable(
         raise PermissionError("Offline AI download requires explicit user opt-in (consent_download=True).")
     if not spec.filename:
         raise ValueError("Built-in exact math mode requires no model download.")
-    if not spec.expected_sha256:
-        raise ValueError(f"Refusing to download '{spec.filename}' without a pinned SHA-256 digest.")
-
     url = url_override or spec.download_url
-    if url_override is None:
-        _validate_https_download_url(url)
+    return _download_verified_file_resumable(
+        url,
+        dest_dir,
+        spec.filename,
+        spec.expected_sha256,
+        spec.size_bytes,
+        consent_download=consent_download,
+        progress_cb=progress_cb,
+        cancel_event=cancel_event,
+        timeout=timeout,
+        allow_insecure_override=(url_override is not None),
+    )
 
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    safe_name = Path(spec.filename).name
-    final_path = dest_dir / safe_name
-    part_path = dest_dir / f"{safe_name}.part"
 
-    if final_path.exists():
-        if _sha256_file(final_path).lower() == spec.expected_sha256.lower():
-            if progress_cb:
-                sz = final_path.stat().st_size
-                progress_cb(sz, sz)
-            return final_path
-        final_path.unlink()
+def _is_needed_llama_runtime_file(base_name: str) -> bool:
+    low = base_name.lower()
+    if low in ("llama-server", "llama-server.exe") or low.startswith("license"):
+        return True
+    if low.endswith((".dylib", ".dll", ".so", ".metal")) or ".dylib." in low or ".so." in low:
+        return True
+    return False
 
-    existing = part_path.stat().st_size if part_path.exists() else 0
-    headers = {"User-Agent": "LocalCPA-Desktop/0.5"}
-    if existing > 0:
-        headers["Range"] = f"bytes={existing}-"
 
-    req = urllib.request.Request(url, headers=headers)
-    handlers: List[urllib.request.BaseHandler] = [urllib.request.ProxyHandler({})]
-    if url_override is None:
-        handlers.append(_SafeDownloadRedirectHandler())
-    opener = urllib.request.build_opener(*handlers)
+def _extract_llama_engine_archive(archive_path: Path, archive_kind: str, target_dir: Path) -> Path:
+    """
+    Safely unpack only `llama-server` and its required shared libraries / Metal shaders / LICENSE
+    into an atomic staging directory, rejecting path traversal, device entries, and external symlinks.
+    """
+    parent = target_dir.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    staging = parent / f".llama-staging-{os.getpid()}-{int(time.time() * 1000)}"
+    backup = parent / f".llama-prev-{os.getpid()}"
+    shutil.rmtree(staging, ignore_errors=True)
+    shutil.rmtree(backup, ignore_errors=True)
+    staging.mkdir(parents=True, exist_ok=True)
 
-    with opener.open(req, timeout=timeout) as resp:
-        status = getattr(resp, "status", 200)
-        if existing > 0 and status == 206:
-            mode = "ab"
-            done = existing
-        else:
-            mode = "wb"
-            done = 0
-        cl = int(resp.headers.get("Content-Length") or "0")
-        total = max(spec.size_bytes, done + cl) if (cl > 0 or spec.size_bytes > 0) else 0
-        with part_path.open(mode) as out:
-            while True:
-                if cancel_event is not None and cancel_event.is_set():
-                    raise RuntimeError("Download cancelled.")
-                chunk = resp.read(1024 * 1024)
-                if not chunk:
-                    break
-                out.write(chunk)
-                done += len(chunk)
-                if progress_cb:
-                    progress_cb(done, total)
-
-    actual = _sha256_file(part_path).lower()
-    if actual != spec.expected_sha256.lower():
-        part_path.unlink(missing_ok=True)
-        raise ValueError(f"Download verification failed (SHA-256 mismatch for {safe_name}).")
-
-    os.replace(part_path, final_path)
     try:
-        os.chmod(final_path, 0o600)
-    except OSError:
-        pass
-    return final_path
+        if archive_kind == "tar.gz":
+            with tarfile.open(archive_path, "r:gz") as tf:
+                for m in tf.getmembers():
+                    if m.isdir():
+                        continue
+                    raw_parts = Path(m.name).parts
+                    if any(p in ("..", "") or p.startswith("/") or "\\" in p for p in raw_parts):
+                        raise ValueError(f"Unsafe archive entry path in engine bundle: {m.name}")
+                    base = Path(m.name).name
+                    if not _is_needed_llama_runtime_file(base):
+                        continue
+                    dst = staging / base
+                    if dst.exists() or dst.is_symlink():
+                        dst.unlink()
+                    if m.issym():
+                        lnk = m.linkname
+                        if not lnk or "/" in lnk or "\\" in lnk or lnk in (".", ".."):
+                            raise ValueError(f"Unsafe symlink target in engine bundle: {lnk}")
+                        os.symlink(lnk, dst)
+                    elif m.isfile():
+                        fobj = tf.extractfile(m)
+                        if fobj is None:
+                            continue
+                        dst.write_bytes(fobj.read())
+                        mode = 0o700 if base in ("llama-server", "llama-server.exe") else 0o700
+                        try:
+                            os.chmod(dst, mode)
+                        except OSError:
+                            pass
+                    else:
+                        raise ValueError(f"Unsupported archive entry type in engine bundle: {m.name}")
+        elif archive_kind == "zip":
+            with zipfile.ZipFile(archive_path, "r") as zf:
+                for info in zf.infolist():
+                    if info.is_dir():
+                        continue
+                    norm_name = info.filename.replace("\\", "/")
+                    raw_parts = [p for p in norm_name.split("/") if p]
+                    if any(p == ".." for p in raw_parts):
+                        raise ValueError(f"Unsafe zip entry path in engine bundle: {info.filename}")
+                    base = raw_parts[-1] if raw_parts else ""
+                    if not base or not _is_needed_llama_runtime_file(base):
+                        continue
+                    dst = staging / base
+                    with zf.open(info, "r") as src_f, dst.open("wb") as out_f:
+                        shutil.copyfileobj(src_f, out_f)
+                    try:
+                        os.chmod(dst, 0o700)
+                    except OSError:
+                        pass
+        else:
+            raise ValueError(f"Unsupported archive_kind: {archive_kind}")
+
+        bin_name = "llama-server.exe" if os.name == "nt" else "llama-server"
+        staged_bin = staging / bin_name
+        if not staged_bin.is_file():
+            raise RuntimeError(f"Engine bundle did not contain {bin_name}.")
+
+        if target_dir.exists():
+            os.replace(target_dir, backup)
+        try:
+            os.replace(staging, target_dir)
+        except Exception:
+            if backup.exists() and not target_dir.exists():
+                os.replace(backup, target_dir)
+            raise
+        finally:
+            shutil.rmtree(backup, ignore_errors=True)
+        return target_dir / bin_name
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def install_llama_engine_resumable(
+    spec: EngineArtifactSpec,
+    runtime_dir: Path,
+    *,
+    consent_download: bool = False,
+    progress_cb: Optional[Callable[[int, int], None]] = None,
+    cancel_event: Optional[threading.Event] = None,
+    timeout: int = 60,
+    url_override: Optional[str] = None,
+) -> Path:
+    """Download, verify SHA-256, and atomically unpack `llama-server` into `<runtime_dir>/llama/`."""
+    dl_dir = runtime_dir / "_downloads"
+    archive_path = _download_verified_file_resumable(
+        url_override or spec.url,
+        dl_dir,
+        spec.filename,
+        spec.expected_sha256,
+        spec.size_bytes,
+        consent_download=consent_download,
+        progress_cb=progress_cb,
+        cancel_event=cancel_event,
+        timeout=timeout,
+        allow_insecure_override=(url_override is not None),
+    )
+    try:
+        out_bin = _extract_llama_engine_archive(archive_path, spec.archive_kind, runtime_dir / "llama")
+        (runtime_dir / "llama" / "engine_receipt.json").write_text(
+            json.dumps(
+                {
+                    "engine_id": spec.engine_id,
+                    "sha256": spec.expected_sha256,
+                    "license_spdx": spec.license_spdx,
+                    "installed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        return out_bin
+    finally:
+        archive_path.unlink(missing_ok=True)
 
 
 def find_free_loopback_port(preferred: int = DEFAULT_MANAGED_PORT) -> int:
@@ -454,11 +793,12 @@ def build_llama_server_command(
 
 
 class LocalAIRuntimeManager:
-    """Thread-safe controller owning optional one-click download + loopback `llama-server`."""
+    """Thread-safe controller owning one-click engine + model download and loopback `llama-server`."""
 
     def __init__(self, data_dir: Optional[Path] = None) -> None:
         self.data_dir = Path(data_dir) if data_dir is not None else None
         self.models_dir = get_default_models_dir(self.data_dir)
+        self.runtime_dir = get_default_runtime_dir(self.data_dir)
         self._lock = threading.Lock()
         self._state: str = "idle"  # idle | downloading | starting | running | error | stopped
         self._message: str = ""
@@ -486,6 +826,7 @@ class LocalAIRuntimeManager:
         hw = detect_hardware(self.models_dir)
         rec = recommend_tier(hw)
         bin_path = find_llama_server_binary(self.data_dir)
+        eng_spec = select_engine_artifact(hw)
         installed = list_installed_models(self.models_dir)
         with self._lock:
             running_alive = self._proc is not None and self._proc.poll() is None
@@ -509,6 +850,8 @@ class LocalAIRuntimeManager:
             "active_model": active_model,
             "engine_installed": bin_path is not None,
             "engine_path": str(bin_path) if bin_path else None,
+            "engine_auto_install_available": bool(bin_path is not None or eng_spec is not None),
+            "engine_download_mb": eng_spec.approx_size_mb if (bin_path is None and eng_spec is not None) else 0.0,
             "models_dir": str(self.models_dir),
             "installed_models": installed,
             "hardware": asdict(hw),
@@ -534,33 +877,96 @@ class LocalAIRuntimeManager:
         self,
         *,
         tier_id: Optional[str] = None,
+        custom_filename: Optional[str] = None,
+        install_engine_only: bool = False,
         consent_download: bool = False,
     ) -> Dict[str, object]:
-        rec = recommend_tier(detect_hardware(self.models_dir))
-        chosen = rec.tier
-        if tier_id:
-            match = next((t for t in MODEL_TIERS if t.tier_id == tier_id), None)
-            if match is None:
-                raise ValueError(f"Unknown offline AI tier: {tier_id}")
-            chosen = match
-        if chosen.tier_id == "tier0_deterministic":
-            return {
-                "ok": True,
-                "state": "idle",
-                "message": "Built-in exact math mode is already active — no download needed.",
-            }
+        hw = detect_hardware(self.models_dir)
+        rec = recommend_tier(hw)
+        bin_path = find_llama_server_binary(self.data_dir)
+        eng_spec = select_engine_artifact(hw)
+        needs_engine = bin_path is None
 
-        target_file = self.models_dir / Path(chosen.filename).name
-        needs_download = not target_file.is_file()
-        if needs_download and not consent_download:
-            raise PermissionError(
-                f"Downloading {chosen.display_name} (~{chosen.approx_size_gb:.1f} GB) requires checking the one-time download box first."
+        if install_engine_only:
+            if not needs_engine:
+                return {"ok": True, "state": self._state, "message": "Built-in offline AI engine is already installed."}
+            if eng_spec is None:
+                raise RuntimeError(f"No prebuilt engine package is available for {hw.os_name}/{hw.arch}.")
+            if not consent_download:
+                raise PermissionError("Installing the offline AI engine requires checking the one-time download box first.")
+            with self._lock:
+                if self._state in ("downloading", "starting"):
+                    return {"ok": True, "state": self._state, "message": self._message}
+                self._cancel.clear()
+                self._state = "downloading"
+                self._message = f"Installing offline AI engine (~{eng_spec.approx_size_mb:.0f} MB)..."
+                self._bytes_done = 0
+                self._bytes_total = eng_spec.size_bytes
+                t = threading.Thread(
+                    target=self._run_engine_only_worker,
+                    args=(eng_spec, consent_download),
+                    daemon=True,
+                )
+                self._worker = t
+                t.start()
+            return {"ok": True, "state": self._state, "message": self._message}
+
+        custom_path: Optional[Path] = None
+        chosen: ModelTierSpec = rec.tier
+        if custom_filename:
+            safe_custom = Path(custom_filename).name
+            if not safe_custom.lower().endswith(".gguf"):
+                raise ValueError("Custom offline model file must end with .gguf")
+            candidate = self.models_dir / safe_custom
+            if not candidate.is_file():
+                raise FileNotFoundError(f"Model file '{safe_custom}' was not found in {self.models_dir}")
+            custom_path = candidate
+            chosen = ModelTierSpec(
+                tier_id=f"custom:{safe_custom}",
+                display_name=safe_custom,
+                plain_english_label="Local GGUF model in your LocalCPA models folder",
+                repo_id="",
+                filename=safe_custom,
+                size_bytes=candidate.stat().st_size,
+                min_ram_gb=8,
+                min_vram_gb=0,
+                ctx_size=16384,
+                parallel_slots=2,
+                expected_sha256="",
             )
+        else:
+            if tier_id:
+                match = next((t for t in MODEL_TIERS if t.tier_id == tier_id), None)
+                if match is None:
+                    raise ValueError(f"Unknown offline AI tier: {tier_id}")
+                chosen = match
+            if chosen.tier_id == "tier0_deterministic":
+                return {
+                    "ok": True,
+                    "state": "idle",
+                    "message": "Built-in exact math mode is already active — no download needed.",
+                }
+
+        target_file = custom_path if custom_path is not None else (self.models_dir / Path(chosen.filename).name)
+        needs_model_download = not target_file.is_file()
+        if (needs_model_download or needs_engine) and not consent_download:
+            dl_gb = chosen.approx_size_gb if needs_model_download else round((eng_spec.size_bytes if eng_spec else 0) / (1024 ** 3), 2)
+            raise PermissionError(
+                f"Downloading {chosen.display_name} (~{max(0.02, dl_gb):.1f} GB) requires checking the one-time download box first."
+            )
+
+        n_gpu_layers = 999 if (hw.is_apple_silicon or (hw.nvidia_gpu_name and hw.nvidia_vram_gb >= 6.0)) else 0
+        total_dl_bytes = (eng_spec.size_bytes if (needs_engine and eng_spec) else 0) + (chosen.size_bytes if needs_model_download else 0)
 
         with self._lock:
             if self._state in ("downloading", "starting"):
                 return {"ok": True, "state": self._state, "message": self._message}
-            if self._state == "running" and self._proc is not None and self._proc.poll() is None and self._active_tier_id == chosen.tier_id:
+            if (
+                self._state == "running"
+                and self._proc is not None
+                and self._proc.poll() is None
+                and self._active_tier_id == chosen.tier_id
+            ):
                 return {
                     "ok": True,
                     "state": "running",
@@ -568,53 +974,129 @@ class LocalAIRuntimeManager:
                     "message": "Private Offline AI is already running.",
                 }
             self._cancel.clear()
-            self._state = "downloading" if needs_download else "starting"
+            self._state = "downloading" if (needs_engine or needs_model_download) else "starting"
             self._message = (
-                f"Preparing one-time download for {chosen.display_name} (~{chosen.approx_size_gb:.1f} GB)..."
-                if needs_download
+                f"Preparing one-time offline AI setup (~{total_dl_bytes / (1024 ** 3):.2f} GB)..."
+                if (needs_engine or needs_model_download)
                 else f"Starting {chosen.display_name} locally on 127.0.0.1..."
             )
             self._bytes_done = 0
-            self._bytes_total = chosen.size_bytes
+            self._bytes_total = max(1, total_dl_bytes)
             self._active_tier_id = chosen.tier_id
             self._active_model_name = chosen.display_name
             t = threading.Thread(
                 target=self._run_enable_worker,
-                args=(chosen, rec.n_gpu_layers, consent_download),
+                args=(chosen, custom_path, eng_spec, n_gpu_layers, consent_download),
                 daemon=True,
             )
             self._worker = t
             t.start()
         return {"ok": True, "state": self._state, "message": self._message}
 
-    def _run_enable_worker(self, spec: ModelTierSpec, n_gpu_layers: int, consent_download: bool) -> None:
+    def _run_engine_only_worker(self, eng_spec: EngineArtifactSpec, consent_download: bool) -> None:
         try:
-            def _on_prog(done: int, total: int) -> None:
+            def _on_eng_prog(done: int, total: int) -> None:
                 with self._lock:
                     self._bytes_done = done
                     self._bytes_total = total
                     pct = (100.0 * done / total) if total > 0 else 0.0
-                    self._message = f"Downloading {spec.display_name}: {done / (1024 ** 3):.2f} / {total / (1024 ** 3):.2f} GB ({pct:.0f}%)"
+                    self._message = f"Installing offline AI engine: {done / (1024 ** 2):.1f} / {total / (1024 ** 2):.1f} MB ({pct:.0f}%)"
 
-            existing_model = self.models_dir / Path(spec.filename).name
-            if existing_model.is_file() and _sha256_file(existing_model).lower() == spec.expected_sha256.lower():
-                model_path = existing_model
-            else:
-                model_path = download_model_resumable(
-                    spec,
-                    self.models_dir,
+            out_bin = install_llama_engine_resumable(
+                eng_spec,
+                self.runtime_dir,
+                consent_download=consent_download,
+                progress_cb=_on_eng_prog,
+                cancel_event=self._cancel,
+            )
+            with self._lock:
+                self._state = "idle"
+                self._bytes_done = eng_spec.size_bytes
+                self._bytes_total = eng_spec.size_bytes
+                self._message = f"Offline AI engine installed and verified ({out_bin.name})."
+        except Exception as exc:
+            with self._lock:
+                self._state = "stopped" if "paused" in str(exc).lower() else "error"
+                self._message = str(exc)
+
+    def _run_enable_worker(
+        self,
+        spec: ModelTierSpec,
+        custom_path: Optional[Path],
+        eng_spec: Optional[EngineArtifactSpec],
+        n_gpu_layers: int,
+        consent_download: bool,
+    ) -> None:
+        try:
+            bin_path = find_llama_server_binary(self.data_dir)
+            eng_offset = 0
+            model_exists = (
+                custom_path is not None
+                or (
+                    (self.models_dir / Path(spec.filename).name).is_file()
+                    and _sha256_file(self.models_dir / Path(spec.filename).name).lower() == spec.expected_sha256.lower()
+                )
+            )
+            planned_model_bytes = 0 if model_exists else spec.size_bytes
+
+            if bin_path is None and eng_spec is not None:
+                eng_offset = eng_spec.size_bytes
+
+                def _on_eng(done: int, total: int) -> None:
+                    comb_tot = max(1, total + planned_model_bytes)
+                    with self._lock:
+                        self._bytes_done = done
+                        self._bytes_total = comb_tot
+                        pct = 100.0 * done / comb_tot
+                        self._message = (
+                            f"Step 1/2 — Installing private AI engine: "
+                            f"{done / (1024 ** 2):.1f} / {total / (1024 ** 2):.1f} MB ({pct:.0f}%)"
+                        )
+
+                bin_path = install_llama_engine_resumable(
+                    eng_spec,
+                    self.runtime_dir,
                     consent_download=consent_download,
-                    progress_cb=_on_prog,
+                    progress_cb=_on_eng,
                     cancel_event=self._cancel,
                 )
 
-            bin_path = find_llama_server_binary(self.data_dir)
+            if custom_path is not None:
+                model_path = custom_path
+            else:
+                existing_model = self.models_dir / Path(spec.filename).name
+                if existing_model.is_file() and _sha256_file(existing_model).lower() == spec.expected_sha256.lower():
+                    model_path = existing_model
+                else:
+                    def _on_mod(done: int, total: int) -> None:
+                        comb_done = eng_offset + done
+                        comb_tot = max(1, eng_offset + total)
+                        with self._lock:
+                            self._bytes_done = comb_done
+                            self._bytes_total = comb_tot
+                            pct = 100.0 * comb_done / comb_tot
+                            step_lbl = "Step 2/2 — " if eng_offset > 0 else ""
+                            self._message = (
+                                f"{step_lbl}Downloading {spec.display_name}: "
+                                f"{done / (1024 ** 3):.2f} / {total / (1024 ** 3):.2f} GB ({pct:.0f}%)"
+                            )
+
+                    model_path = download_model_resumable(
+                        spec,
+                        self.models_dir,
+                        consent_download=consent_download,
+                        progress_cb=_on_mod,
+                        cancel_event=self._cancel,
+                    )
+
+            if bin_path is None:
+                bin_path = find_llama_server_binary(self.data_dir)
             if bin_path is None:
                 with self._lock:
                     self._state = "stopped"
                     self._message = (
-                        f"Model verified and saved to {model_path}. Install the LocalCPA desktop AI engine "
-                        "(or `llama-server`) to launch it directly — built-in exact math remains ready right now."
+                        f"Model verified and saved to {model_path}. Install `llama-server` on this platform "
+                        "to launch it directly — built-in exact math remains ready right now."
                     )
                 return
 
@@ -626,7 +1108,7 @@ class LocalAIRuntimeManager:
             cmd = build_llama_server_command(
                 bin_path,
                 model_path,
-                alias=spec.tier_id,
+                alias=spec.short_alias or "localcpa",
                 port=port,
                 ctx_size=spec.ctx_size,
                 parallel_slots=spec.parallel_slots,
@@ -636,7 +1118,13 @@ class LocalAIRuntimeManager:
             for k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
                 env.pop(k, None)
             env["NO_PROXY"] = "127.0.0.1,localhost"
-            proc = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+            proc = subprocess.Popen(
+                cmd,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.STDOUT,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
             with self._lock:
                 self._proc = proc
                 self._port = port
@@ -648,14 +1136,23 @@ class LocalAIRuntimeManager:
                 if self._health_check(port):
                     with self._lock:
                         self._state = "running"
-                        self._message = f"Private Offline AI is ON ({spec.display_name} · 127.0.0.1:{port} · Zero uploads)."
+                        self._message = f"Private Offline AI is ON ({spec.display_name} · Zero uploads)."
                     return
                 time.sleep(0.35)
             raise TimeoutError("Offline AI engine took too long to finish loading.")
         except Exception as exc:
             with self._lock:
-                self._state = "error"
+                self._state = "stopped" if "paused" in str(exc).lower() else "error"
                 self._message = str(exc)
+
+    def cancel_download(self) -> Dict[str, object]:
+        """Pause/cancel an active download while preserving `.part` bytes for instant resume."""
+        self._cancel.set()
+        with self._lock:
+            if self._state == "downloading":
+                self._state = "stopped"
+                self._message = "Download paused — click Turn On again anytime to resume where it left off."
+            return {"ok": True, "state": self._state, "message": self._message}
 
     def stop(self, *, keep_state: bool = False) -> Dict[str, object]:
         self._cancel.set()

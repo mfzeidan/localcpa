@@ -1,22 +1,40 @@
 """Tests for LocalCPA zero-Ollama one-click managed offline AI runtime and HTTP routes."""
 from __future__ import annotations
 
+import array
 import hashlib
 import http.server
+import io
 import json
+import math
+import os
+import tarfile
 import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
+import wave
+import zipfile
 from pathlib import Path
+from unittest import mock
 
 from local_cpa.local_llm_runtime import (
+    EngineArtifactSpec,
     HardwareProfile,
+    LocalAIRuntimeManager,
     ModelTierSpec,
     build_llama_server_command,
     download_model_resumable,
+    find_llama_server_binary,
+    install_llama_engine_resumable,
     recommend_tier,
+    select_engine_artifact,
+)
+from local_cpa.local_voice_runtime import (
+    VOICE_TIERS,
+    decode_and_normalize_wav_to_16k_f32,
+    select_voice_engine_artifact,
 )
 from local_cpa.web import create_server
 
@@ -61,13 +79,17 @@ class TestLocalLLMRuntime(unittest.TestCase):
             # Consent gate
             with self.assertRaises(PermissionError):
                 download_model_resumable(spec, dest, consent_download=False, url_override="http://127.0.0.1:1/a")
-            # Non-allowlisted URL blocked when url_override is None
-            bad_host_spec = ModelTierSpec(**{**spec.__dict__, "repo_id": "x"})
-            with self.assertRaises(ValueError):
-                # Mutate via download_url check directly
-                from local_cpa.local_llm_runtime import _validate_https_download_url
-                _validate_https_download_url("https://evil.example.com/model.gguf")
-                _ = bad_host_spec
+            # Non-allowlisted URL blocked when url_override is None, while regional HF/GitHub CDN subdomains pass
+            from local_cpa.local_llm_runtime import _validate_https_download_url
+            _validate_https_download_url("https://us.aws.cdn.hf.co/xet-bridge-us/blob")
+            _validate_https_download_url("https://objects.githubusercontent.com/github-production-release-asset/x")
+            for bad_url in (
+                "https://evil.example.com/model.gguf",
+                "https://evil-hf.co/model.gguf",
+                "http://us.aws.cdn.hf.co/model.gguf",
+            ):
+                with self.assertRaises(ValueError):
+                    _validate_https_download_url(bad_url)
 
             class _RangeHandler(http.server.BaseHTTPRequestHandler):
                 def log_message(self, *_: object) -> None:
@@ -172,10 +194,209 @@ class TestLocalLLMRuntime(unittest.TestCase):
                 with opener.open(stop_req, timeout=5) as r:
                     self.assertEqual(r.status, 200)
                     self.assertTrue(json.loads(r.read().decode("utf-8"))["ok"])
+
+                # Voice status & consent gate
+                self.assertIn("voice", st)
+                vreq = urllib.request.Request(base + "/api/setup/local-voice", headers={"X-LocalCPA-Token": token})
+                with opener.open(vreq, timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                    vst = json.loads(r.read().decode("utf-8"))
+                self.assertFalse(vst["ready"])
+                self.assertEqual(vst["tiers"][0]["license_spdx"], "Apache-2.0")
+
+                bad_vreq = urllib.request.Request(
+                    base + "/api/setup/local-voice/install",
+                    data=json.dumps({"consent_download": False}).encode("utf-8"),
+                    headers={"X-LocalCPA-Token": token, "Content-Type": "application/json"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as vctx:
+                    opener.open(bad_vreq, timeout=5)
+                self.assertEqual(vctx.exception.code, 403)
+                vctx.exception.close()
+
+                bad_wav_req = urllib.request.Request(
+                    base + "/api/voice/transcribe",
+                    data=b"not-json-or-wav",
+                    headers={"X-LocalCPA-Token": token, "Content-Type": "text/plain"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as wctx:
+                    opener.open(bad_wav_req, timeout=5)
+                self.assertEqual(wctx.exception.code, 415)
+                wctx.exception.close()
+
+                rem_vreq = urllib.request.Request(
+                    base + "/api/setup/local-voice/remove",
+                    data=json.dumps({}).encode("utf-8"),
+                    headers={"X-LocalCPA-Token": token, "Content-Type": "application/json"},
+                )
+                with opener.open(rem_vreq, timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertTrue(json.loads(r.read().decode("utf-8"))["ok"])
             finally:
                 srv.shutdown()
                 srv.server_close()
                 th.join(timeout=2)
+
+    def test_one_click_engine_selection_and_safe_archive_unpack(self) -> None:
+        mac_hw = HardwareProfile("darwin", "arm64", 16.0, 50.0, True, None, 0.0)
+        win_hw = HardwareProfile("windows", "amd64", 16.0, 50.0, False, None, 0.0)
+        lin_hw = HardwareProfile("linux", "x86_64", 16.0, 50.0, False, None, 0.0)
+        self.assertIsNotNone(select_engine_artifact(mac_hw))
+        self.assertIsNotNone(select_engine_artifact(win_hw))
+        self.assertIsNotNone(select_engine_artifact(lin_hw))
+        self.assertIsNotNone(select_voice_engine_artifact(mac_hw))
+        self.assertIsNotNone(select_voice_engine_artifact(win_hw))
+        self.assertEqual(VOICE_TIERS[0].license_spdx, "Apache-2.0")
+
+        # Build a valid synthetic engine tar.gz and a malicious zip-slip tar.gz
+        bin_name = "llama-server.exe" if __import__("os").name == "nt" else "llama-server"
+        good_buf = io.BytesIO()
+        with tarfile.open(fileobj=good_buf, mode="w:gz") as tf:
+            bdata = b"#!/bin/sh\necho 'llama-server mock'\n"
+            ti = tarfile.TarInfo(f"llama-b13604/{bin_name}")
+            ti.size = len(bdata)
+            ti.mode = 0o755
+            tf.addfile(ti, io.BytesIO(bdata))
+            ldata = b"MIT License"
+            li = tarfile.TarInfo("llama-b13604/LICENSE")
+            li.size = len(ldata)
+            tf.addfile(li, io.BytesIO(ldata))
+        good_bytes = good_buf.getvalue()
+        good_sha = hashlib.sha256(good_bytes).hexdigest()
+
+        evil_buf = io.BytesIO()
+        with tarfile.open(fileobj=evil_buf, mode="w:gz") as tf:
+            ti = tarfile.TarInfo(f"../{bin_name}")
+            ti.size = 4
+            tf.addfile(ti, io.BytesIO(b"evil"))
+        evil_bytes = evil_buf.getvalue()
+        evil_sha = hashlib.sha256(evil_bytes).hexdigest()
+
+        blobs = {"/good.tar.gz": good_bytes, "/evil.tar.gz": evil_bytes}
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_: object) -> None:
+                pass
+
+            def do_GET(self) -> None:
+                body = blobs.get(self.path, b"")
+                self.send_response(200 if body else 404)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                base_dir = Path(td)
+                rt_dir = base_dir / "runtime"
+                good_spec = EngineArtifactSpec(
+                    engine_id="test_good",
+                    display_name="Test Engine",
+                    url="https://github.com/ggml-org/llama.cpp/releases/download/b1/good.tar.gz",
+                    filename="good.tar.gz",
+                    size_bytes=len(good_bytes),
+                    expected_sha256=good_sha,
+                    archive_kind="tar.gz",
+                )
+                out_bin = install_llama_engine_resumable(
+                    good_spec,
+                    rt_dir,
+                    consent_download=True,
+                    url_override=f"http://127.0.0.1:{srv.server_address[1]}/good.tar.gz",
+                )
+                self.assertTrue(out_bin.is_file())
+                self.assertEqual(find_llama_server_binary(base_dir), out_bin)
+
+                # Zip-slip traversal archive rejected before publishing
+                evil_spec = EngineArtifactSpec(
+                    engine_id="test_evil",
+                    display_name="Evil Engine",
+                    url="https://github.com/ggml-org/llama.cpp/releases/download/b1/evil.tar.gz",
+                    filename="evil.tar.gz",
+                    size_bytes=len(evil_bytes),
+                    expected_sha256=evil_sha,
+                    archive_kind="tar.gz",
+                )
+                with self.assertRaises(ValueError):
+                    install_llama_engine_resumable(
+                        evil_spec,
+                        base_dir / "runtime_evil",
+                        consent_download=True,
+                        url_override=f"http://127.0.0.1:{srv.server_address[1]}/evil.tar.gz",
+                    )
+
+                # Custom filename traversal confined strictly to models_dir
+                mgr = LocalAIRuntimeManager(data_dir=base_dir)
+                with self.assertRaises(FileNotFoundError):
+                    mgr.enable_async(custom_filename="../outside.gguf", consent_download=True)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_voice_wav_decode_resample_and_normalize(self) -> None:
+        # Synthesize 0.6s stereo 48 kHz quiet sine wave (peak ~0.12)
+        sr = 48000
+        n_frames = int(0.6 * sr)
+        samples = array.array("h")
+        for i in range(n_frames):
+            v = int(32767 * 0.12 * math.sin(2.0 * math.pi * 440.0 * i / sr))
+            samples.append(v)
+            samples.append(v)
+        wav_io = io.BytesIO()
+        with wave.open(wav_io, "wb") as wf:
+            wf.setnchannels(2)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+            wf.writeframes(samples.tobytes())
+
+        pcm_f32_bytes, dur = decode_and_normalize_wav_to_16k_f32(wav_io.getvalue())
+        self.assertAlmostEqual(dur, 0.6, places=1)
+        out_arr = array.array("f")
+        out_arr.frombytes(pcm_f32_bytes)
+        self.assertEqual(len(out_arr), int(0.6 * 16000))
+        peak = max(abs(x) for x in out_arr)
+        self.assertGreater(peak, 0.80)
+        self.assertLessEqual(peak, 0.95)
+
+        with self.assertRaises(ValueError):
+            decode_and_normalize_wav_to_16k_f32(b"not-a-wav")
+
+    def test_windows_arm64_wow64_host_selects_native_arm64_engine(self) -> None:
+        from local_cpa.local_llm_runtime import detect_hardware, select_engine_artifact
+
+        with mock.patch("local_cpa.local_llm_runtime.platform.system", return_value="Windows"), \
+             mock.patch("local_cpa.local_llm_runtime.platform.machine", return_value="AMD64"), \
+             mock.patch("local_cpa.local_llm_runtime._detect_total_ram_gb", return_value=16.0), \
+             mock.patch("local_cpa.local_llm_runtime._detect_nvidia_gpu", return_value=(None, 0.0)), \
+             mock.patch.dict(os.environ, {"PROCESSOR_ARCHITEW6432": "ARM64"}, clear=False):
+            hw = detect_hardware()
+            self.assertEqual(hw.os_name, "windows")
+            self.assertEqual(hw.arch, "arm64")
+            eng = select_engine_artifact(hw)
+            self.assertIsNotNone(eng)
+            assert eng is not None
+            self.assertEqual(eng.engine_id, "windows_arm64_cpu")
+
+    def test_first_open_ui_surfaces_prominent_one_click_ai_ctas(self) -> None:
+        repo_root = Path(__file__).resolve().parents[1]
+        html = (repo_root / "src" / "local_cpa" / "static" / "index.html").read_text(encoding="utf-8")
+        app_js = (repo_root / "src" / "local_cpa" / "static" / "app.js").read_text(encoding="utf-8")
+
+        for required_id in (
+            'id="pill-ai-status"',
+            'id="empty-ai-callout"',
+            'id="agent-ai-callout"',
+            'id="setup-offline-ai-card"',
+            'data-open-offline-ai="1"',
+        ):
+            self.assertIn(required_id, html)
+        # Offline AI card must appear ahead of the Claude Desktop card inside #modal-setup
+        self.assertLess(html.index('id="setup-offline-ai-card"'), html.index('id="btn-setup-connect-claude"'))
+        self.assertIn("openSetupModal", app_js)
+        self.assertNotIn('"X-LocalCPA-Token": TOKEN', app_js)
 
 
 if __name__ == "__main__":

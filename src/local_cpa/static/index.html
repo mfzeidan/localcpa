@@ -24,9 +24,9 @@
   </div>
   <div class="topbar-pills">
     <span class="pill pill-ok">Offline · On This PC Only (IRC § 7216 Safe)</span>
-    <span class="pill pill-neutral" id="pill-ai-status" title="All tie-outs, reports and exports run with exact math on this computer. AI is optional.">Exact Math Mode (No AI Needed)</span>
+    <button type="button" class="pill pill-ai-cta pill-btn" id="pill-ai-status" data-open-offline-ai="1" title="Click for 1-click Private Offline AI &amp; Voice Notes setup (optional — all exact math tie-outs, reports and exports work without AI).">+ Turn On Offline AI (1-Click)</button>
     <span class="pill pill-neutral" id="pill-chain-status">Firm View</span>
-    <button type="button" class="btn-view-toggle" id="btn-open-setup">Setup &amp; Connections</button>
+    <button type="button" class="btn-view-toggle btn-setup-cta" id="btn-open-setup">Setup &amp; Connections</button>
     <button type="button" class="btn-view-toggle hidden" id="btn-stop-server">Stop LocalCPA</button>
     <button type="button" class="btn-view-toggle" id="btn-toggle-theme">Dark Mode</button>
     <button type="button" class="btn-view-toggle" id="btn-toggle-view-mode">Classic View</button>
@@ -43,10 +43,33 @@
       <button type="button" class="btn-pop" id="agent-btn-seed-demo" data-action="seed-demo">Load Sample Client (Apex Plumbing Demo)</button>
       <button type="button" class="btn-pop-sec" id="agent-btn-new-client">+ New Client Workspace</button>
     </div>
+    <div class="ai-spotlight-card" id="empty-ai-callout">
+      <div class="ai-spotlight-copy">
+        <div class="ai-spotlight-head">
+          <span class="paper-pill info" id="empty-ai-badge">Optional · 100% Offline</span>
+          <strong id="empty-ai-title">Private Offline AI &amp; Voice Notes (1-Click Setup)</strong>
+        </div>
+        <span class="hint" id="empty-ai-desc">Want smart payee categorization, plain-English Q&amp;A, and spoken voice memos without a terminal or cloud uploads? Turn them on in one click.</span>
+      </div>
+      <button type="button" class="btn-pop" id="empty-btn-open-ai" data-open-offline-ai="1">Set Up Offline AI &amp; Voice</button>
+    </div>
     <p class="hint">Want to explore with Claude? Load the fake Apex Plumbing Demo first, or click <strong>Setup &amp; Connections</strong> above to connect the Claude Desktop app in one click.</p>
   </div>
 
   <div id="agent-active-body" class="hidden">
+    <div class="ai-spotlight-bar hidden" id="agent-ai-callout" role="region" aria-label="1-Click Offline AI and Voice Setup">
+      <div class="ai-spotlight-copy">
+        <div class="ai-spotlight-head">
+          <span class="paper-pill info">1-Click Optional Add-On</span>
+          <strong>Turn On Private Offline AI &amp; Voice Notes</strong>
+        </div>
+        <span class="hint">Enable smart payee suggestions, plain-English Q&amp;A, and offline voice memos 100% on this computer. (Exact math tie-outs &amp; Excel/.zip exports already work without AI.)</span>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn-pop" id="ag-callout-btn-open-ai" data-open-offline-ai="1">Set Up Offline AI &amp; Voice</button>
+        <button type="button" class="btn-pop-sec" id="ag-callout-btn-dismiss" aria-label="Dismiss offline AI setup prompt">Not Now</button>
+      </div>
+    </div>
     <div class="agent-progress" id="agent-progress-bar">
       <div class="agent-step" id="ag-step-1">
         <span class="agent-step-num">1</span>
@@ -176,7 +199,10 @@
             <h2>Ask Your Local Assistant</h2>
             <span class="paper-pill ok">Read-Only · 127.0.0.1</span>
           </div>
-          <p id="ag-ask-offline-hint" class="hint hidden">Optional: "Ask" and "Suggest with Local AI" need the free offline AI add-on. Everything else — tie-outs, review cards, reports, and Excel/.zip exports — works without it.</p>
+          <div id="ag-ask-offline-hint" class="ai-inline-cta hidden">
+            <span class="hint">Optional: "Ask" and "Suggest with Local AI" use the free offline AI add-on. Tie-outs, review cards, reports, and Excel/.zip exports work without it.</span>
+            <button type="button" class="btn-pop-sec" data-open-offline-ai="1">Turn On Offline AI (1-Click)</button>
+          </div>
           <form id="agent-ask-form" class="agent-ask-row">
             <input id="ag-ask-input" type="text" placeholder="Ask about profit, 1099s, or flagged transactions..." />
             <button type="submit" class="btn-pop" id="ag-ask-send">Ask</button>
@@ -873,6 +899,16 @@
       </div>
 
       <label for="chat-input">Ask an accounting, Schedule C, 1099-NEC, 1040-ES, GASB, or Single Audit question (Cmd/Ctrl+Enter to send)</label>
+      <div class="voice-draft-bar hidden" data-voice-bar="chat-input">
+        <button type="button" class="btn btn-sec btn-voice-record" data-voice-target="chat-input">Speak Question</button>
+        <button type="button" class="btn btn-sec btn-voice-upload" data-voice-target="chat-input">Upload Audio Note</button>
+        <span class="voice-live-pill hidden" data-voice-live="chat-input">
+          <strong data-voice-timer="chat-input">0:00 / 1:00</strong>
+          <progress class="voice-meter" max="100" value="0" data-voice-meter="chat-input"></progress>
+          <span data-voice-hear="chat-input">Listening...</span>
+        </span>
+      </div>
+      <div class="banner banner-info hidden mb-10" id="voice-review-chat-input"></div>
       <textarea id="chat-input" class="textarea-sm" placeholder="e.g. Which vendors need a 2026 1099-NEC or W-9? Or summarize Schedule C net profit and 50% meals add-back."></textarea>
       <div class="btn-row mt-10">
         <button type="button" class="btn btn-primary" id="chat-send">Ask Local Assistant</button>
@@ -1078,6 +1114,20 @@
     </div>
     <div id="split-txn-summary" class="hint mb-10"></div>
     <p class="hint">Signed amounts must sum algebraically to the bank transaction's signed amount (e.g. Stripe net deposit <code>+$971.00</code> = <code>+1000.00</code> Gross Receipts <code>4010</code> + <code>-29.00</code> Merchant Fees <code>6272</code>).</p>
+    <div class="voice-draft-bar hidden mb-10" data-voice-bar="split-voice-note">
+      <button type="button" class="btn btn-sec btn-voice-record" data-voice-target="split-voice-note">Speak Split Note</button>
+      <button type="button" class="btn btn-sec btn-voice-upload" data-voice-target="split-voice-note">Upload Voice Memo</button>
+      <span class="voice-live-pill hidden" data-voice-live="split-voice-note">
+        <strong data-voice-timer="split-voice-note">0:00 / 1:00</strong>
+        <progress class="voice-meter" max="100" value="0" data-voice-meter="split-voice-note"></progress>
+        <span data-voice-hear="split-voice-note">Listening...</span>
+      </span>
+    </div>
+    <div id="split-voice-note-wrap" class="hidden mb-10">
+      <div class="banner banner-info hidden mb-10" id="voice-review-split-voice-note"></div>
+      <label for="split-voice-note">Spoken / Voicemail Split Draft (Review numbers here while entering exact split lines below)</label>
+      <textarea id="split-voice-note" class="textarea-sm" placeholder="Spoken breakdown appears here as an editable reference draft — enter exact dollar lines below."></textarea>
+    </div>
     <div id="split-rows"></div>
     <div class="btn-row mt-10 mb-10">
       <button type="button" class="btn btn-sec" id="btn-add-split-row">+ Add Split Line</button>
@@ -1108,6 +1158,16 @@
         <button type="button" class="chip-btn ask-quick-chip" data-q="Please reply with the dollar breakdown between categories or jobs for this charge so it ties to the statement total.">Confirm split breakdown</button>
       </div>
       <label for="ask-question-text">Question for Client</label>
+      <div class="voice-draft-bar hidden" data-voice-bar="ask-question-text">
+        <button type="button" class="btn btn-sec btn-voice-record" data-voice-target="ask-question-text">Speak a Note</button>
+        <button type="button" class="btn btn-sec btn-voice-upload" data-voice-target="ask-question-text">Upload Voice Memo</button>
+        <span class="voice-live-pill hidden" data-voice-live="ask-question-text">
+          <strong data-voice-timer="ask-question-text">0:00 / 1:00</strong>
+          <progress class="voice-meter" max="100" value="0" data-voice-meter="ask-question-text"></progress>
+          <span data-voice-hear="ask-question-text">Listening...</span>
+        </span>
+      </div>
+      <div class="banner banner-info hidden mb-10" id="voice-review-ask-question-text"></div>
       <textarea id="ask-question-text" class="textarea-sm" required placeholder="e.g. Was this Amazon purchase business supplies or personal? Please attach invoice."></textarea>
       <div id="ask-error" class="banner banner-err hidden mt-10"></div>
       <div class="btn-row mt-12">
@@ -1139,41 +1199,49 @@
     <div id="setup-doctor-summary" class="mb-10">
       <p class="hint">Checking your local LocalCPA vault, PDF support, offline AI, and Claude Desktop status...</p>
     </div>
-    <div class="banner banner-warn mb-10" role="note">
-      <strong>Privacy Note ("Local Hands, Cloud Brain"):</strong> Exploring with Claude on the built-in <strong>Apex Plumbing Demo</strong> (or dummy data) involves zero real client data! Working right here in LocalCPA (or with a local offline model on <code>127.0.0.1</code>) keeps 100% of data on your computer. When connecting <strong>Claude, ChatGPT, or Grok</strong> to live client files, follow your firm's AI policy (paid tax preparers generally need signed <strong>Rev. Proc. 2013-14 / IRC § 7216</strong> taxpayer consent).
-    </div>
-    <div class="card mb-10">
-      <h3>Explore &amp; Work With Claude Desktop (1-Click Connect — No Terminal or JSON)</h3>
-      <p class="hint">Use the installed <strong>Claude Desktop app</strong> — not <code>claude.ai</code> in Chrome (web chat cannot save local files or reach LocalCPA). Great for exploring the fake <strong>Apex Plumbing Demo</strong> or policy-approved books conversationally while LocalCPA does exact cent-for-cent math. Using ChatGPT, Grok, or Gemini? You can also use LocalCPA standalone right here with zero AI needed.</p>
-      <div id="setup-claude-status" class="hint mb-10"></div>
-      <label class="inline-check mb-10">
-        <input id="setup-ack-cloud" type="checkbox" />
-        I understand Claude sends chat &amp; tool data to Anthropic's cloud (great for the Apex Plumbing Demo, dummy data, or policy/IRC § 7216-authorized work).
-      </label>
-      <div class="btn-row">
-        <button type="button" class="btn btn-primary" id="btn-setup-connect-claude">Connect Claude Desktop</button>
-        <button type="button" class="btn btn-sec" id="btn-setup-copy-diag">Copy Redacted Support Report</button>
-        <button type="button" class="btn btn-sec" id="btn-setup-refresh">Re-Check</button>
-      </div>
-      <details class="mt-10"><summary>Advanced: Claude Code (terminal users / IT only)</summary><div class="btn-row mt-10"><button type="button" class="btn btn-sec" id="btn-setup-claude-sandbox">Create Safe Claude Code Sandbox</button></div></details>
-      <div id="setup-action-result" class="mt-10 hidden"></div>
-    </div>
-    <div class="card mb-10">
-      <h3>Private Offline AI (1-Click Setup — No Ollama or Terminal Needed)</h3>
-      <p class="hint">LocalCPA already works with <strong>zero AI</strong> for bank tie-outs, reconciliations, and Excel/.zip tax lead sheets. Want an offline helper for payee suggestions and Q&amp;A that never leaves your computer (<code>IRC § 7216</code>-safe)? Click once below — LocalCPA checks your computer, picks the right model automatically, checks the download for errors, and runs it strictly on this computer.</p>
+    <div class="card setup-card-primary mb-10" id="setup-offline-ai-card">
+      <h3>Private Offline AI &amp; Voice (1-Click Setup — No Ollama or Terminal Needed)</h3>
+      <p class="hint">LocalCPA already works with <strong>zero AI</strong> for bank tie-outs, reconciliations, and Excel/.zip tax lead sheets. Want an offline helper for payee suggestions, Q&amp;A, and voice memos that never leaves your computer (<code>IRC § 7216</code>-safe)? Click once below — LocalCPA installs the private engine and recommended accounting model automatically and runs strictly on this computer.</p>
       <div id="setup-local-ai-summary" class="hint mb-10">Checking your computer's memory and disk space...</div>
+      <div id="setup-local-ai-model-row" class="mb-10 hidden">
+        <label for="setup-local-ai-model-select">Offline Accounting Model</label>
+        <select id="setup-local-ai-model-select"></select>
+      </div>
       <label class="inline-check mb-10">
         <input id="setup-ack-local-download" type="checkbox" />
-        Allow a one-time download of the recommended free offline AI model (open-source Apache-2.0, automatically checked for errors). No client data is ever uploaded.
+        Allow a one-time download of the selected free offline AI model &amp; engine (automatically checked for errors). No client data is ever uploaded.
       </label>
       <div class="btn-row">
         <button type="button" class="btn btn-primary" id="btn-setup-local-ai-enable">Turn On Private Offline AI</button>
+        <button type="button" class="btn btn-sec hidden" id="btn-setup-local-ai-cancel">Pause Download</button>
         <button type="button" class="btn btn-sec hidden" id="btn-setup-local-ai-stop">Turn Off Offline AI</button>
       </div>
       <div id="setup-local-ai-progress-wrap" class="mt-10 hidden">
-        <progress id="setup-local-ai-progress" max="100" value="0"></progress>
+        <progress id="setup-local-ai-progress" class="setup-progress" max="100" value="0"></progress>
       </div>
       <div id="setup-local-ai-status" class="mt-10 hidden"></div>
+
+      <details id="setup-voice-details" class="mt-14 setup-addon-box">
+        <summary><strong>Optional Add-On: Offline Voice Notes</strong> <span id="setup-voice-badge" class="badge-info">Off · ~322 MB</span></summary>
+        <p class="hint mt-10">Speak a client question, dictate a receipt split note, or transcribe a client voice memo (<code>.wav</code> / <code>.m4a</code> / <code>.mp3</code>) 100% offline. Runs on 8 GB+ Macs and Windows laptops alongside LocalCPA and always opens as an editable draft (never auto-posts).</p>
+        <div class="mb-10">
+          <label for="setup-voice-model-select">Offline Speech Model</label>
+          <select id="setup-voice-model-select">
+            <option value="voice_cohere_nano_apache">Standard Offline Voice Notes (~322 MB · Apache-2.0 · Recommended)</option>
+            <option value="voice_parakeet_unified_nvidia">Parakeet Unified English 0.6B (~458 MB · NVIDIA Open Model License)</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btn-setup-voice-install">Install Offline Voice Notes</button>
+          <button type="button" class="btn btn-sec hidden" id="btn-setup-voice-cancel">Pause Download</button>
+          <button type="button" class="btn btn-sec hidden" id="btn-setup-voice-remove">Remove Download (Free Space)</button>
+        </div>
+        <div id="setup-voice-progress-wrap" class="mt-10 hidden">
+          <progress id="setup-voice-progress" class="setup-progress" max="100" value="0"></progress>
+        </div>
+        <div id="setup-voice-status" class="mt-10 hidden"></div>
+      </details>
+      <input type="file" id="voice-hidden-file-input" class="hidden" accept=".wav,.mp3,.m4a,.aac,.ogg,audio/*" />
       <details class="mt-10">
         <summary>Advanced: Already use Ollama or want to copy a terminal command?</summary>
         <table class="detail-table mt-10">
@@ -1205,6 +1273,25 @@
         <p class="hint mt-10"><strong>Windows office tip:</strong> One quiet 16–32 GB Mac Mini (or RTX desktop) on your office network can power local AI for the whole team — check <strong>Allow Office LAN Server (e.g. Mac Mini)</strong> on the Review or Ask tab.</p>
         <div id="setup-ollama-result" class="mt-10 hidden"></div>
       </details>
+    </div>
+    <div class="banner banner-warn mb-10" role="note">
+      <strong>Privacy Note ("Local Hands, Cloud Brain"):</strong> Exploring with Claude on the built-in <strong>Apex Plumbing Demo</strong> (or dummy data) involves zero real client data! Working right here in LocalCPA (or with a local offline model on <code>127.0.0.1</code>) keeps 100% of data on your computer. When connecting <strong>Claude, ChatGPT, or Grok</strong> to live client files, follow your firm's AI policy (paid tax preparers generally need signed <strong>Rev. Proc. 2013-14 / IRC § 7216</strong> taxpayer consent).
+    </div>
+    <div class="card mb-10">
+      <h3>Explore &amp; Work With Claude Desktop (1-Click Connect — No Terminal or JSON)</h3>
+      <p class="hint">Use the installed <strong>Claude Desktop app</strong> — not <code>claude.ai</code> in Chrome (web chat cannot save local files or reach LocalCPA). Great for exploring the fake <strong>Apex Plumbing Demo</strong> or policy-approved books conversationally while LocalCPA does exact cent-for-cent math. Using ChatGPT, Grok, or Gemini? You can also use LocalCPA standalone right here with zero AI needed.</p>
+      <div id="setup-claude-status" class="hint mb-10"></div>
+      <label class="inline-check mb-10">
+        <input id="setup-ack-cloud" type="checkbox" />
+        I understand Claude sends chat &amp; tool data to Anthropic's cloud (great for the Apex Plumbing Demo, dummy data, or policy/IRC § 7216-authorized work).
+      </label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btn-setup-connect-claude">Connect Claude Desktop</button>
+        <button type="button" class="btn btn-sec" id="btn-setup-copy-diag">Copy Redacted Support Report</button>
+        <button type="button" class="btn btn-sec" id="btn-setup-refresh">Re-Check</button>
+      </div>
+      <details class="mt-10"><summary>Advanced: Claude Code (terminal users / IT only)</summary><div class="btn-row mt-10"><button type="button" class="btn btn-sec" id="btn-setup-claude-sandbox">Create Safe Claude Code Sandbox</button></div></details>
+      <div id="setup-action-result" class="mt-10 hidden"></div>
     </div>
     <div class="card">
       <h3>10-Second Local Check Prompt (Paste Into Claude Desktop After Connecting)</h3>

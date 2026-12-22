@@ -116,6 +116,7 @@ from .setup_wizard import (
     run_doctor,
 )
 from .local_llm_runtime import LocalAIRuntimeManager
+from .local_voice_runtime import MAX_WAV_BYTES, LocalVoiceRuntimeManager
 from .smb_chat_tools import (
     SMB_ASK_TOOLS,
     SMB_SMALL_MODEL_SYSTEM_PROMPT,
@@ -1239,6 +1240,7 @@ class LocalCPAServer(ThreadingHTTPServer):
     session_token: str = ""
     allowed_hosts: set[str] = set()
     local_llm_manager: Optional[LocalAIRuntimeManager] = None
+    local_voice_manager: Optional[LocalVoiceRuntimeManager] = None
 
     def server_close(self) -> None:
         mgr = self.local_llm_manager
@@ -1277,7 +1279,22 @@ def create_server(
         def log_message(self, fmt: str, *args: Any) -> None:
             return
 
+        def _drain_small_body_on_error(self) -> None:
+            if getattr(self, "command", "") != "POST" or getattr(self, "_body_consumed", True):
+                return
+            raw_len = (self.headers.get("Content-Length") or "").strip()
+            if raw_len.isdigit():
+                clen = int(raw_len)
+                if 0 < clen <= 65536:
+                    try:
+                        _ = self.rfile.read(clen)
+                    except Exception:
+                        pass
+            self._body_consumed = True
+
         def _send_json(self, payload: Any, status: int = HTTPStatus.OK) -> None:
+            if int(status) >= 400:
+                self._drain_small_body_on_error()
             raw = json.dumps(payload).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -1343,6 +1360,7 @@ def create_server(
             if ctype != "application/json":
                 raise _UnsupportedMediaTypeError("Content-Type must be application/json")
             clen = self._parse_content_length(MAX_BODY_BYTES)
+            self._body_consumed = True
             obj = json.loads(self.rfile.read(clen).decode("utf-8"))
             if not isinstance(obj, dict):
                 raise ValueError("JSON request body must be an object")
@@ -1386,6 +1404,7 @@ def create_server(
                         extra_headers={
                             "X-Frame-Options": "DENY",
                             "Content-Security-Policy": STRICT_CSP,
+                            "Permissions-Policy": "microphone=(self), camera=(), geolocation=()",
                         },
                     )
                     return
@@ -1436,7 +1455,14 @@ def create_server(
                     self._send_json(doc)
                 elif p == "/api/setup/local-ai":
                     mgr = self.server.local_llm_manager  # type: ignore[attr-defined]
-                    self._send_json(mgr.get_status())
+                    vmgr = self.server.local_voice_manager  # type: ignore[attr-defined]
+                    st = mgr.get_status()
+                    if vmgr is not None:
+                        st["voice"] = vmgr.get_status()
+                    self._send_json(st)
+                elif p == "/api/setup/local-voice":
+                    vmgr = self.server.local_voice_manager  # type: ignore[attr-defined]
+                    self._send_json(vmgr.get_status())
 
                 # --- v0.3 SMB CPA Workbench routes (strictly slug-confined) ---
                 elif p == "/api/smb/firm-overview":
@@ -1704,6 +1730,7 @@ def create_server(
                 self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
         def do_POST(self) -> None:  # noqa: N802
+            self._body_consumed = False
             if not self._check_host_and_origin():
                 return
             if not self._check_token():
@@ -1712,6 +1739,21 @@ def create_server(
             p = parsed.path
             qs = urllib.parse.parse_qs(parsed.query)
             try:
+                # Dedicated offline voice-note WAV transcription endpoint (returns editable draft text only; zero auto-post)
+                if p == "/api/voice/transcribe":
+                    ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+                    if ctype not in ("audio/wav", "audio/wave", "audio/x-wav", "application/octet-stream"):
+                        raise _UnsupportedMediaTypeError(
+                            "Content-Type for offline voice transcription must be audio/wav or application/octet-stream"
+                        )
+                    clen = self._parse_content_length(MAX_WAV_BYTES)
+                    self._body_consumed = True
+                    wav_bytes = self.rfile.read(clen)
+                    vmgr = self.server.local_voice_manager  # type: ignore[attr-defined]
+                    res = vmgr.transcribe_wav_bytes(wav_bytes, voice_id=_qs_first(qs, "voice_id"))
+                    self._send_json(res)
+                    return
+
                 # Dedicated binary/CSV upload endpoint capped at 25 MiB
                 if p == "/api/smb/import-csv":
                     ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
@@ -2448,12 +2490,30 @@ def create_server(
                     mgr = self.server.local_llm_manager  # type: ignore[attr-defined]
                     res = mgr.enable_async(
                         tier_id=str(body.get("tier_id") or "").strip() or None,
+                        custom_filename=str(body.get("custom_filename") or "").strip() or None,
+                        install_engine_only=bool(body.get("install_engine_only", False)),
                         consent_download=bool(body.get("consent_download", False)),
                     )
                     self._send_json(res)
+                elif p == "/api/setup/local-ai/cancel":
+                    mgr = self.server.local_llm_manager  # type: ignore[attr-defined]
+                    self._send_json(mgr.cancel_download())
                 elif p == "/api/setup/local-ai/stop":
                     mgr = self.server.local_llm_manager  # type: ignore[attr-defined]
                     self._send_json(mgr.stop())
+                elif p == "/api/setup/local-voice/install":
+                    vmgr = self.server.local_voice_manager  # type: ignore[attr-defined]
+                    res = vmgr.install_async(
+                        voice_id=str(body.get("voice_id") or "").strip() or None,
+                        consent_download=bool(body.get("consent_download", False)),
+                    )
+                    self._send_json(res)
+                elif p == "/api/setup/local-voice/cancel":
+                    vmgr = self.server.local_voice_manager  # type: ignore[attr-defined]
+                    self._send_json(vmgr.cancel_download())
+                elif p == "/api/setup/local-voice/remove":
+                    vmgr = self.server.local_voice_manager  # type: ignore[attr-defined]
+                    self._send_json(vmgr.remove_downloads())
                 elif p == "/api/shutdown":
                     if not allow_shutdown:
                         self._send_json(
@@ -2500,6 +2560,7 @@ def create_server(
     actual_port = srv.server_address[1]
     srv.session_token = token
     srv.local_llm_manager = LocalAIRuntimeManager(data_dir=ddir)
+    srv.local_voice_manager = LocalVoiceRuntimeManager(data_dir=ddir)
     srv.allowed_hosts = {
         f"127.0.0.1:{actual_port}",
         f"localhost:{actual_port}",

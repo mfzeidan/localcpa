@@ -852,7 +852,28 @@ def main(argv: Optional[List[str]] = None) -> None:
     )
     sp.add_argument("--json", dest="as_json", action="store_true", help="Output structured JSON instead of Markdown summary")
 
+    # --- voice-worker (internal crash-isolated offline speech-to-text worker) ---
+    sp_vw = sub.add_parser("voice-worker", help=argparse.SUPPRESS)
+    sp_vw.add_argument("--py-dir", type=Path, required=True)
+    sp_vw.add_argument("--lib-path", type=Path, required=True)
+    sp_vw.add_argument("--model", type=Path, required=True)
+    sp_vw.add_argument("--pcm-f32", type=Path, required=True)
+    sp_vw.add_argument("--backend", default="auto")
+
     args = p.parse_args(argv)
+
+    if args.group == "voice-worker":
+        from .local_voice_runtime import run_voice_worker_cli
+        rc = run_voice_worker_cli(
+            py_dir=args.py_dir,
+            lib_path=args.lib_path,
+            model_path=args.model,
+            pcm_f32_path=args.pcm_f32,
+            backend=args.backend,
+        )
+        if rc != 0:
+            raise SystemExit(rc)
+        return
 
     if args.group == "web":
         serve_web(
