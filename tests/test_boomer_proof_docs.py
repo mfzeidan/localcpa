@@ -233,6 +233,22 @@ class TestLinksResolve(unittest.TestCase):
                 target = f.parent / rel_path
                 self.assertTrue(target.exists(), f"{f.relative_to(REPO_ROOT)}: dead relative link {url}")
 
+    def test_no_scraper_hostile_trailing_punctuation_on_public_doc_urls(self) -> None:
+        """Prevent `https://...foo.md):` / `)).` 404s from plain-text regex URL scrapers."""
+        public_docs = [
+            REPO_ROOT / "README.md",
+            REPO_ROOT / "llms.txt",
+            REPO_ROOT / "NOTICE",
+            REPO_ROOT / "docs" / "cpa-quickstart.md",
+        ] + sorted((REPO_ROOT / "skills").glob("*/SKILL.md"))
+        # Non-fragment http(s) URLs inside Markdown links or parens must not have
+        # trailing punctuation glued immediately after `)` (e.g. `):`, `).`, `))`, `)*`).
+        pat = re.compile(r"https?://[^\s)#\"<>`]+(\)[.:;,)*]+)")
+        for f in public_docs:
+            txt = f.read_text(encoding="utf-8")
+            bad = [m.group(0) for m in pat.finditer(txt)]
+            self.assertEqual(bad, [], f"{f.relative_to(REPO_ROOT)} has scraper-hostile URL suffix(es): {bad}")
+
 
 class TestCounts(unittest.TestCase):
     def test_ui_and_doc_counts_match_live_registries(self) -> None:

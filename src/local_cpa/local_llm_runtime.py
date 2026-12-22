@@ -175,9 +175,8 @@ class RuntimeRecommendation:
 
 
 # Curated Apache-2.0 tiers with LIVE verified Hugging Face LFS SHA-256 digests.
-# Per AGENTS.md §2.8, keep `tier1` / `tier2` pinned to verified `v0.1` until joint manual review
-# approves promoting `LocalCPA-Qwen3.5-9B-v0.3.4-UD-Tacita-SeqGPTQ-d10.gguf` (which can already be
-# tested in 1 click by placing the `.gguf` in `<data_dir>/models/` and choosing it via `custom_filename`).
+# `tier1_laptop_8b` (`LocalCPA-Qwen3.5-9B-v0.3.4-UD-Tacita-SeqGPTQ-d10.gguf`) cleared the 204-item
+# paired-bootstrap ship gate (177/204 = 86.76%, 0 NEEDS_FACTS regressions) and AGENTS.md §2.8 manual review.
 MODEL_TIERS: Tuple[ModelTierSpec, ...] = (
     ModelTierSpec(
         tier_id="tier0_deterministic",

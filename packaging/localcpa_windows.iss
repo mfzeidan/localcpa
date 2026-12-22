@@ -3,10 +3,10 @@
 ; so CPAs on locked-down firm laptops can install, upgrade, and uninstall cleanly.
 ;
 ; Build (after running packaging/build_windows.ps1):
-;   iscc /DAppVersion=0.5.9 packaging\localcpa_windows.iss
+;   iscc /DAppVersion=0.6.0 packaging\localcpa_windows.iss
 
 #ifndef AppVersion
-  #define AppVersion "0.5.9"
+  #define AppVersion "0.6.0"
 #endif
 
 [Setup]

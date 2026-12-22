@@ -52,16 +52,16 @@ LocalCPA solves three specific problems that general-purpose cloud LLMs and gene
 
 ## Documentation Index
 
-- [README.md](https://github.com/mozap01/localcpa/blob/main/README.md): Overview, quickstart, 73-tool inventory, benchmarks, FAQ, and comparison matrix.
-- [docs/zero-screen-agent-mode.md](https://github.com/mozap01/localcpa/blob/main/docs/zero-screen-agent-mode.md): Headless Streamable HTTP & stdio MCP setup for AI agents (Grok Bot, Claude Code, Cursor, local Ollama).
-- [docs/competitive-eval.md](https://github.com/mozap01/localcpa/blob/main/docs/competitive-eval.md): Empirical comparison against `@invaro/opentax`, `filedcom/opentax`, Beancount, TaxHacker, and OpenAccountants.
-- [docs/smb-product-architecture-design.md](https://github.com/mozap01/localcpa/blob/main/docs/smb-product-architecture-design.md): SMB CPA write-up architecture, Schema v2 + sidecar tables, and guardrails (`XFER`, `DRAW`, `1099-K`, `1099-NEC`, `$2,500` de minimis).
-- [docs/release-packaging.md](https://github.com/mozap01/localcpa/blob/main/docs/release-packaging.md): Standalone macOS/Windows desktop packaging specs.
-- [skills/local-cpa/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/local-cpa/SKILL.md): Agent skill for CPA write-up, tax lead sheets, and GAAP/GASB/Single Audit workflows.
-- [skills/local-cpa-agent/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/local-cpa-agent/SKILL.md): Agent skill instructions for zero-screen monthly close over MCP.
-- [skills/bookkeeping-close/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/bookkeeping-close/SKILL.md): Task skill for end-to-end small-business monthly/year-end bookkeeping close without QuickBooks.
-- [skills/bank-reconciliation/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/bank-reconciliation/SKILL.md): Task skill for exact-cent (`$0.00`) CSV/PDF bank & credit-card reconciliation, deduplication, and transfer pairing.
-- [skills/excel-audit/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/excel-audit/SKILL.md): Task skill for pure-stdlib `.xlsx`/`.csv` close-workbook auditing, AU-C 240 GL anomaly/Benford testing, and AU-C 530 MUS sampling.
-- [skills/us-tax-workpapers/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/us-tax-workpapers/SKILL.md): Task skill for US federal small-business tax lead sheets (Schedule C/1120-S/1065/Schedule E), `1099-NEC`, `1040-ES`, and 2025/2026 OBBBA planning calculators.
-- [skills/cpa-first-run-guide/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/cpa-first-run-guide/SKILL.md): Plain-English first-time onboarding guide for CPAs, EAs, and bookkeepers (`IRC § 7216` privacy check, local vs. cloud check, OneDrive & sandbox guardrails, and 3-minute dry run).
-- [AGENTS.md](https://github.com/mozap01/localcpa/blob/main/AGENTS.md): Architectural invariants and engineering guardrails.
+- [README.md](https://github.com/mozap01/localcpa/blob/main/README.md) — Overview, quickstart, 73-tool inventory, benchmarks, FAQ, and comparison matrix.
+- [docs/zero-screen-agent-mode.md](https://github.com/mozap01/localcpa/blob/main/docs/zero-screen-agent-mode.md) — Headless Streamable HTTP & stdio MCP setup for AI agents (Grok Bot, Claude Code, Cursor, local Ollama).
+- [docs/competitive-eval.md](https://github.com/mozap01/localcpa/blob/main/docs/competitive-eval.md) — Empirical comparison against `@invaro/opentax`, `filedcom/opentax`, Beancount, TaxHacker, and OpenAccountants.
+- [docs/smb-product-architecture-design.md](https://github.com/mozap01/localcpa/blob/main/docs/smb-product-architecture-design.md) — SMB CPA write-up architecture, Schema v2 + sidecar tables, and guardrails (`XFER`, `DRAW`, `1099-K`, `1099-NEC`, `$2,500` de minimis).
+- [docs/release-packaging.md](https://github.com/mozap01/localcpa/blob/main/docs/release-packaging.md) — Standalone macOS/Windows desktop packaging specs.
+- [skills/local-cpa/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/local-cpa/SKILL.md) — Agent skill for CPA write-up, tax lead sheets, and GAAP/GASB/Single Audit workflows.
+- [skills/local-cpa-agent/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/local-cpa-agent/SKILL.md) — Agent skill instructions for zero-screen monthly close over MCP.
+- [skills/bookkeeping-close/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/bookkeeping-close/SKILL.md) — Task skill for end-to-end small-business monthly/year-end bookkeeping close without QuickBooks.
+- [skills/bank-reconciliation/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/bank-reconciliation/SKILL.md) — Task skill for exact-cent (`$0.00`) CSV/PDF bank & credit-card reconciliation, deduplication, and transfer pairing.
+- [skills/excel-audit/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/excel-audit/SKILL.md) — Task skill for pure-stdlib `.xlsx`/`.csv` close-workbook auditing, AU-C 240 GL anomaly/Benford testing, and AU-C 530 MUS sampling.
+- [skills/us-tax-workpapers/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/us-tax-workpapers/SKILL.md) — Task skill for US federal small-business tax lead sheets (Schedule C/1120-S/1065/Schedule E), `1099-NEC`, `1040-ES`, and 2025/2026 OBBBA planning calculators.
+- [skills/cpa-first-run-guide/SKILL.md](https://github.com/mozap01/localcpa/blob/main/skills/cpa-first-run-guide/SKILL.md) — Plain-English first-time onboarding guide for CPAs, EAs, and bookkeepers (`IRC § 7216` privacy check, local vs. cloud check, OneDrive & sandbox guardrails, and 3-minute dry run).
+- [AGENTS.md](https://github.com/mozap01/localcpa/blob/main/AGENTS.md) — Architectural invariants and engineering guardrails.

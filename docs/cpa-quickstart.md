@@ -40,7 +40,7 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 *Great for CPA firms wanting zero `IRC § 7216` third-party cloud exposure and zero terminal commands.*
 
 1. **Install LocalCPA:**
-   - **Windows / Mac Desktop App (Zero Python, Zero Terminal, No GitHub Account Required):** Download the latest installer from **[GitHub Releases (Latest)](https://github.com/mozap01/localcpa/releases/latest)**:
+   - **Windows / Mac Desktop App (Zero Python, Zero Terminal, No GitHub Account Required):** Download the latest installer from [**GitHub Releases (Latest)**](https://github.com/mozap01/localcpa/releases/latest) below:
      - **Windows 10/11:** `LocalCPA-Setup-*-win64.exe` (standard per-user installer — no admin prompt needed)
      - **Mac with Apple chip (M1 or newer):** `LocalCPA-*-macos-arm64.dmg` (open it and drag **LocalCPA** into Applications, then open it from Applications)
      - **Mac with Intel processor:** `LocalCPA-*-macos-x86_64.dmg` (open it and drag **LocalCPA** into Applications, then open it from Applications)
@@ -68,10 +68,10 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 ### Track 2 (Explore & Work With Claude Desktop — 1-Click Connect)
 *Great if you want to explore LocalCPA conversationally with Claude right away — try it risk-free on the fake **Apex Plumbing Demo** or dummy data, or use it on your own / firm-policy-approved books (with `Rev. Proc. 2013-14` consent for live client tax files).*
 
-1. Install **LocalCPA** (Track 1) and install the official **[Claude Desktop app](https://claude.ai/download)** — **not** `claude.ai` in Chrome.
+1. Install **LocalCPA** (Track 1) and install the official [**Claude Desktop app**](https://claude.ai/download) — **not** `claude.ai` in Chrome.
 2. Open the LocalCPA app → click **Setup & Connections** in the top bar → check the `IRC § 7216` acknowledgement box → click **Connect Claude Desktop**.
    - LocalCPA automatically detects both standard Windows installs (`%APPDATA%\Claude`) and Microsoft Store / MSIX installs (`LocalCache\Roaming\Claude`) and wires all 73 tools cleanly (zero manual JSON editing!).
-   - *(Upstream reference if you want to inspect Anthropic's connector docs: [Model Context Protocol User Quickstart](https://modelcontextprotocol.io/quickstart/user).)*
+   - *Upstream reference if you want to inspect Anthropic's connector docs: [Model Context Protocol User Quickstart](https://modelcontextprotocol.io/quickstart/user) guide.*
 3. **Crucial Windows Step:** Clicking the `X` on Claude Desktop only minimizes it to the taskbar tray. **Right-click the Claude icon in the bottom-right Windows System Tray (`^`) → Quit**, then reopen Claude Desktop.
 4. **Paste this 10-Second Local Check Prompt into Claude Desktop:**
    > *"Before we look at any files, check whether you have LocalCPA tools connected (`smb_list_workspaces` or `split_1099b_statement`) and tell me the exact folder path on my PC where LocalCPA stores data. Do NOT make up an answer or create a web artifact. If you do not see LocalCPA tools, stop and tell me: 'NOT CONNECTED — running in cloud-only mode.'"*
