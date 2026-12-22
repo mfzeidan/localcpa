@@ -106,8 +106,67 @@ def find_available_port(preferred: int = 8742, host: str = "127.0.0.1") -> int:
     return preferred
 
 
+_WIN32_WEBVIEW_PROBE_CACHE: Optional[bool] = None
+
+
+def _probe_windows_clr_webview_safe() -> bool:
+    """
+    Verify out-of-process that `pythonnet` / `.NET Framework v4.0.30319` (`webview.platforms.winforms`)
+    initializes without triggering a kernel-level `0xC0000409` (`__fastfail`) on Windows 11 ARM64
+    under x64 Prism emulation.
+    """
+    global _WIN32_WEBVIEW_PROBE_CACHE
+    if _WIN32_WEBVIEW_PROBE_CACHE is not None:
+        return _WIN32_WEBVIEW_PROBE_CACHE
+    try:
+        if getattr(sys, "frozen", False):
+            exe_dir = Path(sys.executable).resolve().parent
+            mcp_bin = exe_dir / "LocalCPA-mcp.exe"
+            cmd = [str(mcp_bin if mcp_bin.is_file() else Path(sys.executable).resolve()), "--probe-webview"]
+        else:
+            cmd = [sys.executable, str(Path(__file__).resolve()), "--probe-webview"]
+        proc = subprocess.run(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=8,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            check=False,
+        )
+        _WIN32_WEBVIEW_PROBE_CACHE = proc.returncode == 0
+    except Exception:
+        _WIN32_WEBVIEW_PROBE_CACHE = False
+    return _WIN32_WEBVIEW_PROBE_CACHE
+
+
+def _open_windows_edge_app_or_browser(url: str, *, prefer_app_window: bool) -> None:
+    """Open `url` in a chromeless Microsoft Edge `--app=` window on Windows when available, else default browser."""
+    if sys.platform == "win32" and prefer_app_window:
+        candidates = [
+            Path(os.environ.get("ProgramFiles(x86)") or r"C:\Program Files (x86)") / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+            Path(os.environ.get("ProgramFiles") or r"C:\Program Files") / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+        ]
+        for edge_exe in candidates:
+            if edge_exe.is_file():
+                try:
+                    subprocess.Popen(
+                        [str(edge_exe), f"--app={url}"],
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                    return
+                except Exception:
+                    break
+    webbrowser.open(url)
+
+
 def _try_import_webview(*, verify_platform: bool = False) -> Optional[Any]:
     """Lazily import optional `pywebview` without ever requiring it for CLI/MCP/core use."""
+    if sys.platform == "win32" and not _probe_windows_clr_webview_safe():
+        return None
     try:
         mod = importlib.import_module("webview")
     except ImportError:
@@ -560,6 +619,16 @@ def _first_positional_arg(raw_argv: Sequence[str]) -> Optional[str]:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     _configure_utf8_stdio()
     raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if "--probe-webview" in raw_argv:
+        try:
+            importlib.import_module("webview")
+            if sys.platform == "darwin":
+                importlib.import_module("webview.platforms.cocoa")
+            elif sys.platform == "win32":
+                importlib.import_module("webview.platforms.winforms")
+            return 0
+        except Exception:
+            return 1
     if _first_positional_arg(raw_argv) in _CLI_SUBCOMMANDS:
         from local_cpa.cli import main as cli_main
         return int(cli_main(raw_argv) or 0)
@@ -685,7 +754,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             pass
 
     if not args.no_browser and not os.environ.get("LOCAL_CPA_NO_BROWSER"):
-        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+        threading.Timer(
+            0.4,
+            lambda: _open_windows_edge_app_or_browser(url, prefer_app_window=want_native_window),
+        ).start()
 
     print(f"LocalCPA v{__version__} running locally at {url} (127.0.0.1 only · Press Ctrl+C to stop)", flush=True)
     try:

@@ -4286,11 +4286,13 @@
           modelSel.value = "file:" + customFiles[0].filename;
         } else if (rec.tier_id && rec.tier_id !== "tier0_deterministic") {
           modelSel.value = "tier:" + rec.tier_id;
+        } else if (tiers.length > 0) {
+          modelSel.value = "tier:" + tiers[0].tier_id;
         }
-        modelRow.classList.toggle("hidden", customFiles.length === 0 && rec.tier_id === "tier0_deterministic");
+        modelRow.classList.toggle("hidden", tiers.length === 0 && customFiles.length === 0);
       }
 
-      const canEnableAny = rec.tier_id !== "tier0_deterministic" || customFiles.length > 0;
+      const canEnableAny = tiers.length > 0 || customFiles.length > 0;
       if (btnEnable) {
         if (!canEnableAny) {
           btnEnable.classList.add("hidden");

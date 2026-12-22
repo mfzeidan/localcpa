@@ -297,18 +297,25 @@ def _detect_total_ram_gb() -> float:
                     if line.startswith("MemTotal:"):
                         return round(int(line.split()[1]) / (1024 ** 2), 1)
         if sys_name == "windows":
-            out = subprocess.check_output(
-                [
-                    "powershell",
-                    "-NoProfile",
-                    "-Command",
-                    "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory",
-                ],
-                text=True,
-                timeout=5,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            ).strip()
-            return round(int(out) / (1024 ** 3), 1)
+            import ctypes
+
+            class _MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            stat = _MEMORYSTATUSEX()
+            stat.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):  # type: ignore[attr-defined]
+                return round(int(stat.ullTotalPhys) / (1024 ** 3), 1)
     except Exception:
         pass
     return 8.0
@@ -353,7 +360,8 @@ def detect_hardware(models_dir: Optional[Path] = None) -> HardwareProfile:
         # while exposing the true host CPU in PROCESSOR_ARCHITEW6432. Because llama-server.exe runs
         # out-of-process, selecting the native ARM64 engine gives 2-3x faster inference on ARM PCs/VMs.
         wow64_arch = os.environ.get("PROCESSOR_ARCHITEW6432", "").strip().lower()
-        if wow64_arch in ("arm64", "aarch64"):
+        proc_ident = os.environ.get("PROCESSOR_IDENTIFIER", "").strip().lower()
+        if wow64_arch in ("arm64", "aarch64") or "armv8" in proc_ident or "arm64" in proc_ident:
             arch = "arm64"
     is_apple_silicon = sys_name == "darwin" and arch in ("arm64", "aarch64")
     gpu_name, vram_gb = _detect_nvidia_gpu()

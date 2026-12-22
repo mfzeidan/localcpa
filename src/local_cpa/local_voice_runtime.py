@@ -170,8 +170,12 @@ def select_voice_engine_artifact(hw: HardwareProfile) -> Optional[EngineArtifact
             return PINNED_TRANSCRIBE_ENGINES["macos_arm64_metal"]
         if arch in ("x86_64", "amd64"):
             return PINNED_TRANSCRIBE_ENGINES["macos_x64_cpu"]
-    if os_n == "windows" and arch in ("amd64", "x86_64"):
-        return PINNED_TRANSCRIBE_ENGINES["windows_x64_cpu_vulkan"]
+    if os_n == "windows":
+        # `transcribe.dll` is loaded in-process via `ctypes.CDLL` inside `voice-worker`, so match
+        # the running Python interpreter ABI (`AMD64` in win64 builds, even on Windows 11 ARM64).
+        py_ver_low = sys.version.lower()
+        if "amd64" in py_ver_low or ("arm64" not in py_ver_low and arch in ("amd64", "x86_64")):
+            return PINNED_TRANSCRIBE_ENGINES["windows_x64_cpu_vulkan"]
     if os_n == "linux":
         if arch in ("arm64", "aarch64"):
             return PINNED_TRANSCRIBE_ENGINES["linux_arm64_cpu_vulkan"]
