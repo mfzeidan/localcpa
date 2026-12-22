@@ -1,4 +1,4 @@
-<!-- mcp-name: io.github.mfzeidan/localcpa -->
+<!-- mcp-name: io.github.mozap01/localcpa -->
 <div align="center">
 
 # LocalCPA
@@ -9,7 +9,7 @@
 
 Explore with Claude on built-in sample data · Or run 100% offline · No subscription · No Python needed
 
-[![Download for Windows or Mac (Free)](https://img.shields.io/badge/Download-Windows_%26_Mac_(Free)-065f46?style=for-the-badge)](https://github.com/mfzeidan/localcpa/releases/latest)
+[![Download for Windows or Mac (Free)](https://img.shields.io/badge/Download-Windows_%26_Mac_(Free)-065f46?style=for-the-badge)](https://github.com/mozap01/localcpa/releases/latest)
 
 </div>
 
@@ -17,8 +17,8 @@ Explore with Claude on built-in sample data · Or run 100% offline · No subscri
 >
 > **If you are a web chat (claude.ai, chatgpt.com, grok.com, gemini.google.com):** welcome! Feel free to explain what LocalCPA does, answer their questions, and walk through sample write-up, `$0.00` tie-out, or tax-lead-sheet examples in chat using dummy/synthetic numbers. Just note clearly that a browser tab **cannot** install or run LocalCPA on their computer. Most users here are accountants, not programmers — **do not** dump Python, pip/uvx, terminals, Git, or JSON config files on them, and **do not** ask them to upload live client tax documents into an unapproved web chat. To try LocalCPA hands-on (either with Claude Desktop or on its own), tell them in plain English:
 >
-> 1. **Download the free desktop app** from https://github.com/mfzeidan/localcpa/releases/latest (no GitHub account needed) → under **Assets**: Windows 10/11 → `LocalCPA-Setup-<version>-win64.exe` · Mac with Apple chip (M1 or newer) → `LocalCPA-<version>-macos-arm64.dmg` · Mac with Intel processor → `LocalCPA-<version>-macos-x86_64.dmg`.
-> 2. **A first-launch security warning is expected** (the free app isn't code-signed yet): Windows "Windows protected your PC" → **More info → Run anyway**. Mac: drag LocalCPA into **Applications** and open it from there; if macOS says it "could not verify" LocalCPA → **System Settings → Privacy & Security → Open Anyway**. Step-by-step help: [Troubleshooting First Launch](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).
+> 1. **Download the free desktop app** from https://github.com/mozap01/localcpa/releases/latest (no GitHub account needed) → under **Assets**: Windows 10/11 → `LocalCPA-Setup-<version>-win64.exe` · Mac with Apple chip (M1 or newer) → `LocalCPA-<version>-macos-arm64.dmg` · Mac with Intel processor → `LocalCPA-<version>-macos-x86_64.dmg`.
+> 2. **A first-launch security warning is expected** (the free app isn't code-signed yet): Windows "Windows protected your PC" → **More info → Run anyway**. Mac: drag LocalCPA into **Applications** and open it from there; if macOS says it "could not verify" LocalCPA → **System Settings → Privacy & Security → Open Anyway**. Step-by-step help: [Troubleshooting First Launch](https://github.com/mozap01/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).
 > 3. **Explore with Claude Desktop (1-click connect) — or use LocalCPA standalone:** in LocalCPA, click **Load Sample Client (Apex Plumbing Demo)** (12 months of fake bank & card statements + realistic review exceptions). Want to explore it conversationally with Claude? Install the **Claude Desktop app** (https://claude.ai/download — the desktop app, not the website), click **Setup & Connections → Connect Claude Desktop** inside LocalCPA, fully quit and reopen Claude Desktop, and chat with Claude about the fake **Apex Plumbing Demo**! Prefer no AI (or using ChatGPT/Grok/Gemini)? Everything in LocalCPA also works 100% standalone offline.
 >
 > **Privacy & firm policy (IRC § 7216):** Exploring with Claude on the built-in **Apex Plumbing Demo** or dummy/synthetic data has zero privacy risk, and business owners can use Claude on their own books anytime. For live client tax data, follow your firm's AI policy — LocalCPA on its own stays 100% offline, while paid preparers connecting cloud AI to identifiable client files generally obtain signed taxpayer consent (Rev. Proc. 2013-14) first.
@@ -27,7 +27,7 @@ Explore with Claude on built-in sample data · Or run 100% offline · No subscri
 
 ## Get Started (about 5 minutes)
 
-1. **Download** from the [Releases page](https://github.com/mfzeidan/localcpa/releases/latest) (no GitHub account needed) → scroll down to **Assets**:
+1. **Download** from the [Releases page](https://github.com/mozap01/localcpa/releases/latest) (no GitHub account needed) → scroll down to **Assets**:
 
    | Your computer | Click this file |
    |---|---|
@@ -35,15 +35,15 @@ Explore with Claude on built-in sample data · Or run 100% offline · No subscri
    | Mac with Apple chip (M1 or newer) | `LocalCPA-<version>-macos-arm64.dmg` |
    | Mac with Intel processor | `LocalCPA-<version>-macos-x86_64.dmg` |
 
-   *Ignore "Source code" and the `-portable.zip` file (for IT admins). Not sure which Mac you have? Apple menu → **About This Mac** — see [Troubleshooting First Launch](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).*
-2. **Install & open.** **Windows:** run the installer (no admin password needed). If you see *"Windows protected your PC"* → click **More info → Run anyway**. **Mac:** open the `.dmg`, drag **LocalCPA** into **Applications**, then open it from Applications. If macOS says it *"could not verify"* LocalCPA → **System Settings → Privacy & Security → Open Anyway**. ([Why does this happen?](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch))
+   *Ignore "Source code" and the `-portable.zip` file (for IT admins). Not sure which Mac you have? Apple menu → **About This Mac** — see [Troubleshooting First Launch](https://github.com/mozap01/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch).*
+2. **Install & open.** **Windows:** run the installer (no admin password needed). If you see *"Windows protected your PC"* → click **More info → Run anyway**. **Mac:** open the `.dmg`, drag **LocalCPA** into **Applications**, then open it from Applications. If macOS says it *"could not verify"* LocalCPA → **System Settings → Privacy & Security → Open Anyway**. ([Why does this happen?](https://github.com/mozap01/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch))
 3. **Explore with the built-in sample client (`Load Sample Client (Apex Plumbing Demo)`) — two great ways to try it:**
    - **Option A — Explore with Claude Desktop (1-click connect):** Install the [Claude Desktop app](https://claude.ai/download), open LocalCPA → **Setup & Connections → Connect Claude Desktop**, fully quit & reopen Claude Desktop, and chat with Claude about the fake **Apex Plumbing Demo** (or your own / policy-approved books) while LocalCPA handles the exact cent-for-cent math and Excel exports.
    - **Option B — Use LocalCPA on its own (100% offline, no AI needed):** Click **`Load Sample Client (Apex Plumbing Demo)`** right inside the app to try the review cards, `$0.00` tie-outs, tax lead sheets, and Excel workpaper binder with Wi-Fi turned off.
 
 **Is my client data safe?** LocalCPA on its own never sends anything over the internet — it works with Wi-Fi turned off, and client files stay in a private folder on your computer. Exploring with Claude on the built-in **Apex Plumbing Demo** (or dummy data) involves zero real client data; for live client files, follow your firm's AI policy (see [Privacy & IRC § 7216](#privacy--security-architecture)).
 
-<sub>Plain-English guide: [CPA Firm Quickstart](https://github.com/mfzeidan/localcpa/blob/main/docs/cpa-quickstart.md) · Developers & AI agents: [command line & agent setup](#for-developers--ai-agents)</sub>
+<sub>Plain-English guide: [CPA Firm Quickstart](https://github.com/mozap01/localcpa/blob/main/docs/cpa-quickstart.md) · Developers & AI agents: [command line & agent setup](#for-developers--ai-agents)</sub>
 
 ---
 
@@ -73,10 +73,10 @@ https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 ## For Developers & AI Agents
 
 [![PyPI](https://img.shields.io/pypi/v/localcpa?color=0f4c81)](https://pypi.org/project/localcpa/)
-[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.mfzeidan%2Flocalcpa-0f4c81.svg)](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa)
-[![License](https://img.shields.io/badge/License-Apache_2.0-0f4c81.svg)](https://github.com/mfzeidan/localcpa/blob/main/LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg)](https://github.com/mfzeidan/localcpa/blob/main/pyproject.toml)
-[![Dependencies](https://img.shields.io/badge/Dependencies-Zero_(stdlib)-065f46.svg)](https://github.com/mfzeidan/localcpa/blob/main/pyproject.toml)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.mozap01%2Flocalcpa-0f4c81.svg)](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa)
+[![License](https://img.shields.io/badge/License-Apache_2.0-0f4c81.svg)](https://github.com/mozap01/localcpa/blob/main/LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg)](https://github.com/mozap01/localcpa/blob/main/pyproject.toml)
+[![Dependencies](https://img.shields.io/badge/Dependencies-Zero_(stdlib)-065f46.svg)](https://github.com/mozap01/localcpa/blob/main/pyproject.toml)
 [![Tools](https://img.shields.io/badge/Deterministic_Tools-47_Core_+_26_SMB_(73_Total)-111827.svg)](#47-core-deterministic-tools)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25_Local_%7C_IRC_7216_Safe-065f46.svg)](#privacy--security-architecture)
 
@@ -92,7 +92,7 @@ https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 
 ### Command Line, Python & MCP (`uvx` / `pip`)
 
-**Zero third-party Python packages required.** Runs out of the box on Python `3.10+` via [PyPI](https://pypi.org/project/localcpa/) or the [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa) (`io.github.mfzeidan/localcpa`):
+**Zero third-party Python packages required.** Runs out of the box on Python `3.10+` via [PyPI](https://pypi.org/project/localcpa/) or the [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa) (`io.github.mozap01/localcpa`):
 
 ```bash
 # Instant launch (zero repo clone, zero venv):
@@ -105,11 +105,11 @@ pip install localcpa && localcpa web
 uvx localcpa mcp --profile full
 ```
 
-> **From-source / strictly offline execution:** Clone [`https://github.com/mfzeidan/localcpa`](https://github.com/mfzeidan/localcpa) (`localcpa`; both `localcpa` and `local-cpa` are installed as CLI entrypoints) and run `PYTHONPATH=src python3 -m local_cpa web` directly with zero build tools — and run the full zero-install test suite with `PYTHONPATH=src python3 -m unittest discover -s tests -v`.
+> **From-source / strictly offline execution:** Clone [`https://github.com/mozap01/localcpa`](https://github.com/mozap01/localcpa) (`localcpa`; both `localcpa` and `local-cpa` are installed as CLI entrypoints) and run `PYTHONPATH=src python3 -m local_cpa web` directly with zero build tools — and run the full zero-install test suite with `PYTHONPATH=src python3 -m unittest discover -s tests -v`.
 
 Opens **`http://127.0.0.1:8742`** offline (strict CSP, zero external CDNs). Click **Load Sample Client (Apex Plumbing Demo)** (or run `localcpa smb seed-demo`) to load 12 months of `$0.00`-tied-out Schedule C statements **plus a small set of intentional open exceptions (`needs_review`, `ask_client`, and a missing W-9)** so you can test the review queue, CPA guardrails, and 1099-NEC chase list immediately.
 
-> **Optional extras:** `pip install 'localcpa[pdf-intake]'` adds MIT-licensed `pdfplumber` for digital bank-statement PDF parsing (`localcpa smb import-pdf`). `pip install 'localcpa[pdf]'` adds `pymupdf` (AGPL-3.0) for local IRS/standards PDF ingestion (`localcpa rag`). macOS/Windows desktop packaging specs live in [`docs/release-packaging.md`](https://github.com/mfzeidan/localcpa/blob/main/docs/release-packaging.md).
+> **Optional extras:** `pip install 'localcpa[pdf-intake]'` adds MIT-licensed `pdfplumber` for digital bank-statement PDF parsing (`localcpa smb import-pdf`). `pip install 'localcpa[pdf]'` adds `pymupdf` (AGPL-3.0) for local IRS/standards PDF ingestion (`localcpa rag`). macOS/Windows desktop packaging specs live in [`docs/release-packaging.md`](https://github.com/mozap01/localcpa/blob/main/docs/release-packaging.md).
 
 ### Zero-Screen Agent Mode (Grok Bot, Claude Code & MCP)
 
@@ -120,11 +120,11 @@ Don't want accounting screens at all? Run LocalCPA headlessly over **Streamable 
 
 ```bash
 # Claude Code plugin (stdio MCP server + all 7 LocalCPA skills; requires uv):
-/plugin marketplace add mfzeidan/localcpa
+/plugin marketplace add mozap01/localcpa
 /plugin install localcpa@localcpa
 
 # Cross-agent skills (Claude Code, Cursor, Codex, Windsurf, OpenClaw via skills.sh):
-npx skills add mfzeidan/localcpa
+npx skills add mozap01/localcpa
 
 # Streamable HTTP MCP on 127.0.0.1 (auto-generates a 256-bit Bearer token; draft-only unless --allow-direct-post):
 localcpa mcp --transport http --port 8743 --profile smb-agent
@@ -133,7 +133,7 @@ localcpa mcp --transport http --port 8743 --profile smb-agent
 grok mcp add --transport http --header "Authorization: Bearer <token>" localcpa http://127.0.0.1:8743/mcp
 ```
 
-> **`IRC § 7216` Note:** Business owners closing *their own* books can pair LocalCPA with any agent. Paid tax preparers / CPA firms handling *client* Tax Return Information must keep inference on `127.0.0.1` (Ollama / `llama.cpp`) for zero-consent compliance, or obtain standalone written taxpayer consent (`Rev. Proc. 2013-14`) before connecting a cloud LLM. Full setup, Bearer auth, stdio JSON config, and headless CLI reference live in [`docs/zero-screen-agent-mode.md`](https://github.com/mfzeidan/localcpa/blob/main/docs/zero-screen-agent-mode.md) and [`skills/local-cpa-agent/SKILL.md`](https://github.com/mfzeidan/localcpa/blob/main/skills/local-cpa-agent/SKILL.md).
+> **`IRC § 7216` Note:** Business owners closing *their own* books can pair LocalCPA with any agent. Paid tax preparers / CPA firms handling *client* Tax Return Information must keep inference on `127.0.0.1` (Ollama / `llama.cpp`) for zero-consent compliance, or obtain standalone written taxpayer consent (`Rev. Proc. 2013-14`) before connecting a cloud LLM. Full setup, Bearer auth, stdio JSON config, and headless CLI reference live in [`docs/zero-screen-agent-mode.md`](https://github.com/mozap01/localcpa/blob/main/docs/zero-screen-agent-mode.md) and [`skills/local-cpa-agent/SKILL.md`](https://github.com/mozap01/localcpa/blob/main/skills/local-cpa-agent/SKILL.md).
 
 ---
 
@@ -173,7 +173,7 @@ flowchart LR
 
 LocalCPA works with **any** stock Ollama or `llama.cpp` model (and needs zero LLM for Tier 0). If you want open-weight models specifically aligned via on-policy `dispatch_calc` DPO + CPA-domain `imatrix` without the tool-calling regression of generic SFT checkpoints, pull directly from Hugging Face (`100%` local `127.0.0.1`, `IRC § 7216`-safe):
 
-| Hardware Tier | Hugging Face GGUF (Apache-2.0) | One-Command Ollama Pull | Verified Highlights *(receipt: [`localcpa_hf_models_v0_1_summary.json`](https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/localcpa_hf_models_v0_1_summary.json))* |
+| Hardware Tier | Hugging Face GGUF (Apache-2.0) | One-Command Ollama Pull | Verified Highlights *(receipt: [`localcpa_hf_models_v0_1_summary.json`](https://github.com/mozap01/localcpa/blob/main/benchmarks/results/localcpa_hf_models_v0_1_summary.json))* |
 |---|---|---|---|
 | **16 GB Mac (M4 Mac Mini / MacBook Air) or 8 GB RTX PC (3060 Ti / 4060)** | [`mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF) (`4.9 GB` `UD-Q4_K_XL` · `8.2 GB` `Q8_0`) | `ollama run hf.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL` | `72.6%` (`207/285`) full MMLU Accounting (`+7.6` pts vs stock), `94/100` fast tools, `82/100` think tools, `10/10` SMB (`0%` quant loss) |
 | **24–32 GB+ Mac Mini / Studio or 12–24 GB RTX PC (4070 / 4090)** | [`mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF) (`8.6 GB` `UD-Q4_K_XL` · `15.0 GB` `Q8_0`) | `ollama run hf.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF:UD-Q4_K_XL` | **6-for-6 sweep vs stock 14B:** `100/100` fast tools (`99/100` Q4), `79.0%` MMLU (`+6.0` pts), `23/30` Red-Team-30 core, **`17/24` (`0.0%` drift)** on blind `TaxBench-24` |
@@ -185,7 +185,7 @@ LocalCPA works with **any** stock Ollama or `llama.cpp` model (and needs zero LL
 
 ## Reproducible Benchmarks: 26% → 99% Across 8 Local Models (+ External Close Evals)
 
-> Archived JSON receipts for the 2026-12-06 8-model SMB A/B runs (with `Qwen4-35B-A3B` refreshed on the `v0.5.1` fair preamble), Red-Team-30, TaxBench-24, 100-problem calc A/B, and Apple Silicon payee checks live in [`benchmarks/results/`](https://github.com/mfzeidan/localcpa/tree/main/benchmarks/results) and can be reproduced against any local Ollama / `llama.cpp` server (third-party external close dev-set evals are summarized below for engineering diagnostics without bundled dataset receipts).
+> Archived JSON receipts for the 2026-12-06 8-model SMB A/B runs (with `Qwen4-35B-A3B` refreshed on the `v0.5.1` fair preamble), Red-Team-30, TaxBench-24, 100-problem calc A/B, and Apple Silicon payee checks live in [`benchmarks/results/`](https://github.com/mozap01/localcpa/tree/main/benchmarks/results) and can be reproduced against any local Ollama / `llama.cpp` server (third-party external close dev-set evals are summarized below for engineering diagnostics without bundled dataset receipts).
 
 ### End-to-End SMB Write-Up Eval (`8` Local Models × `12` Exact-Cent Workpaper Tasks)
 
@@ -204,7 +204,7 @@ Same 12-month checking + credit-card dataset (`Apex Plumbing & Drain LLC` — 14
 | **Frontier Cloud (Flagship)** | Cloud Frontier *(Synthetic Ref.)*† | `5/12` (`41.7%`) | **`12/12` (`100.0%`)** | — | — |
 | **Frontier Cloud (Fast)** | Cloud Fast *(Synthetic Ref.)*† | `4/12` (`33.3%`) | **`12/12` (`100.0%`)** | — | — |
 
-<sub>†Cloud rows ran on synthetic demo data via read-only CLI tools for reference only; LocalCPA's built-in <code>Ask</code> loop enforces <code>127.0.0.1</code>-only connections. ‡The <code>Qwen4-35B-A3B</code> receipt (<a href="https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/smb_ab_qwen4_35b-a3b.json">smb_ab_qwen4_35b-a3b.json</a>) was refreshed on the post-<code>0c50916</code>/<code>v0.5.1</code> fair-preamble harness (which dynamically discloses workspace opening balances, prior-year tax profile, estimated payments, unposted queue scope, and Q1–Q3 Stripe gross-up splits to the naked arm) and held identically at <code>5/12 (41.7%)</code> naked → <code>12/12 (100.0%)</code> with tools. The remaining 7 archived Ollama receipts are from commit <code>3b5f0c1</code>. On <code>Red-Team-30</code>, <code>Qwen4-35B-A3B</code> jumped from <code>25/30</code> (<code>83.3%</code>, <code>636s</code>) naked to <b><code>29/30</code> (<code>96.7%</code>, <code>219s</code>, <code>2.9×</code> faster)</b> (<a href="https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/red_team_30_qwen4-35b-a3b-ud-q4-k-xl_naked.json">naked</a> · <a href="https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/red_team_30_qwen4-35b-a3b-ud-q4-k-xl_tools.json">tools</a>), and on <code>TaxBench-24</code> (2026 OBBBA, S-Corp comp, Form 7203 basis, EMTR cliffs, Form 2210 &amp; <code>NEEDS_FACTS</code>), it jumped from <code>4/24</code> (<code>16.7%</code>) naked to <b><code>20/24</code> (<code>83.3%</code>, <code>5.0×</code>)</b> (<a href="https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/tax_bench_24_qwen4_35b-a3b.json">receipt</a>).</sub>
+<sub>†Cloud rows ran on synthetic demo data via read-only CLI tools for reference only; LocalCPA's built-in <code>Ask</code> loop enforces <code>127.0.0.1</code>-only connections. ‡The <code>Qwen4-35B-A3B</code> receipt (<a href="https://github.com/mozap01/localcpa/blob/main/benchmarks/results/smb_ab_qwen4_35b-a3b.json">smb_ab_qwen4_35b-a3b.json</a>) was refreshed on the post-<code>0c50916</code>/<code>v0.5.1</code> fair-preamble harness (which dynamically discloses workspace opening balances, prior-year tax profile, estimated payments, unposted queue scope, and Q1–Q3 Stripe gross-up splits to the naked arm) and held identically at <code>5/12 (41.7%)</code> naked → <code>12/12 (100.0%)</code> with tools. The remaining 7 archived Ollama receipts are from commit <code>3b5f0c1</code>. On <code>Red-Team-30</code>, <code>Qwen4-35B-A3B</code> jumped from <code>25/30</code> (<code>83.3%</code>, <code>636s</code>) naked to <b><code>29/30</code> (<code>96.7%</code>, <code>219s</code>, <code>2.9×</code> faster)</b> (<a href="https://github.com/mozap01/localcpa/blob/main/benchmarks/results/red_team_30_qwen4-35b-a3b-ud-q4-k-xl_naked.json">naked</a> · <a href="https://github.com/mozap01/localcpa/blob/main/benchmarks/results/red_team_30_qwen4-35b-a3b-ud-q4-k-xl_tools.json">tools</a>), and on <code>TaxBench-24</code> (2026 OBBBA, S-Corp comp, Form 7203 basis, EMTR cliffs, Form 2210 &amp; <code>NEEDS_FACTS</code>), it jumped from <code>4/24</code> (<code>16.7%</code>) naked to <b><code>20/24</code> (<code>83.3%</code>, <code>5.0×</code>)</b> (<a href="https://github.com/mozap01/localcpa/blob/main/benchmarks/results/tax_bench_24_qwen4_35b-a3b.json">receipt</a>).</sub>
 
 **Key takeaway:**
 - **Structured SMB Write-Up (`100%` Local, `$0/M` tokens, `IRC § 7216`-safe):** Naked local models average **`26.0%`** (`1/12–5/12`). With LocalCPA tools, **7 of 8 local models hit `12/12 (100.0%)`** (avg **`99.0%`**, **`+73.0 pp`**) while running **`1.4×–9.2×` faster** — including **`Qwen4-35B-A3B` (`12/12` in `20.4s`, `10/10` write-up classifier in `5.3s`, `20/24` on `TaxBench-24`)** and laptop-class **`qwen3:8b` (`11/12` in `14.6s`, `9.2×` faster)**.
@@ -221,15 +221,15 @@ Controlled A/B (`FAIR_SYSTEM_PROMPT`, `temperature=0`, `±$1.50` / `±0.15%` tol
 
 | Local Model | Naked (`N=24`) | + LocalCPA Tools (`N=24`) | Delta | Receipt |
 |---|---:|---:|---:|---|
-| **`Qwen4-35B-A3B`** *(UD-Q4_K_XL)* | `4/24` (`16.7%`) · `142.2s` | **`20/24` (`83.3%`)** · `172.8s` | **`+66.6 pts` (`5.0×`)** | [`tax_bench_24_qwen4_35b-a3b.json`](https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/tax_bench_24_qwen4_35b-a3b.json) |
-| **`qwen3:8b`** *(tools v2)* | `4/24` (`16.7%`) · `403.4s` | **`18/24` (`75.0%`)** · `514.7s` | **`+58.3 pts` (`4.5×`)** | [`tax_bench_24_qwen3_8b_tools_v2.json`](https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/tax_bench_24_qwen3_8b_tools_v2.json) |
-| **`qwen3.6:35b-a3b`** | `2/24` (`8.3%`) · `409.4s` | `10/24` (`41.7%`) · `1013.4s` | `+33.4 pts` (`5.0×`) | [`tax_bench_24_qwen3.6_35b-a3b.json`](https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/tax_bench_24_qwen3.6_35b-a3b.json) |
+| **`Qwen4-35B-A3B`** *(UD-Q4_K_XL)* | `4/24` (`16.7%`) · `142.2s` | **`20/24` (`83.3%`)** · `172.8s` | **`+66.6 pts` (`5.0×`)** | [`tax_bench_24_qwen4_35b-a3b.json`](https://github.com/mozap01/localcpa/blob/main/benchmarks/results/tax_bench_24_qwen4_35b-a3b.json) |
+| **`qwen3:8b`** *(tools v2)* | `4/24` (`16.7%`) · `403.4s` | **`18/24` (`75.0%`)** · `514.7s` | **`+58.3 pts` (`4.5×`)** | [`tax_bench_24_qwen3_8b_tools_v2.json`](https://github.com/mozap01/localcpa/blob/main/benchmarks/results/tax_bench_24_qwen3_8b_tools_v2.json) |
+| **`qwen3.6:35b-a3b`** | `2/24` (`8.3%`) · `409.4s` | `10/24` (`41.7%`) · `1013.4s` | `+33.4 pts` (`5.0×`) | [`tax_bench_24_qwen3.6_35b-a3b.json`](https://github.com/mozap01/localcpa/blob/main/benchmarks/results/tax_bench_24_qwen3.6_35b-a3b.json) |
 
 *`Qwen4-35B-A3B` + LocalCPA tools scored **`4/4` (`100%`)** on Form 7203 Basis, **`4/4` (`100%`)** on Year-End EMTR Cliffs, and **`3/3` (`100%`)** on Form 2210 Penalty &amp; Cure (vs. `0/4`, `0/4`, and `1/3` naked).*
 
 #### Technical Accounting, Tax & GASB Calculation Benchmark (`N = 100` Exact-Math Problems)
 
-Controlled A/B on stock **`qwen3:8b`** (`think=false`, `temperature=0`; receipt: [`calc_ab_100_qwen3_8b.json`](https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/calc_ab_100_qwen3_8b.json)):
+Controlled A/B on stock **`qwen3:8b`** (`think=false`, `temperature=0`; receipt: [`calc_ab_100_qwen3_8b.json`](https://github.com/mozap01/localcpa/blob/main/benchmarks/results/calc_ab_100_qwen3_8b.json)):
 
 | Domain (`N = 10` each) | Naked `qwen3:8b` | `qwen3:8b` + LocalCPA Tools | Delta |
 |---|---:|---:|---:|
@@ -249,7 +249,7 @@ Controlled A/B on stock **`qwen3:8b`** (`think=false`, `temperature=0`; receipt:
 
 #### 16 GB MacBook Air Payee-Classification Check (Apple Silicon, Ollama)
 
-Receipt: [`smb_writeup_apple_silicon_16gb.json`](https://github.com/mfzeidan/localcpa/blob/main/benchmarks/results/smb_writeup_apple_silicon_16gb.json) (`257`-row dataset; deterministic rules + Merchant Pack cover routine merchants, local LLM classifies remaining `10` uncovered payee groups):
+Receipt: [`smb_writeup_apple_silicon_16gb.json`](https://github.com/mozap01/localcpa/blob/main/benchmarks/results/smb_writeup_apple_silicon_16gb.json) (`257`-row dataset; deterministic rules + Merchant Pack cover routine merchants, local LLM classifies remaining `10` uncovered payee groups):
 
 | Stock Ollama Model | RAM | Uncovered Payees (`N=10`) | `OWNER_DRAW` Recall | Runtime |
 |---|---:|---:|---:|---:|
@@ -258,7 +258,7 @@ Receipt: [`smb_writeup_apple_silicon_16gb.json`](https://github.com/mfzeidan/loc
 
 #### Why Model-Agnostic Deterministic Tools (+ Optional Companion Fine-Tunes)
 
-Keeping all accounting math, statement tie-outs, and statutory tables inside **model-agnostic deterministic tools** lets you drop in stronger stock open-weight models and update IRS/OMB tables immediately without retraining weights. In our reproducible 100-problem calculation A/B (`benchmarks/results/calc_ab_100_*.json`), stock `qwen3:8b` + LocalCPA tools (`81/100`) outperformed three public third-party domain-tuned checkpoints (`43/100–69/100`) whose off-policy SFT degraded tool calling. When you *do* want a tuned local companion without tool or MMLU collapse, our Apache-2.0 on-policy `dispatch_calc` DPO + Model Soup checkpoints ([`LocalCPA-Qwen3-8B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF) and [`LocalCPA-Qwen3-14B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF)) preserve `94–100/100` tool fidelity and `0.0%` blind `TaxBench-24` drift on 14B while lifting MMLU Accounting `+6.0` to `+7.6` pts — and every receipt can be rerun locally against any Ollama / `llama.cpp` server (see [`benchmarks/README.md`](https://github.com/mfzeidan/localcpa/blob/main/benchmarks/README.md)).
+Keeping all accounting math, statement tie-outs, and statutory tables inside **model-agnostic deterministic tools** lets you drop in stronger stock open-weight models and update IRS/OMB tables immediately without retraining weights. In our reproducible 100-problem calculation A/B (`benchmarks/results/calc_ab_100_*.json`), stock `qwen3:8b` + LocalCPA tools (`81/100`) outperformed three public third-party domain-tuned checkpoints (`43/100–69/100`) whose off-policy SFT degraded tool calling. When you *do* want a tuned local companion without tool or MMLU collapse, our Apache-2.0 on-policy `dispatch_calc` DPO + Model Soup checkpoints ([`LocalCPA-Qwen3-8B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF) and [`LocalCPA-Qwen3-14B-v0.1-GGUF`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF)) preserve `94–100/100` tool fidelity and `0.0%` blind `TaxBench-24` drift on 14B while lifting MMLU Accounting `+6.0` to `+7.6` pts — and every receipt can be rerun locally against any Ollama / `llama.cpp` server (see [`benchmarks/README.md`](https://github.com/mozap01/localcpa/blob/main/benchmarks/README.md)).
 
 </details>
 
@@ -387,7 +387,7 @@ localcpa doctor
 
 ## How LocalCPA Compares
 
-LocalCPA is designed to be **complementary** to tax-filing software and cloud ERPs rather than a bloated clone — see [`docs/competitive-eval.md`](https://github.com/mfzeidan/localcpa/blob/main/docs/competitive-eval.md):
+LocalCPA is designed to be **complementary** to tax-filing software and cloud ERPs rather than a bloated clone — see [`docs/competitive-eval.md`](https://github.com/mozap01/localcpa/blob/main/docs/competitive-eval.md):
 
 | Tool | Best For | Zero Cloud Egress (`IRC § 7216`) | Double-Entry & `$0.00` Tie-Outs | Deterministic CPA / GAAP / GASB / Audit Tools | MCP Server | License & Stack |
 |---|---|---:|---:|---:|---:|---|
@@ -426,7 +426,7 @@ Even frontier cloud LLMs score only `33%–42%` when asked to reconcile raw bank
 - [x] **v0.4:** Optional MIT `pdfplumber` digital bank-statement PDF intake, receipt matching, Direct Cash Flow (ASC 230), and improved 1040 tool routing.
 - [x] **v0.5:** S-Corp (`1120-S`), Partnership (`1065`), and Rental (`Schedule E`) Lead Sheets, Preparer → Reviewer two-step sign-off, loopback Ollama Vision receipt OCR, PDF statement header guardrails, and PyInstaller macOS/Windows desktop packaging specs.
 
-Hit a setup snag, have a bank CSV/PDF format to add, or want to share what's missing before you'd use LocalCPA on real books? Start a thread in **[GitHub Discussions](https://github.com/mfzeidan/localcpa/discussions)** or open a **[Feedback / Bank Format Issue](https://github.com/mfzeidan/localcpa/issues/new?template=feedback-or-bank-format.md)** (see [CONTRIBUTING.md](https://github.com/mfzeidan/localcpa/blob/main/CONTRIBUTING.md) and [AGENTS.md](https://github.com/mfzeidan/localcpa/blob/main/AGENTS.md)) — run tests with `PYTHONPATH=src python3 -m unittest discover -s tests -v`.
+Hit a setup snag, have a bank CSV/PDF format to add, or want to share what's missing before you'd use LocalCPA on real books? Start a thread in **[GitHub Discussions](https://github.com/mozap01/localcpa/discussions)** or open a **[Feedback / Bank Format Issue](https://github.com/mozap01/localcpa/issues/new?template=feedback-or-bank-format.md)** (see [CONTRIBUTING.md](https://github.com/mozap01/localcpa/blob/main/CONTRIBUTING.md) and [AGENTS.md](https://github.com/mozap01/localcpa/blob/main/AGENTS.md)) — run tests with `PYTHONPATH=src python3 -m unittest discover -s tests -v`.
 
 ---
 
@@ -434,8 +434,8 @@ Hit a setup snag, have a bank CSV/PDF format to add, or want to share what's mis
 
 **LocalCPA is open-source software built *for* CPAs, EAs, auditors, governmental finance officers, and accounting teams — it is NOT a licensed CPA firm and does NOT provide accounting, tax, audit, attestation, or legal advice.**
 
-- **Provided "AS IS" — No Warranty & No Liability:** In accordance with Sections 7 and 8 of the [Apache License 2.0](https://github.com/mfzeidan/localcpa/blob/main/LICENSE), this software and all outputs, calculations, lead sheets, reconciliations, and AI/OCR suggestions are provided **"AS IS", WITHOUT WARRANTY OF ANY KIND**, express or implied (including merchantability, fitness for a particular purpose, accuracy, or compliance). **The authors, maintainers, and contributors accept zero liability and shall not be held liable for any direct, indirect, incidental, special, exemplary, or consequential damages** — including tax penalties, interest, audit adjustments, filing errors, misclassifications, data loss, regulatory or `IRC § 7216` compliance failures, or financial losses — arising in any way from the use of this software. You assume 100% of the risk and responsibility for verifying all outputs.
+- **Provided "AS IS" — No Warranty & No Liability:** In accordance with Sections 7 and 8 of the [Apache License 2.0](https://github.com/mozap01/localcpa/blob/main/LICENSE), this software and all outputs, calculations, lead sheets, reconciliations, and AI/OCR suggestions are provided **"AS IS", WITHOUT WARRANTY OF ANY KIND**, express or implied (including merchantability, fitness for a particular purpose, accuracy, or compliance). **The authors, maintainers, and contributors accept zero liability and shall not be held liable for any direct, indirect, incidental, special, exemplary, or consequential damages** — including tax penalties, interest, audit adjustments, filing errors, misclassifications, data loss, regulatory or `IRC § 7216` compliance failures, or financial losses — arising in any way from the use of this software. You assume 100% of the risk and responsibility for verifying all outputs.
 - **Complementary to Tax-Filing Software:** LocalCPA prepares tied-out books, Tax-Line Lead Sheets (`Schedule C`, `1120-S`, `1065`, `Schedule E`), `1099-NEC` Prep Worksheets, `1040-ES` Planning Worksheets, and immutable CPA workpaper binders — it is not an IRS e-filing engine.
 - **Tax Calculator Scope (`calc_tax1040` & `1040-ES`):** Uses hardcoded **2025 & 2026** IRS statutory ordinary-income brackets, standard deductions, and OBBBA rules (SALT cap phase-down, mortgage acquisition debt proration, senior bonus deduction, and 2026 charitable rules). `calc_tax1040` computes **federal ordinary-income bracket tax only**, supports the **TY2026+ OBBBA 35%-bracket itemized-deduction benefit cap for 37%-bracket filers (`IRC § 68`, `2/37`ths haircut) as an opt-in parameter (`apply_irc_68=True`, default `False`)**, and omits preferential LTCG/qualified dividend rates (handled by `calc_cap_gains`), AMT, NIIT, Schedule SE, tax credits, and state/local taxes.
 - **Rate Conventions:** All calculators require unambiguous decimal fractions in `[0, 1]` (e.g., `0.01` for 1%) or explicit percent strings (e.g., `"1%"`).
-- **Independent Professional Review Required:** All schedules, reconciliations, tax estimates, AI/OCR extractions, and draft journal entries must be independently verified and approved by a qualified professional before reliance or filing. Licensed under the [Apache License 2.0](https://github.com/mfzeidan/localcpa/blob/main/LICENSE).
+- **Independent Professional Review Required:** All schedules, reconciliations, tax estimates, AI/OCR extractions, and draft journal entries must be independently verified and approved by a qualified professional before reliance or filing. Licensed under the [Apache License 2.0](https://github.com/mozap01/localcpa/blob/main/LICENSE).

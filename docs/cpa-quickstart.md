@@ -40,7 +40,7 @@ Before connecting *any* AI assistant to tax or accounting files, know the differ
 *Great for CPA firms wanting zero `IRC § 7216` third-party cloud exposure and zero terminal commands.*
 
 1. **Install LocalCPA:**
-   - **Windows / Mac Desktop App (Zero Python, Zero Terminal, No GitHub Account Required):** Download the latest installer from **[GitHub Releases (Latest)](https://github.com/mfzeidan/localcpa/releases/latest)**:
+   - **Windows / Mac Desktop App (Zero Python, Zero Terminal, No GitHub Account Required):** Download the latest installer from **[GitHub Releases (Latest)](https://github.com/mozap01/localcpa/releases/latest)**:
      - **Windows 10/11:** `LocalCPA-Setup-*-win64.exe` (standard per-user installer — no admin prompt needed)
      - **Mac with Apple chip (M1 or newer):** `LocalCPA-*-macos-arm64.dmg` (open it and drag **LocalCPA** into Applications, then open it from Applications)
      - **Mac with Intel processor:** `LocalCPA-*-macos-x86_64.dmg` (open it and drag **LocalCPA** into Applications, then open it from Applications)

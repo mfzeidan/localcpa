@@ -2,7 +2,7 @@
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "localcpa",
   "owner": {
-    "name": "Mark Zeidan"
+    "name": "LocalCPA Contributors"
   },
   "metadata": {
     "description": "Official LocalCPA plugin marketplace — 100% local AI-agent bookkeeping, bank reconciliation, CPA write-up, Excel & prior-books audit, GAAP, GASB, Single Audit & tax MCP server (73 tools) and skills.",
@@ -15,11 +15,11 @@
       "description": "100% local, IRC 7216-safe bookkeeping, accounting, bank reconciliation, tax (Schedule C/1120/1120-S/1065/1099-NEC/1099-B), Excel & prior-bookkeeper audit, GAAP, GASB & Single Audit MCP server (73 deterministic tools) and agent skills.",
       "version": "0.5.8",
       "author": {
-        "name": "Mark Zeidan",
-        "url": "https://github.com/mfzeidan"
+        "name": "LocalCPA Contributors",
+        "url": "https://github.com/mozap01"
       },
       "homepage": "https://pypi.org/project/localcpa/",
-      "repository": "https://github.com/mfzeidan/localcpa",
+      "repository": "https://github.com/mozap01/localcpa",
       "license": "Apache-2.0",
       "keywords": [
         "accounting",
