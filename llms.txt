@@ -57,6 +57,8 @@ LocalCPA solves three specific problems that general-purpose cloud LLMs and gene
 
 - [Website (localcpa.app)](https://localcpa.app/) — Overview, desktop download, MCP quickstart, and intent guides.
 - [Full LLM Reference (llms-full.txt)](https://localcpa.app/llms-full.txt) — Complete 73-tool inventory (47 core + 26 SMB), routing rules, and scope boundaries.
+- [AI Accounting & Bookkeeping Tools Compared (2026–2027)](https://localcpa.app/ai-accounting-tools/) — Side-by-side comparison of QuickBooks Intuit Assist, Xero JAX & MCP, Puzzle, Digits, Kick, Pilot, Beancount MCP, OpenAccountants, LocalCPA, and raw LLM + CSV spreadsheets.
+- [Can AI Replace My Bookkeeper or CPA?](https://localcpa.app/can-ai-replace-my-cpa-or-bookkeeper/) — Job-by-job breakdown of what an AI agent + deterministic SQLite ledger automates vs. when you still need filing software or a licensed CPA/EA.
 - [AI Agent Bookkeeping Guide](https://localcpa.app/ai-agent-bookkeeping/) — 6-step small-business monthly & year-end close over MCP.
 - [Local QuickBooks Alternative Comparison](https://localcpa.app/quickbooks-alternative/) — When LocalCPA replaces QuickBooks Online vs. when you need invoicing/payroll.
 - [LocalCPA vs. Beancount MCP](https://localcpa.app/localcpa-vs-beancount/) — Hash-chained SQLite + US tax lead sheets vs. plain-text accounting.
