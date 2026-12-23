@@ -84,3 +84,19 @@ Zero-leakage comparative evaluation on identical `llama-server --jinja` settings
 | Stock `Qwen3-14B` (`Q8_0`) | `15.0 GB` | `15/100` | `100/100` / `92/100` | `17` / `22` | `6/10` / `10/10` | `73.0%` *(N=100)* | `2/24` / `17/24` |
 | **[`LocalCPA-Qwen3-14B-v0.1`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF)** (`Q8_0`) | `15.0 GB` | **`18/100`** | **`100/100` / `93/100`** | **`19` / `23`** | **`7/10` / `10/10`** | **`79.0%`** *(N=100)* | **`2/24` / `17/24`** *(0% drift)* |
 | **[`LocalCPA-Qwen3-14B-v0.1`](https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF)** (`UD-Q4_K_XL`) | **`8.6 GB`** | — | **`99/100`** / — | `16` / `18` | `6/10` / `10/10` | **`78.0%`** *(N=100)* | — / **`17/24`** *(0% drift)* |
+
+---
+
+## 6. Practitioner Workflow & Spoken-ASR Suites (`v0.6+`, `Qwen3.5-9B-v0.3.4`)
+
+Additional zero-overlap practitioner evaluation suites added during `v0.2`→`v0.3.4` development (full lineage, `8B` vs. `9B` product verdict, and `--reasoning-budget 512` A/B receipts in [`../docs/post-training-and-9b-verdict-2026-12-22.md`](../docs/post-training-and-9b-verdict-2026-12-22.md)):
+
+- **`accountant_life_30.py`** (`N = 30`): 5 busy-season domains (Month-End Close SMB Tools, Messy Client Reply → Split, Zero-Jargon Client Chasers, Multi-Field Schemas & `NEEDS_FACTS`, COA Boundary Disambiguation).
+- **`hands_on_cpa_eval.py`** (`N = 8`): End-to-end CPA partner product audit (`$0.00` tie-out same-day repeat vs. cross-batch duplicate, 50% `§ 274(n)` Costco meal split, zero-jargon chaser email, `§ 199A` SSTB ceiling, `$42.5k` HVAC invoice-splitting refusal, `1099-NEC` vs. `§ 6050W` Amex exclusion, `/no_think` `UNSURE` Venmo classification, and `Form 7203` S-Corp basis ordering).
+- **`voice_to_split_stress_bench.py`** (`N = 12`): Unpunctuated contractor voice-note transcripts with spoken dollar idioms and mid-sentence self-corrections.
+
+```bash
+PYTHONPATH=src python3 benchmarks/accountant_life_30.py --self-check
+PYTHONPATH=src python3 benchmarks/hands_on_cpa_eval.py --self-check
+PYTHONPATH=src python3 benchmarks/voice_to_split_stress_bench.py --self-check
+```
