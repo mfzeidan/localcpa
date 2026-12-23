@@ -397,7 +397,7 @@ class TestCIPresent(unittest.TestCase):
             "unittest discover -s tests",
             "node --check src/local_cpa/static/app.js",
             "windows-latest",
-            "macos-latest",
+            "macos-15-intel",
             '"3.10"',
             '"3.14"',
             "twine check",

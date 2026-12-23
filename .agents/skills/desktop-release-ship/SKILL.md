@@ -33,18 +33,18 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 Confirm zero failures and that `test_strict_csp_zero_inline_handlers_and_node_syntax_check` passes.
 
-## Step 3: Gate 2 — Local Native macOS `.app` Smoke Test
+## Step 3: Gate 2 — Local Native macOS `.app` & `.dmg` Smoke Test
 ```bash
-deployments/test_macos_app.sh
+deployments/test_macos_app.sh --dmg
 ```
-Verify output includes `[window=native]`, `frozen=True`, `pdf_intake=True`, `favicon=200`, valid `xlsx` & `zip` bytes, clean `/api/shutdown`, and 72+ MCP tools.
+Verify output includes `[window=native]`, `frozen=True`, `pdf_intake=True`, `favicon=200`, valid `xlsx` & `zip` bytes, clean `/api/shutdown`, 73 MCP tools, and `dist/LocalCPA-X.Y.Z-macos-arm64.dmg`.
 
-## Step 4: Gate 3 — Pre-Release Windows & macOS CI Build
-Commit and push to `main` (or release branch) **without tagging yet**, then trigger and download the desktop artifacts:
+## Step 4: Gate 3 — Pre-Release Windows & Intel macOS CI Build
+Commit and push to `main` (or release branch) **without tagging yet**, verify `CI` passes green on `main`, then trigger and download the desktop artifacts (passing `--skip-macos-arm64` when built on an Apple Silicon Mac in Gate 2 so GitHub's congested `macos-latest` `arm64` hosted queue never cancels the run):
 ```bash
-deployments/fetch_ci_desktop_artifacts.sh --trigger --ref main --out-dir /tmp/localcpa-ci-artifacts
+deployments/fetch_ci_desktop_artifacts.sh --trigger --ref main --skip-macos-arm64 --out-dir /tmp/localcpa-ci-artifacts
 ```
-Verify `Windows x64 Installer (PyInstaller + Inno Setup)`, `macOS arm64 App & DMG (PyInstaller)`, and `macOS x86_64 App & DMG (PyInstaller)` all pass `[window=native]` and `pdf_intake_installed=True`.
+Verify `Windows x64 Installer (PyInstaller + Inno Setup)` and `macOS x86_64 App & DMG (PyInstaller)` pass `[window=native]` and `pdf_intake_installed=True`. (When releasing from a non-Apple-Silicon host, omit `--skip-macos-arm64`; `fetch_ci_desktop_artifacts.sh` automatically retries unacquired hosted runners.)
 
 ## Step 5: Gate 4 — Real Zero-Python Windows 11 Verification in UTM VM
 Confirm the local UTM VM is running (`utmctl status "Windows 11"` → `started`), then run:
@@ -68,15 +68,16 @@ Release notes **MUST** start with this plain-English download block (filled in w
 Ignore "Source code" and `portable.zip` (IT admins only). First launch shows a security warning because the app isn't code-signed yet — click-through steps: https://github.com/mozap01/localcpa/blob/main/docs/cpa-quickstart.md#troubleshooting-first-launch
 ```
 
-Create the GitHub Release (which triggers both `Publish to PyPI & MCP Registry` and `Build Desktop Installers`):
+Create the GitHub Release, **pre-attaching `dist/LocalCPA-X.Y.Z-macos-arm64.dmg`** built in Gate 2 (`release-desktop.yml` auto-detects the pre-attached `arm64` DMG, skips GitHub's congested `macos-latest` queue, builds Windows x64 + Intel macOS `x86_64`, includes the `arm64` DMG in `SHA256SUMS.txt`, and finishes 100% green):
 ```bash
-gh release create vX.Y.Z --target main --title "LocalCPA vX.Y.Z — <Summary>" --notes "<Release Notes>"
+gh release create vX.Y.Z dist/LocalCPA-X.Y.Z-macos-arm64.dmg --target main --title "LocalCPA vX.Y.Z — <Summary>" --notes "<Release Notes>"
 ```
-Watch BOTH triggered runs with `gh run watch <run_id> --exit-status`, then verify all 5 release assets are attached:
+Watch BOTH triggered runs (`Publish to PyPI & MCP Registry` and `Build Desktop Installers`) plus `CI` on `main` with `gh run watch <run_id> --exit-status`, verify all 5 release assets are attached, and **verify `HEAD` on `main` shows a 100% green checkmark (`0` failed/cancelled check-runs on the GitHub repo homepage)**:
 ```bash
 gh release view vX.Y.Z --json tagName,url,assets --jq '{tag: .tagName, url: .url, assets: [.assets[] | {name: .name, size: .size}]}'
+gh api repos/mozap01/localcpa/commits/HEAD/check-runs --jq '[.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped") | {name, status, conclusion}]'
 ```
-Expected assets: `LocalCPA-Setup-X.Y.Z-win64.exe`, `LocalCPA-X.Y.Z-win64-portable.zip`, `LocalCPA-X.Y.Z-macos-arm64.dmg`, `LocalCPA-X.Y.Z-macos-x86_64.dmg`, `SHA256SUMS.txt`.
+Expected assets: `LocalCPA-Setup-X.Y.Z-win64.exe`, `LocalCPA-X.Y.Z-win64-portable.zip`, `LocalCPA-X.Y.Z-macos-arm64.dmg`, `LocalCPA-X.Y.Z-macos-x86_64.dmg`, `SHA256SUMS.txt`, and `[]` (`0` non-green check-runs on `HEAD`).
 
 ## Step 7: Chain Into End-of-Session Handoff
 After publishing, activate and run the `end-of-session-handoff` skill (`.agents/skills/end-of-session-handoff/SKILL.md`) to clean temporary files, check repo hygiene, update `AGENTS.md` for any newly discovered quirks, and write a handoff artifact.

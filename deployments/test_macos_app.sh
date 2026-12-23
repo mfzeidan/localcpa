@@ -4,7 +4,7 @@ set -euo pipefail
 # Build and end-to-end smoke-test the native macOS dist/LocalCPA.app bundle.
 #
 # Usage:
-#   deployments/test_macos_app.sh [--skip-build] [--open]
+#   deployments/test_macos_app.sh [--skip-build] [--dmg] [--open]
 #
 # Uses an isolated Python 3.12 build venv in /tmp/localcpa-mac-build-venv (via uv or python3)
 # so core zero-dependency runtime stays untouched.
@@ -13,13 +13,15 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 SKIP_BUILD=0
+WANT_DMG=0
 OPEN_AFTER=0
 for arg in "$@"; do
   case "$arg" in
     --skip-build) SKIP_BUILD=1 ;;
+    --dmg)        WANT_DMG=1 ;;
     --open)       OPEN_AFTER=1 ;;
     *)
-      echo "Usage: $0 [--skip-build] [--open]" >&2
+      echo "Usage: $0 [--skip-build] [--dmg] [--open]" >&2
       exit 2
       ;;
   esac
@@ -37,7 +39,7 @@ if [[ "$SKIP_BUILD" != "1" ]]; then
       "$BUILD_VENV/bin/python" -m pip install --upgrade pip pyinstaller "pywebview>=5.0" "pdfplumber>=0.11.0" certifi
     fi
   fi
-  PYTHON_BIN="$BUILD_VENV/bin/python" bash packaging/build_macos.sh
+  BUILD_DMG="$WANT_DMG" PYTHON_BIN="$BUILD_VENV/bin/python" bash packaging/build_macos.sh
 fi
 
 GUI_BIN="./dist/LocalCPA.app/Contents/MacOS/LocalCPA"

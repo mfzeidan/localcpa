@@ -46,9 +46,10 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 
 Before releasing any desktop packaging, Web UI, onboarding, or MCP/CLI update, also run the modular verification scripts in `deployments/` (see `deployments/README.md`):
 
-1. **macOS native `.app` smoke test:** `deployments/test_macos_app.sh`
-2. **Pre-release Windows CI build:** `deployments/fetch_ci_desktop_artifacts.sh --trigger --ref <branch>`
+1. **macOS native `.app` & `.dmg` smoke test:** `deployments/test_macos_app.sh --dmg`
+2. **Pre-release Windows & Intel macOS CI build:** `deployments/fetch_ci_desktop_artifacts.sh --trigger --ref <branch> --skip-macos-arm64` *(when `arm64` `.dmg` was built locally on Apple Silicon in Step 1, pre-attach `dist/LocalCPA-X.Y.Z-macos-arm64.dmg` during `gh release create` so GitHub's congested `macos-latest` `arm64` hosted queue never drops the workflow with a cancelled Red `X`)*
 3. **Zero-Python Windows 11 VM verification (UTM):** `deployments/test_windows_utm.sh <path-to-LocalCPA-Setup.exe> --require-native --launch-gui`
+4. **Green GitHub homepage badge invariant:** Keep `.github/workflows/ci.yml` Darwin stdlib tests on `macos-15-intel` (reliable instant runner acquisition) and always verify `gh run watch` / `commits/HEAD/check-runs` finishes 100% green after pushing to `main` or cutting a release — never leave `origin/main` with a Red `X`.
 
 ## 4. Release Version Sync & Maintainer Skill Chain
 

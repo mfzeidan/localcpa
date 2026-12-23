@@ -19,11 +19,18 @@ on:
         description: "Optional existing GitHub Release tag (e.g. v0.5.5) to attach built installers to"
         type: string
         default: ""
+      skip_macos_arm64:
+        description: "Skip hosted macOS arm64 build when verified locally via deployments/test_macos_app.sh --dmg"
+        type: boolean
+        default: false
 
 jobs:
   verify:
     name: Verify unit tests & Web UI JS syntax
     runs-on: ubuntu-latest
+    outputs:
+      macos_matrix: ${{ steps.plan_macos.outputs.macos_matrix }}
+      preattached_arm64: ${{ steps.plan_macos.outputs.preattached_arm64 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -45,6 +52,30 @@ jobs:
 
       - name: JS syntax check
         run: node --check src/local_cpa/static/app.js
+
+      - name: Plan macOS runner matrix (skip hosted arm64 queue when pre-verified/pre-attached)
+        id: plan_macos
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+          SKIP_ARM64_INPUT: ${{ inputs.skip_macos_arm64 }}
+        run: |
+          PREATTACHED="false"
+          if [[ -n "$TARGET_TAG" ]]; then
+            ASSETS="$(gh release view "$TARGET_TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+            if echo "$ASSETS" | grep -q '^LocalCPA-.*-macos-arm64\.dmg$'; then
+              echo "Detected pre-attached Apple Silicon DMG on release $TARGET_TAG — skipping hosted macos-latest queue."
+              PREATTACHED="true"
+            fi
+          fi
+          if [[ "$SKIP_ARM64_INPUT" == "true" || "$PREATTACHED" == "true" ]]; then
+            MATRIX='{"include":[{"runner":"macos-15-intel","arch":"x86_64"}]}'
+          else
+            MATRIX='{"include":[{"runner":"macos-latest","arch":"arm64"},{"runner":"macos-15-intel","arch":"x86_64"}]}'
+          fi
+          echo "preattached_arm64=$PREATTACHED" >> "$GITHUB_OUTPUT"
+          echo "macos_matrix=$MATRIX" >> "$GITHUB_OUTPUT"
 
   build-windows:
     name: Windows x64 Installer (PyInstaller + Inno Setup)
@@ -162,12 +193,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - runner: macos-latest
-            arch: arm64
-          - runner: macos-15-intel
-            arch: x86_64
+      matrix: ${{ fromJson(needs.verify.outputs.macos_matrix) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -260,7 +286,7 @@ jobs:
   attach-release-assets:
     name: Attach Desktop Installers & SHA256SUMS to GitHub Release
     if: github.event_name == 'release' || inputs.release_tag != ''
-    needs: [build-windows, build-macos]
+    needs: [verify, build-windows, build-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -270,6 +296,15 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
+
+      - name: Include pre-attached macOS arm64 DMG in SHA256SUMS when built locally
+        if: needs.verify.outputs.preattached_arm64 == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: |
+          gh release download "$TARGET_TAG" --pattern "LocalCPA-*-macos-arm64.dmg" --dir release-assets --clobber
 
       - name: Generate SHA256SUMS.txt
         run: |

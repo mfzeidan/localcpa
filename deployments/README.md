@@ -11,18 +11,18 @@ Every release that touches desktop packaging, Web UI static assets, MCP/CLI entr
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-### 2. Local Native macOS `.app` Build & Automated E2E Smoke Test
-Builds `dist/LocalCPA.app` inside an isolated Python 3.12 venv (with `pyinstaller`, `pywebview>=5.0`, and MIT `pdfplumber`) and verifies `[window=native]`, `doctor`, live `/api/health`, `/static/favicon.ico`, `/api/smb/seed-demo`, `/api/smb/reports/workpapers.xlsx`, `/api/smb/packet`, clean `/api/shutdown`, and 73-tool MCP JSON-RPC:
+### 2. Local Native macOS `.app` & `.dmg` Build + Automated E2E Smoke Test
+Builds `dist/LocalCPA.app` (and `dist/LocalCPA-*-macos-arm64.dmg` with `--dmg`) inside an isolated Python 3.12 venv (with `pyinstaller`, `pywebview>=5.0`, and MIT `pdfplumber`) and verifies `[window=native]`, `doctor`, live `/api/health`, `/static/favicon.ico`, `/api/smb/seed-demo`, `/api/smb/reports/workpapers.xlsx`, `/api/smb/packet`, clean `/api/shutdown`, and 73-tool MCP JSON-RPC:
 ```bash
-deployments/test_macos_app.sh
+deployments/test_macos_app.sh --dmg
 # Optional: also launch the native window interactively
 deployments/test_macos_app.sh --skip-build --open
 ```
 
 ### 3. Pre-Release Windows & macOS CI Build (Before Tagging Release)
-Trigger `release-desktop.yml` via `workflow_dispatch` on your branch/commit (builds Windows x64, macOS `arm64`, and macOS `x86_64` on `macos-15-intel`) and download the freshly built `LocalCPA-Setup-*-win64.exe` locally:
+Trigger `release-desktop.yml` via `workflow_dispatch` on your branch/commit and download the freshly built `LocalCPA-Setup-*-win64.exe` locally (pass `--skip-macos-arm64` when `arm64` `.dmg` was just built and verified locally on Apple Silicon in Step 2 so GitHub's congested `macos-latest` `arm64` hosted queue never drops the CI run with a Red X):
 ```bash
-deployments/fetch_ci_desktop_artifacts.sh --trigger --ref main
+deployments/fetch_ci_desktop_artifacts.sh --trigger --ref main --skip-macos-arm64
 ```
 
 ### 4. Real Zero-Python Windows 11 Verification in Local UTM VM

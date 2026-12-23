@@ -26,14 +26,15 @@ Check each item:
 - **Zero orphan servers:** Ensure no stale local `LocalCPA` process is holding port `8742`; clean up large `/tmp/localcpa-*` download staging folders if no longer needed.
 - **Disk space check:** Verify `df -h /System/Volumes/Data` has healthy headroom (delete any leftover multi-GB ISOs/DMGs in `~/Downloads` if confirmed with the user).
 
-## Step 2: Final Verification Proof
-Confirm the exact test count and live release status at `HEAD`:
+## Step 2: Final Verification Proof & Green GitHub Badge Check
+Confirm the exact test count, live release status, and **100% green GitHub Actions check status on `origin/main`** (never leave the GitHub repo homepage showing a Red `X` after pushing):
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -q
 git log -n 5 --oneline
 gh release list --limit 3
+gh api repos/mozap01/localcpa/commits/HEAD/check-runs --jq '[.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped") | {name, status, conclusion}]'
 ```
-Never report a handoff as green without running the suite after the last commit.
+Never report a handoff as green without running the suite after the last commit and verifying `0` failed/cancelled GitHub check-runs whenever `HEAD` is pushed.
 
 ## Step 3: Documentation & Invariant Drift Audit
 Ask three quick questions before writing the handoff:

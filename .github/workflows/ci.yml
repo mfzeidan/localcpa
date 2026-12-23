@@ -25,7 +25,9 @@ jobs:
         include:
           - { os: windows-latest, python: "3.10" }
           - { os: windows-latest, python: "3.12" }
-          - { os: macos-latest, python: "3.12" }
+          # Use macos-15-intel for pure-stdlib Darwin CI: GitHub's hosted macos-latest (arm64)
+          # pool frequently drops jobs after 15m unacquired ("not acquired by Runner of type hosted").
+          - { os: macos-15-intel, python: "3.12" }
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
