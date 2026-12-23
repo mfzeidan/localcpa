@@ -1,0 +1,4 @@
+/download https://github.com/mozap01/localcpa/releases/latest 302
+/github https://github.com/mozap01/localcpa 302
+/pypi https://pypi.org/project/localcpa/ 302
+/mcp /ai-agent-bookkeeping/ 301

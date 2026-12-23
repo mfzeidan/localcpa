@@ -4,7 +4,7 @@
   "title": "LocalCPA",
   "description": "100% local bookkeeping, CPA accounting, tax, Excel audit & GAAP/GASB ledger MCP server (73 tools).",
   "version": "0.6.0",
-  "websiteUrl": "https://github.com/mozap01/localcpa",
+  "websiteUrl": "https://localcpa.app",
   "repository": {
     "url": "https://github.com/mozap01/localcpa",
     "source": "github"

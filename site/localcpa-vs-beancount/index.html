@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LocalCPA vs. Beancount MCP &amp; Plain-Text Accounting for Claude Code</title>
+  <meta name="description" content="Technical comparison of LocalCPA vs. Beancount MCP, OpenAccountants, and open-source tax engines (@invaro/opentax, filedcom/opentax) for AI-agent bookkeeping and US CPA tax workpapers.">
+  <link rel="canonical" href="https://localcpa.app/localcpa-vs-beancount/">
+  <link rel="alternate" type="text/plain" title="llms.txt" href="https://localcpa.app/llms.txt">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Local<span>CPA</span></a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/ai-agent-bookkeeping/">AI Bookkeeping</a>
+        <a href="/quickbooks-alternative/">QuickBooks Alternative</a>
+        <a href="/localcpa-vs-beancount/" aria-current="page">vs. Beancount</a>
+        <a href="/audit-prior-bookkeeper-and-excel/">Audit Books &amp; Excel</a>
+        <a href="/irc-7216-local-ai-for-cpas/">For CPAs (IRC § 7216)</a>
+        <a href="/llms.txt">llms.txt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <span class="eyebrow">Open-Source Accounting &amp; MCP Comparison</span>
+    <h1>LocalCPA vs. Beancount MCP, OpenAccountants &amp; Open-Source Tax Engines</h1>
+    <p class="lead">
+      Developers asking Claude Code or Cursor to manage their books locally usually compare plain-text accounting
+      (<strong>Beancount + an MCP wrapper</strong>) with structured SQLite MCP engines like <strong>LocalCPA</strong>.
+      Both keep 100% of your financial data on your machine — here is how they differ and when to pick each.
+    </p>
+
+    <h2>Comparison Matrix</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>LocalCPA (<code>localcpa</code>)</th>
+            <th>Beancount + Beancount MCP</th>
+            <th>Open Tax Filers (<code>@invaro/opentax</code>, <code>filedcom/opentax</code>)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Primary Focus</strong></td>
+            <td>US small-business bookkeeping, <code>$0.00</code> statement tie-outs, CPA review guardrails, tax lead sheets, Excel/GL audit, GAAP/GASB/Single Audit</td>
+            <td>Multi-currency plain-text double-entry personal &amp; developer ledger + BQL queries</td>
+            <td>Form 1040 / state tax return node graphs &amp; IRS MeF XML generation</td>
+          </tr>
+          <tr>
+            <td><strong>Storage &amp; LLM Write Safety</strong></td>
+            <td>Append-only SHA-256 hash-chained SQLite (<code>BEFORE UPDATE/DELETE</code> triggers + draft-only Tier C MCP write gate)</td>
+            <td>Plain-text <code>.beancount</code> files edited directly by scripts or LLMs (Git-tracked, syntax-sensitive)</td>
+            <td>JSON / TypeScript tax-return state</td>
+          </tr>
+          <tr>
+            <td><strong>Bank CSV / PDF Intake &amp; Deduplication</strong></td>
+            <td>Built-in Top-8 bank CSV + optional PDF parser; enforces <code>opening + Σ = closing</code> while separating legitimate same-day repeats from duplicate re-imports</td>
+            <td>Requires writing custom Python <code>beangulp</code> / importer scripts per bank</td>
+            <td>Out of scope (expects already-summarized tax totals)</td>
+          </tr>
+          <tr>
+            <td><strong>US Small-Business CPA Guardrails</strong></td>
+            <td>Built-in transfer pairing, commingled owner draws, Stripe <code>1099-K</code> gross-up, <code>$2,500</code> de minimis, split-required payees, <code>NEEDS_FACTS</code> statutory abstentions</td>
+            <td>Manual / user-authored plugins</td>
+            <td>Return-level form validation</td>
+          </tr>
+          <tr>
+            <td><strong>US Tax Workpapers &amp; CPA Hand-Off</strong></td>
+            <td>Schedule C, Form 1120, 1120-S, 1065, Schedule E lead sheets + M-1 bridges, <code>1099-NEC</code>, Consolidated <code>1099-B</code>, <code>1040-ES</code> + live-formula <code>.xlsx</code> &amp; SHA-256 <code>.zip</code> binder</td>
+            <td>Fava web charts &amp; BQL CSV exports (no built-in IRS form lead sheets or CPA Excel binder)</td>
+            <td>Full Form 1040 + state schedules (complementary downstream consumer of LocalCPA lead sheets)</td>
+          </tr>
+          <tr>
+            <td><strong>Institutional Accounting &amp; Audit</strong></td>
+            <td>47 deterministic US GAAP (ASC 606/842/326/740/805), GASB 33/34/87/96, OMB <code>2 CFR Part 200</code> Single Audit, AU-C 240/530 &amp; <code>.xlsx</code> audit tools</td>
+            <td>Not included</td>
+            <td>Not included</td>
+          </tr>
+          <tr>
+            <td><strong>Non-Technical CPA / Client UX</strong></td>
+            <td>Zero-Python Windows <code>.exe</code> &amp; macOS <code>.dmg</code> desktop app + 1-click Connect Claude Desktop</td>
+            <td>Developer CLI &amp; text editor</td>
+            <td>Developer CLI / web app</td>
+          </tr>
+          <tr>
+            <td><strong>License &amp; Runtime Dependencies</strong></td>
+            <td><strong>Apache-2.0</strong> · Pure Python 3.10+ stdlib (zero required packages)</td>
+            <td>GPLv2 (Beancount) · Python + C parser + Fava stack</td>
+            <td>BSL 1.1 / AGPL-3.0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-2">
+      <section class="card">
+        <h3>Pick Beancount If...</h3>
+        <ul>
+          <li>You specifically want human-edited plain-text <code>.beancount</code> files stored in Git for multi-currency personal net-worth tracking, custom investment lots, and writing custom Python importers.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h3>Pick LocalCPA If...</h3>
+        <ul>
+          <li>You want an AI agent (or non-technical CPA) to close US LLC, S-Corp, C-Corp, Partnership, or Rental books out of the box with enforced <code>$0.00</code> statement tie-outs, built-in IRS tax-line lead sheets, <code>1099-NEC</code> / <code>1099-B</code> workpapers, and a CPA-ready Excel <code>.zip</code> binder.</li>
+          <li>Note: LocalCPA is <strong>complementary</strong> to open tax-filing engines (<code>@invaro/opentax</code>, <code>filedcom/opentax</code>) and commercial tax software (Drake, Lacerte, ProConnect, UltraTax) — LocalCPA produces the reconciled books and lead sheets that feed the return.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <p>
+        <a href="/">LocalCPA Home</a> ·
+        <a href="/ai-agent-bookkeeping/">AI Agent Bookkeeping</a> ·
+        <a href="https://github.com/mozap01/localcpa">GitHub</a> ·
+        <a href="/llms.txt">llms.txt</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

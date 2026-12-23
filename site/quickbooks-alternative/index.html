@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Free Local QuickBooks Alternative for AI Agents, LLCs, S-Corps &amp; CPAs — LocalCPA</title>
+  <meta name="description" content="Honest comparison: when LocalCPA replaces QuickBooks Online for LLC, S-Corp, C-Corp, Partnership, and Rental bookkeeping &amp; tax-ready close — and when you still want dedicated invoicing or payroll.">
+  <link rel="canonical" href="https://localcpa.app/quickbooks-alternative/">
+  <link rel="alternate" type="text/plain" title="llms.txt" href="https://localcpa.app/llms.txt">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Local<span>CPA</span></a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/ai-agent-bookkeeping/">AI Bookkeeping</a>
+        <a href="/quickbooks-alternative/" aria-current="page">QuickBooks Alternative</a>
+        <a href="/localcpa-vs-beancount/">vs. Beancount</a>
+        <a href="/audit-prior-bookkeeper-and-excel/">Audit Books &amp; Excel</a>
+        <a href="/irc-7216-local-ai-for-cpas/">For CPAs (IRC § 7216)</a>
+        <a href="/llms.txt">llms.txt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <span class="eyebrow">Honest Comparison · $0/mo Apache-2.0 vs. Cloud Accounting SaaS</span>
+    <h1>When LocalCPA Replaces QuickBooks Online — and When It Doesn't</h1>
+    <p class="lead">
+      Many small businesses, solo founders, landlords, and write-up CPAs pay $400–$1,200+/year per entity for cloud accounting SaaS when all they actually need is
+      <strong>monthly or year-end bank/card reconciliation, clean double-entry books, 1099-NEC tracking, and tax-ready lead sheets</strong>.
+      LocalCPA replaces that entire loop locally for $0 — with native AI-agent control via MCP.
+    </p>
+
+    <h2>Side-by-Side: LocalCPA vs. QuickBooks Online</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>LocalCPA (Apache-2.0)</th>
+            <th>QuickBooks Online</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Cost per company / client</strong></td>
+            <td><strong>$0 forever</strong> (unlimited entities &amp; clients locally)</td>
+            <td>Monthly per-company SaaS subscription</td>
+          </tr>
+          <tr>
+            <td><strong>Where financial data lives</strong></td>
+            <td>Local <code>0600</code> SQLite file on your machine (<code>127.0.0.1</code>)</td>
+            <td>Vendor cloud servers</td>
+          </tr>
+          <tr>
+            <td><strong>AI Agent / MCP Integration</strong></td>
+            <td>Native <strong>73-tool stdio &amp; HTTP MCP server</strong> + 7 skills (draft-gated GL writes)</td>
+            <td>Requires OAuth cloud API keys / third-party connectors</td>
+          </tr>
+          <tr>
+            <td><strong>Statement Tie-Out Discipline</strong></td>
+            <td>Strict zero-plug <code>opening + Σ = closing</code> (<code>$0.00</code> variance required)</td>
+            <td>Allows forced reconciliation adjustment plugs</td>
+          </tr>
+          <tr>
+            <td><strong>US Tax-Line Lead Sheets</strong></td>
+            <td>Built-in <strong>Schedule C, Form 1120, 1120-S, 1065, Schedule E</strong> + M-1 bridges, <code>1099-NEC</code>, <code>1040-ES</code></td>
+            <td>Generic P&amp;L / Balance Sheet; tax mapping usually done outside in Excel</td>
+          </tr>
+          <tr>
+            <td><strong>Hand-Off to a Tax CPA</strong></td>
+            <td>Immutable SHA-256 <code>.zip</code> binder with live-formula <code>.xlsx</code>, <code>POSITIONS.md</code>, and QBO/IIF export</td>
+            <td>Accountant seat invite or Excel export</td>
+          </tr>
+          <tr>
+            <td><strong>Live Plaid Bank OAuth / AR Invoicing / Payroll</strong></td>
+            <td><strong>Intentionally excluded</strong> (uses CSV/PDF statement imports)</td>
+            <td>Built-in live bank feeds, customer invoicing, bill-pay &amp; paid payroll add-on</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-2">
+      <section class="card">
+        <h3>Choose LocalCPA If You...</h3>
+        <ul>
+          <li>Run a consulting LLC, solo S-Corp, C-Corp, partnership, or rental property (Schedule E) and reconcile from downloaded bank/card/Stripe statements monthly, quarterly, or at year-end.</li>
+          <li>Want Claude Code, Claude Desktop, Cursor, or Codex to categorize transactions, match PDF receipts, and ask you only about ambiguous items — while handing your tax CPA a clean Excel + <code>.zip</code> workpaper binder.</li>
+          <li>Are a CPA or bookkeeper doing client catch-up write-up or prior-bookkeeper cleanup without paying per-client cloud subscriptions or sending client TRI to third-party servers.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h3>Stay on QBO / Xero (or Pair With Stripe/Gusto) If You...</h3>
+        <ul>
+          <li>Send dozens of tracked customer AR invoices with payment portals directly from your ledger (unless you already bill via Stripe).</li>
+          <li>Need multi-user cloud AP approval workflows, warehouse inventory tracking, or built-in payroll filing (many LocalCPA users run payroll in Gusto/ADP and let LocalCPA split the payroll bank debit cleanly).</li>
+        </ul>
+      </section>
+    </div>
+
+    <h2>Get Started in Under 5 Minutes</h2>
+    <ul>
+      <li><strong>No terminal / Windows &amp; Mac Desktop App:</strong> Download from <a href="https://github.com/mozap01/localcpa/releases/latest">GitHub Releases</a> and click <strong>Load Sample Client (Apex Plumbing Demo)</strong>.</li>
+      <li><strong>With Claude Code / Cursor / Codex:</strong> Run <code>uvx localcpa mcp --profile full</code> and <code>npx skills add mozap01/localcpa</code> — see the <a href="/ai-agent-bookkeeping/">AI Agent Bookkeeping workflow</a>.</li>
+    </ul>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <p>
+        <a href="/">LocalCPA Home</a> ·
+        <a href="/localcpa-vs-beancount/">LocalCPA vs. Beancount</a> ·
+        <a href="https://github.com/mozap01/localcpa">GitHub</a> ·
+        <a href="/llms.txt">llms.txt</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

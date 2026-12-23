@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audit Your Prior Bookkeeper, Tax Variances &amp; Excel (.xlsx) Workbooks — LocalCPA</title>
+  <meta name="description" content="Use LocalCPA's deterministic MCP tools to check a prior bookkeeper's books against raw bank statements, assess Form 1120-X / 1040-X materiality, and audit Excel (.xlsx) close workbooks and GL anomalies.">
+  <link rel="canonical" href="https://localcpa.app/audit-prior-bookkeeper-and-excel/">
+  <link rel="alternate" type="text/plain" title="llms.txt" href="https://localcpa.app/llms.txt">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Local<span>CPA</span></a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/ai-agent-bookkeeping/">AI Bookkeeping</a>
+        <a href="/quickbooks-alternative/">QuickBooks Alternative</a>
+        <a href="/localcpa-vs-beancount/">vs. Beancount</a>
+        <a href="/audit-prior-bookkeeper-and-excel/" aria-current="page">Audit Books &amp; Excel</a>
+        <a href="/irc-7216-local-ai-for-cpas/">For CPAs (IRC § 7216)</a>
+        <a href="/llms.txt">llms.txt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <span class="eyebrow">Prior-Books Cleanup · Excel (.xlsx) Audit · AU-C 240 &amp; AU-C 530</span>
+    <h1>Check Your Prior Bookkeeper's Work &amp; Audit Excel Close Workbooks Locally</h1>
+    <p class="lead">
+      Taking over messy books from a prior bookkeeper, questioning last year's tax return totals, or reviewing a multi-tab Excel close workbook?
+      LocalCPA gives AI agents and CPAs deterministic audit tools that find exact-cent discrepancies without cloud uploads.
+    </p>
+
+    <h2>1. Prior-Bookkeeper &amp; Filed-Return Variance Audit (<code>smb_audit_prior_books</code>)</h2>
+    <p>
+      Re-import the underlying bank, credit-card, and Stripe statements into an isolated LocalCPA workspace, tie every month to <code>$0.00</code>,
+      and run <code>smb_audit_prior_books</code> against the prior bookkeeper's trial balance or filed Schedule C / Form 1120 / 1120-S / 1065 lines:
+    </p>
+    <ul>
+      <li>Flags exact line-by-line variances caused by double-counted credit-card payment transfers, owner draws misclassified as deductible expenses, or net-deposited Stripe payouts missing <code>1099-K</code> fee gross-ups.</li>
+      <li>Evaluates materiality thresholds to help a CPA determine whether an amended return (<code>Form 1120-X</code> / <code>Form 1040-X</code>) or prospective catch-up adjustment is warranted.</li>
+    </ul>
+
+    <h2>2. Pure-Stdlib Excel (<code>.xlsx</code>) Close-Workbook Audit</h2>
+    <p>
+      No Microsoft Excel installation or third-party Python libraries required. LocalCPA inspects OOXML <code>.xlsx</code> workbooks directly with exact <code>Decimal</code> arithmetic:
+    </p>
+    <ul>
+      <li><code>workbook_inspect</code> — Maps every sheet, table range, formula cell, hardcoded override inside a formula column, hidden sheet/row, and cached-value mismatch.</li>
+      <li><code>workbook_query</code> — Filters and aggregates rows across large financial tabs using exact <code>Decimal</code> sums (eliminating IEEE-754 float drift and LLM context truncation).</li>
+      <li><code>workbook_reconcile</code> — Cross-foots subledgers against trial-balance tabs and surfaces exact-cent breaks by key, date, or account.</li>
+    </ul>
+
+    <h2>3. General Ledger Anomaly Testing (AU-C 240) &amp; Audit Sampling (AU-C 530)</h2>
+    <ul>
+      <li><code>audit_bank_csv</code> — Pre-ledger forensic scan of bank CSVs checking balance continuity, weekend/holiday anomalies, duplicate ordinals, and missing statement gaps.</li>
+      <li><code>audit_gl_anomalies</code> — Runs AU-C 240 journal-entry testing (JET): unbalanced entries, round-dollar spikes, weekend/off-hours postings, rare account pairings, and Benford's Law first-digit chi-square / MAD analysis.</li>
+      <li><code>calc_audit_sample</code> — Deterministic AU-C 530 Monetary Unit Sampling (MUS) and attribute sample-size &amp; upper-misstatement-limit evaluation.</li>
+    </ul>
+
+    <h2>Run It With Claude Code, Cursor, or Standalone</h2>
+<pre><code># Connect all 73 tools + the excel-audit skill:
+uvx localcpa mcp --profile full
+npx skills add mozap01/localcpa</code></pre>
+    <p>
+      Prefer a desktop interface? Download the free Windows or Mac installer from <a href="https://github.com/mozap01/localcpa/releases/latest">GitHub Releases</a>.
+    </p>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <p>
+        <a href="/">LocalCPA Home</a> ·
+        <a href="/irc-7216-local-ai-for-cpas/">IRC § 7216 Guide for CPAs</a> ·
+        <a href="https://github.com/mozap01/localcpa">GitHub</a> ·
+        <a href="/llms.txt">llms.txt</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

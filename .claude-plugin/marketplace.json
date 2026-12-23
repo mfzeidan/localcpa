@@ -18,7 +18,7 @@
         "name": "LocalCPA Contributors",
         "url": "https://github.com/mozap01"
       },
-      "homepage": "https://pypi.org/project/localcpa/",
+      "homepage": "https://localcpa.app",
       "repository": "https://github.com/mozap01/localcpa",
       "license": "Apache-2.0",
       "keywords": [

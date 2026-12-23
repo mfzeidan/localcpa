@@ -9,6 +9,9 @@
 
 > Open-source (Apache-2.0), 100% local, zero-cloud-egress (`IRC § 7216`-safe) accounting, write-up, audit, and tax-planning workbench and MCP server for CPAs, bookkeepers, auditors, and small businesses — built with pure Python stdlib and exact `Decimal` / integer-cent arithmetic.
 
+Website: https://localcpa.app
+LLM Context (root): https://localcpa.app/llms.txt
+Full Tool & Workflow Reference: https://localcpa.app/llms-full.txt
 Repository: https://github.com/mozap01/localcpa
 PyPI: https://pypi.org/project/localcpa/
 Official MCP Registry: io.github.mozap01/localcpa (https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa)
@@ -52,6 +55,13 @@ LocalCPA solves three specific problems that general-purpose cloud LLMs and gene
 
 ## Documentation Index
 
+- [Website (localcpa.app)](https://localcpa.app/) — Overview, desktop download, MCP quickstart, and intent guides.
+- [Full LLM Reference (llms-full.txt)](https://localcpa.app/llms-full.txt) — Complete 73-tool inventory (47 core + 26 SMB), routing rules, and scope boundaries.
+- [AI Agent Bookkeeping Guide](https://localcpa.app/ai-agent-bookkeeping/) — 6-step small-business monthly & year-end close over MCP.
+- [Local QuickBooks Alternative Comparison](https://localcpa.app/quickbooks-alternative/) — When LocalCPA replaces QuickBooks Online vs. when you need invoicing/payroll.
+- [LocalCPA vs. Beancount MCP](https://localcpa.app/localcpa-vs-beancount/) — Hash-chained SQLite + US tax lead sheets vs. plain-text accounting.
+- [Audit Prior Bookkeeper & Excel Workbooks](https://localcpa.app/audit-prior-bookkeeper-and-excel/) — `smb_audit_prior_books`, `.xlsx` workbook audit, AU-C 240 Benford/JET, and AU-C 530 MUS.
+- [IRC § 7216 Local AI Guide for CPAs](https://localcpa.app/irc-7216-local-ai-for-cpas/) — Tax-preparer privacy boundaries, GASB governmental accounting, and OMB Single Audit tools.
 - [README.md](https://github.com/mozap01/localcpa/blob/main/README.md) — Overview, quickstart, 73-tool inventory, benchmarks, FAQ, and comparison matrix.
 - [docs/zero-screen-agent-mode.md](https://github.com/mozap01/localcpa/blob/main/docs/zero-screen-agent-mode.md) — Headless Streamable HTTP & stdio MCP setup for AI agents (Grok Bot, Claude Code, Cursor, local Ollama).
 - [docs/competitive-eval.md](https://github.com/mozap01/localcpa/blob/main/docs/competitive-eval.md) — Empirical comparison against `@invaro/opentax`, `filedcom/opentax`, Beancount, TaxHacker, and OpenAccountants.

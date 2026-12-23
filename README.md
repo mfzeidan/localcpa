@@ -3,7 +3,7 @@
 
 # LocalCPA
 
-### Free, private write-up & workpaper app for CPAs — explore it with Claude or run 100% offline on Windows or Mac.
+### Free, private bookkeeping, write-up & workpaper app for CPAs and small businesses — explore it with Claude or run 100% offline on Windows or Mac.
 
 **Client bank & card statements in → $0.00 tie-outs, Schedule C / 1120 / 1120-S / 1065 / Schedule E lead sheets, prior-bookkeeper variance audits, a 1099-NEC list, and an Excel + .zip workpaper binder out.**
 
@@ -66,12 +66,14 @@ https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 ### Who It's For / What It's Not
 
 - **Who it's for:** CPAs, EAs, bookkeepers, auditors, and small-business owners who want **cash-basis catch-up & monthly write-up**, exact **`$0.00` statement tie-outs**, CPA review guardrails, immutable **year-end workpaper binders (`.zip`)**, GASB/Single Audit tooling, and **zero-screen MCP agent mode** — all 100% local on `127.0.0.1`.
-- **What it's not:** LocalCPA is **not** a QuickBooks Online clone — it intentionally does **not** include live Plaid/OAuth bank feeds, customer invoicing/AR, bill-pay/AP, payroll filing, or direct IRS e-filing. It prepares clean, tied-out books and tax-line lead sheets ready to key into Drake, Lacerte, ProConnect, UltraTax, or open tax-filing engines.
+- **What it's not:** LocalCPA is a **local QuickBooks alternative for monthly/annual statement reconciliation, clean double-entry books, and tax workpapers** — not an invoicing or payroll SaaS (it intentionally omits live Plaid/OAuth bank feeds, customer invoicing/AR, bill-pay/AP, payroll filing, and direct IRS e-filing). It prepares clean, tied-out books and tax-line lead sheets ready to key into Drake, Lacerte, ProConnect, UltraTax, or open tax-filing engines.
 
 ---
 
 ## For Developers & AI Agents
 
+[![Website](https://img.shields.io/badge/Website-localcpa.app-065f46.svg)](https://localcpa.app/)
+[![llms.txt](https://img.shields.io/badge/AI_Context-llms.txt-0f4c81.svg)](https://localcpa.app/llms.txt)
 [![PyPI](https://img.shields.io/pypi/v/localcpa?color=0f4c81)](https://pypi.org/project/localcpa/)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.mozap01%2Flocalcpa-0f4c81.svg)](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa)
 [![License](https://img.shields.io/badge/License-Apache_2.0-0f4c81.svg)](https://github.com/mozap01/localcpa/blob/main/LICENSE)

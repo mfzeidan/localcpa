@@ -507,5 +507,64 @@ class TestPopularDevicesGuidance(unittest.TestCase):
         self.assertIn("[data-copy-ollama]", app_js)
 
 
+class TestStaticSiteAEO(unittest.TestCase):
+    def test_site_llms_txt_and_full_tool_sync(self) -> None:
+        from local_cpa.agent_mcp import get_tools_for_profile
+
+        site_dir = REPO_ROOT / "site"
+        self.assertTrue(site_dir.is_dir(), "Missing site/ directory for localcpa.app")
+        self.assertEqual(
+            (site_dir / "llms.txt").read_text(encoding="utf-8"),
+            _read("llms.txt"),
+            "site/llms.txt must stay byte-for-byte identical to root llms.txt",
+        )
+
+        llms_full = (site_dir / "llms-full.txt").read_text(encoding="utf-8")
+        for tool in get_tools_for_profile("full"):
+            self.assertIn(f"`{tool['name']}`", llms_full, f"site/llms-full.txt missing MCP tool {tool['name']}")
+
+        for skill_md in sorted((REPO_ROOT / "skills").glob("*/SKILL.md")):
+            self.assertIn(f"`{skill_md.parent.name}`", llms_full)
+
+    def test_site_robots_sitemap_links_and_metadata_urls(self) -> None:
+        site_dir = REPO_ROOT / "site"
+        robots = (site_dir / "robots.txt").read_text(encoding="utf-8")
+        self.assertIn("ai-train=yes", robots)
+        self.assertIn("Sitemap: https://localcpa.app/sitemap.xml", robots)
+        self.assertNotIn("Disallow: /", robots)
+
+        sitemap = (site_dir / "sitemap.xml").read_text(encoding="utf-8")
+        locs = re.findall(r"<loc>https://localcpa\.app(/[^<]*)</loc>", sitemap)
+        self.assertGreaterEqual(len(locs), 8)
+        for loc in locs:
+            rel = loc.lstrip("/")
+            target = (site_dir / rel / "index.html") if (not rel or loc.endswith("/")) else (site_dir / rel)
+            self.assertTrue(target.is_file(), f"sitemap.xml loc {loc} missing file {target}")
+
+        stale_re = re.compile(r"\b(72|70|45|38)[- ](?:tools?\b|deterministic tools|core tools)")
+        html_files = sorted(site_dir.rglob("*.html"))
+        self.assertGreaterEqual(len(html_files), 6)
+        for html_file in html_files:
+            txt = html_file.read_text(encoding="utf-8")
+            self.assertNotRegex(txt, stale_re, str(html_file.relative_to(REPO_ROOT)))
+            for href in re.findall(r'href="(/[^"#?]*)"', txt):
+                rel = href.lstrip("/")
+                cand_file = site_dir / rel
+                cand_idx = site_dir / rel / "index.html"
+                self.assertTrue(
+                    cand_file.is_file() or cand_idx.is_file(),
+                    f"{html_file.relative_to(REPO_ROOT)} broken internal link {href}",
+                )
+
+        srv_meta = json.loads(_read("server.json"))
+        self.assertEqual(srv_meta["websiteUrl"], "https://localcpa.app")
+        self.assertIn('Homepage = "https://localcpa.app"', _read("pyproject.toml"))
+        self.assertEqual(json.loads(_read(".claude-plugin/plugin.json"))["homepage"], "https://localcpa.app")
+        self.assertEqual(
+            json.loads(_read(".claude-plugin/marketplace.json"))["plugins"][0]["homepage"],
+            "https://localcpa.app",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

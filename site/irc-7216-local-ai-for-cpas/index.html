@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IRC § 7216-Safe Local AI for CPAs, GASB &amp; Single Audits — LocalCPA</title>
+  <meta name="description" content="How CPA firms, Enrolled Agents, and governmental auditors run write-up, US GAAP, GASB 33/34/87/96, and OMB 2 CFR Part 200 Single Audit tools 100% locally on 127.0.0.1 with zero cloud disclosure.">
+  <link rel="canonical" href="https://localcpa.app/irc-7216-local-ai-for-cpas/">
+  <link rel="alternate" type="text/plain" title="llms.txt" href="https://localcpa.app/llms.txt">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Local<span>CPA</span></a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/ai-agent-bookkeeping/">AI Bookkeeping</a>
+        <a href="/quickbooks-alternative/">QuickBooks Alternative</a>
+        <a href="/localcpa-vs-beancount/">vs. Beancount</a>
+        <a href="/audit-prior-bookkeeper-and-excel/">Audit Books &amp; Excel</a>
+        <a href="/irc-7216-local-ai-for-cpas/" aria-current="page">For CPAs (IRC § 7216)</a>
+        <a href="/llms.txt">llms.txt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <span class="eyebrow">127.0.0.1 Loopback Only · Zero Cloud Egress · GASB &amp; Single Audit</span>
+    <h1>IRC § 7216-Safe Local AI Workbench for CPAs, Tax Preparers &amp; Municipal Auditors</h1>
+    <p class="lead">
+      Under <code>IRC § 7216</code> (<code>Treas. Reg. § 301.7216-1(b)(5)</code> and <code>Rev. Proc. 2013-14</code>), paid tax return preparers generally cannot disclose identifiable client Tax Return Information to third-party cloud AI services without standalone signed taxpayer consent.
+      LocalCPA eliminates cloud disclosure by running 100% locally on your Windows PC or Mac — even with Wi-Fi turned off. <em>(Not legal advice.)</em>
+    </p>
+
+    <h2>Two Safe Ways for CPA Firms to Evaluate &amp; Deploy LocalCPA</h2>
+    <div class="grid-2">
+      <section class="card">
+        <h3>Option A — Test-Drive With Claude Desktop on Fake Sample Data</h3>
+        <p>
+          Install the free Windows/Mac app from <a href="https://github.com/mozap01/localcpa/releases/latest">GitHub Releases</a>, click
+          <strong>Load Sample Client (Apex Plumbing Demo)</strong> (12 months of synthetic Schedule C statements + intentional review exceptions),
+          and click <strong>Setup &amp; Connections → Connect Claude Desktop</strong>.
+          Exploring on fake data carries zero privacy risk; for live client files, follow your firm's written <code>IRC § 7216</code> consent policy.
+        </p>
+      </section>
+
+      <section class="card">
+        <h3>Option B — 100% Offline With Local Open-Weight Models (or Zero AI)</h3>
+        <p>
+          Every calculator, bank tie-out, review card, tax lead sheet, and Excel workpaper export works with <strong>zero AI enabled</strong>.
+          When you want local AI assistance on real client files without cloud egress, LocalCPA connects solely to loopback <code>127.0.0.1</code> runtimes (Ollama / <code>llama.cpp</code>) with DNS validation, proxy bypass, redirect blocking, CSRF tokens, and isolated <code>0600</code> per-client SQLite files.
+        </p>
+      </section>
+    </div>
+
+    <h2>Institutional US GAAP, GASB Governmental Accounting &amp; Single Audit Toolset</h2>
+    <p>
+      Beyond small-business write-up, LocalCPA includes the <strong>only open-source deterministic MCP &amp; CLI toolset for GASB governmental fund accounting and OMB <code>2 CFR Part 200</code> Single Audits</strong>:
+    </p>
+    <ul>
+      <li><strong>GASB Governmental Fund Accounting:</strong> GASB 34 fund-to-government-wide conversion bridges (<code>calc_gasb34</code>, <code>ledger_gasb34_bridge</code>), GASB 33 nonexchange revenue recognition (<code>calc_gasb_tax</code>), GASB 87 leases, GASB 96 SBITAs (<code>calc_sbita</code>), and budgetary/encumbrance ledger accounting (<code>ledger_post_budget</code>, <code>ledger_encumber</code>, <code>ledger_liquidate_encumbrance</code>, <code>ledger_budget_vs_actual</code>).</li>
+      <li><strong>OMB <code>2 CFR Part 200</code> Single Audit:</strong> Deterministic Major Program Determination (<code>calc_single_audit</code>) enforcing the updated <strong>$1,000,000</strong> Single Audit expenditure threshold, Type A/B cutoffs, low-risk auditee rules, and 20% / 40% coverage floors.</li>
+      <li><strong>US GAAP &amp; Federal Tax Planning:</strong> ASC 842 leases, ASC 606 standalone selling price allocation, ASC 326 CECL, ASC 740 deferred tax provisions, ASC 805 purchase price allocation, ASC 230 cash flows, MACRS depreciation, Consolidated <code>1099-B</code> Form 8949 / Schedule D wash-sale &amp; box splitting, S-Corp reasonable compensation &amp; basis tracking, IRC § 199A QBI, and 2025/2026 OBBBA federal tax planning with strict <code>NEEDS_FACTS</code> refusals when statutory threshold facts are missing.</li>
+    </ul>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://github.com/mozap01/localcpa/releases/latest">Download Free Windows &amp; Mac App</a>
+      <a class="btn btn-secondary" href="https://github.com/mozap01/localcpa/blob/main/docs/cpa-quickstart.md">Read Plain-English CPA Quickstart</a>
+      <a class="btn btn-secondary" href="/llms-full.txt">View All 73 Tools (llms-full.txt)</a>
+    </div>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <p>
+        <a href="/">LocalCPA Home</a> ·
+        <a href="https://github.com/mozap01/localcpa">GitHub</a> ·
+        <a href="https://pypi.org/project/localcpa/">PyPI</a> ·
+        <a href="/llms.txt">llms.txt</a> ·
+        <a href="/llms-full.txt">llms-full.txt</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

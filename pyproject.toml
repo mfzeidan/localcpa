@@ -65,9 +65,10 @@ local-cpa = "local_cpa.cli:main"
 local-cpa-mcp = "local_cpa.mcp_server:main"
 
 [project.urls]
-Homepage = "https://github.com/mozap01/localcpa"
+Homepage = "https://localcpa.app"
+"Agent Context (llms.txt)" = "https://localcpa.app/llms.txt"
 "Download (Windows & Mac)" = "https://github.com/mozap01/localcpa/releases/latest"
-Documentation = "https://github.com/mozap01/localcpa/blob/main/README.md"
+Documentation = "https://localcpa.app"
 Repository = "https://github.com/mozap01/localcpa"
 Issues = "https://github.com/mozap01/localcpa/issues"
 Discussions = "https://github.com/mozap01/localcpa/discussions"
