@@ -568,6 +568,19 @@ def configure_mcp_client(
         result["restart_instruction"] = cd_info["restart_instruction"]
         result["msix_detected"] = cd_info["msix_detected"]
         result["conflict_detected"] = cd_info["conflict_detected"]
+    omp_overlay_path: Optional[Path] = None
+    if c_norm == "omp":
+        omp_overlay_path = (
+            Path(sandbox_dir).expanduser().resolve() / ".omp" / "config.yml"
+            if sandbox_dir is not None
+            else (cfg_path.parent / "local-cpa-omp.yml")
+        )
+        result["omp_overlay_path"] = str(omp_overlay_path)
+        result["recommended_launch"] = (
+            f"omp --cwd {omp_overlay_path.parent.parent}"
+            if sandbox_dir is not None
+            else f"omp --config {omp_overlay_path}"
+        )
     if not dry_run:
         cfg_path.parent.mkdir(parents=True, exist_ok=True)
         if cfg_path.is_file():
@@ -575,6 +588,16 @@ def configure_mcp_client(
             shutil.copy2(cfg_path, bak)
             result["backup_path"] = str(bak)
         cfg_path.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
+        if omp_overlay_path is not None:
+            omp_overlay_path.parent.mkdir(parents=True, exist_ok=True)
+            omp_overlay_path.write_text(
+                "# LocalCPA native MCP tool overlay for omp (exposes MCP schemas top-level on Turn 1)\n"
+                "tools:\n"
+                "  commands: false\n"
+                "mcp:\n"
+                "  startupTimeoutMs: 0\n",
+                encoding="utf-8",
+            )
         result["written"] = True
     return result
 

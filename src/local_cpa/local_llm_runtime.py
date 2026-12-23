@@ -41,6 +41,8 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 DEFAULT_BIND_HOST = "127.0.0.1"
 DEFAULT_MANAGED_PORT = 18090
+DEFAULT_REASONING_FORMAT = "deepseek-legacy"
+DEFAULT_REASONING_BUDGET = 512
 _ALLOWED_DOWNLOAD_HOSTS = frozenset({
     "huggingface.co",
     "github.com",
@@ -142,6 +144,8 @@ class ModelTierSpec:
     expected_sha256: str
     license_spdx: str = "Apache-2.0"
     short_alias: str = "localcpa"
+    reasoning_format: Optional[str] = DEFAULT_REASONING_FORMAT
+    reasoning_budget: Optional[int] = DEFAULT_REASONING_BUDGET
 
     @property
     def approx_size_gb(self) -> float:
@@ -190,6 +194,8 @@ MODEL_TIERS: Tuple[ModelTierSpec, ...] = (
         ctx_size=0,
         parallel_slots=0,
         expected_sha256="",
+        reasoning_format=None,
+        reasoning_budget=None,
     ),
     ModelTierSpec(
         tier_id="tier1_laptop_8b",
@@ -204,6 +210,8 @@ MODEL_TIERS: Tuple[ModelTierSpec, ...] = (
         parallel_slots=2,
         expected_sha256="5202bd8a160016de82722e3af6e463547c176facc2df81b0794597b67994f4ec",
         short_alias="localcpa",
+        reasoning_format=DEFAULT_REASONING_FORMAT,
+        reasoning_budget=DEFAULT_REASONING_BUDGET,
     ),
     ModelTierSpec(
         tier_id="tier2_office_box_14b",
@@ -218,6 +226,8 @@ MODEL_TIERS: Tuple[ModelTierSpec, ...] = (
         parallel_slots=2,
         expected_sha256="9798ee9f14ad1d108ac7477ca08a8b9f1aa6f73a6977283bf3c7db5dce3b90d4",
         short_alias="localcpa-pro",
+        reasoning_format=DEFAULT_REASONING_FORMAT,
+        reasoning_budget=DEFAULT_REASONING_BUDGET,
     ),
 )
 
@@ -988,6 +998,8 @@ def build_llama_server_command(
     parallel_slots: int,
     n_gpu_layers: int,
     flash_attn: bool = True,
+    reasoning_format: Optional[str] = DEFAULT_REASONING_FORMAT,
+    reasoning_budget: Optional[int] = DEFAULT_REASONING_BUDGET,
 ) -> List[str]:
     """Strictly loopback-only llama-server argv (zero network exposure)."""
     cmd = [
@@ -1004,6 +1016,10 @@ def build_llama_server_command(
     ]
     if flash_attn:
         cmd.extend(["--flash-attn", "on"])
+    if reasoning_format:
+        cmd.extend(["--reasoning-format", str(reasoning_format)])
+    if reasoning_budget is not None:
+        cmd.extend(["--reasoning-budget", str(int(reasoning_budget))])
     return cmd
 
 
@@ -1329,6 +1345,8 @@ class LocalAIRuntimeManager:
                 ctx_size=spec.ctx_size,
                 parallel_slots=spec.parallel_slots,
                 n_gpu_layers=n_gpu_layers,
+                reasoning_format=spec.reasoning_format,
+                reasoning_budget=spec.reasoning_budget,
             )
             env = os.environ.copy()
             for k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):

@@ -779,7 +779,8 @@ def run_local_llm_chat(
                     raise
 
         if not used_native_this_turn:
-            payload = {
+            stream_openai = on_event is not None
+            payload: Dict[str, Any] = {
                 "model": model,
                 "messages": messages,
                 "tools": tools,
@@ -787,6 +788,8 @@ def run_local_llm_chat(
                 "dry_multiplier": 0.0,
                 "max_tokens": max_tokens,
             }
+            if stream_openai:
+                payload["stream"] = True
             if no_think:
                 payload["chat_template_kwargs"] = {"enable_thinking": False}
             req = urllib.request.Request(
@@ -795,17 +798,102 @@ def run_local_llm_chat(
                 headers={"Content-Type": "application/json"},
             )
             with opener.open(req, timeout=180) as r:
-                resp = json.loads(_read_bounded_resp(r).decode("utf-8"))
-            msg = resp["choices"][0]["message"]
+                hdrs = getattr(r, "headers", None)
+                ctype = (hdrs.get("Content-Type") or "").lower() if hdrs is not None else ""
+                if stream_openai and "text/event-stream" in ctype:
+                    content_parts_oa: List[str] = []
+                    thinking_parts_oa: List[str] = []
+                    tc_by_idx: Dict[int, Dict[str, Any]] = {}
+                    thinking_chars_oa = 0
+                    last_reported_thinking_oa = 0
+                    stream_bytes_oa = 0
+                    max_stream_bytes_oa = 16 * 1024 * 1024
+                    while True:
+                        remaining_oa = max_stream_bytes_oa - stream_bytes_oa
+                        raw_line_oa = r.readline(remaining_oa + 1)
+                        if not raw_line_oa:
+                            break
+                        stream_bytes_oa += len(raw_line_oa)
+                        if stream_bytes_oa > max_stream_bytes_oa:
+                            raise ValueError("Streaming LLM response exceeded 16 MiB safety limit.")
+                        line_str_oa = raw_line_oa.decode("utf-8", errors="replace").strip()
+                        if not line_str_oa or line_str_oa.startswith(":"):
+                            continue
+                        if not line_str_oa.startswith("data:"):
+                            continue
+                        data_str_oa = line_str_oa[5:].strip()
+                        if not data_str_oa:
+                            continue
+                        if data_str_oa == "[DONE]":
+                            break
+                        chunk_oa = json.loads(data_str_oa)
+                        choices_oa = chunk_oa.get("choices") or []
+                        if not choices_oa or not isinstance(choices_oa[0], dict):
+                            continue
+                        delta_oa = choices_oa[0].get("delta") or {}
+                        th_piece_oa = (
+                            delta_oa.get("reasoning_content")
+                            or delta_oa.get("reasoning")
+                            or delta_oa.get("thinking")
+                            or ""
+                        )
+                        if th_piece_oa:
+                            thinking_parts_oa.append(th_piece_oa)
+                            thinking_chars_oa += len(th_piece_oa)
+                            if (
+                                last_reported_thinking_oa == 0
+                                or (thinking_chars_oa - last_reported_thinking_oa) >= 120
+                            ):
+                                last_reported_thinking_oa = thinking_chars_oa
+                                _emit({"event": "thinking", "chars": thinking_chars_oa, "turn": turn_num})
+                        ct_piece_oa = delta_oa.get("content") or ""
+                        if ct_piece_oa:
+                            content_parts_oa.append(ct_piece_oa)
+                            _emit({"event": "delta", "text": ct_piece_oa, "turn": turn_num})
+                        for tc_delta in delta_oa.get("tool_calls") or []:
+                            if not isinstance(tc_delta, dict):
+                                continue
+                            tc_idx = int(tc_delta.get("index", 0))
+                            tc_entry = tc_by_idx.setdefault(
+                                tc_idx,
+                                {
+                                    "id": "",
+                                    "type": "function",
+                                    "function": {"name": "", "arguments": ""},
+                                },
+                            )
+                            if tc_delta.get("id"):
+                                tc_entry["id"] = str(tc_delta["id"])
+                            if tc_delta.get("type"):
+                                tc_entry["type"] = str(tc_delta["type"])
+                            fn_delta = tc_delta.get("function") or {}
+                            if isinstance(fn_delta, dict):
+                                if fn_delta.get("name"):
+                                    tc_entry["function"]["name"] += str(fn_delta["name"])
+                                if fn_delta.get("arguments"):
+                                    tc_entry["function"]["arguments"] += str(fn_delta["arguments"])
+                    msg = {
+                        "role": "assistant",
+                        "content": "".join(content_parts_oa),
+                        "reasoning_content": "".join(thinking_parts_oa),
+                        "tool_calls": [tc_by_idx[k] for k in sorted(tc_by_idx)],
+                    }
+                else:
+                    resp = json.loads(_read_bounded_resp(r).decode("utf-8"))
+                    msg = resp["choices"][0]["message"]
 
+        turn_thoughts: List[str] = []
         extra_reasoning = msg.get("thinking") or msg.get("reasoning_content") or msg.get("reasoning")
         if isinstance(extra_reasoning, str) and extra_reasoning.strip():
-            reasoning_trace.append(extra_reasoning.strip())
+            turn_thoughts.append(extra_reasoning.strip())
 
         raw_content = msg.get("content") or ""
         clean_content, think_blocks = _extract_think_blocks(raw_content)
-        if think_blocks:
-            reasoning_trace.extend(think_blocks)
+        for tb in think_blocks:
+            if tb and tb not in turn_thoughts:
+                turn_thoughts.append(tb)
+        if turn_thoughts:
+            reasoning_trace.extend(turn_thoughts)
 
         tcalls = msg.get("tool_calls") or []
         if not tcalls:

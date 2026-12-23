@@ -23,11 +23,13 @@ Across `442+` zero-overlap evaluation items — plus an 8-workflow CPA partner p
 
 ---
 
-## 2. Immediate High-Impact Action Item for Next Agent (`--reasoning-budget 512`)
+## 2. Runtime Reasoning Cap (`--reasoning-format deepseek-legacy --reasoning-budget 512` — Wired & Verified)
 
-> [!IMPORTANT]
-> **Runtime Flag Gap Discovered in [`src/local_cpa/local_llm_runtime.py`](../src/local_cpa/local_llm_runtime.py) (`build_llama_server_command`, lines `997–1025`):**
-> `v0.6.0` already ships `mzeidan/LocalCPA-Qwen3.5-9B-v0.3.4-GGUF` (`LocalCPA-Qwen3.5-9B-v0.3.4-UD-Tacita-SeqGPTQ-d10.gguf`, `5.28 GiB`), **but `build_llama_server_command()` currently launches `llama-server` without `--reasoning-format deepseek-legacy --reasoning-budget 512`!**
+> [!NOTE]
+> **Status (Wired & Interactively Verified 2026-12-23):**
+> - [`src/local_cpa/local_llm_runtime.py`](../src/local_cpa/local_llm_runtime.py) (`ModelTierSpec`, `build_llama_server_command`, and `LocalAIRuntimeManager`) now launches `llama-server` (`b13604`) with `--reasoning-format deepseek-legacy --reasoning-budget 512`.
+> - [`src/local_cpa/web.py`](../src/local_cpa/web.py) (`run_local_llm_chat`) streams OpenAI `/v1/chat/completions` SSE `delta.reasoning_content` / `delta.content` / `delta.tool_calls` events live to `/api/chat/stream` and deduplicates `deepseek-legacy` `reasoning_trace` blocks, while [`src/local_cpa/classifier.py`](../src/local_cpa/classifier.py) (`enable_thinking=False` + `json_schema` + `logprobs`) stays in `REASONING_BUDGET_IDLE` passthrough.
+> - [`src/local_cpa/setup_wizard.py`](../src/local_cpa/setup_wizard.py) (`localcpa setup --client omp`) also generates a non-destructive `local-cpa-omp.yml` overlay (`tools.commands: false`, `mcp.startupTimeoutMs: 0`) so `omp v19+` exposes LocalCPA MCP schemas natively on Turn 1 without altering global coding defaults.
 
 Look at the measured A/B difference on the **exact same `Qwen3.5-9B` GGUFs** (`v0.3.2` and `v0.3.4`) with and without `--reasoning-format deepseek-legacy --reasoning-budget 512`:
 

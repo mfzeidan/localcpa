@@ -20,6 +20,9 @@ from pathlib import Path
 from unittest import mock
 
 from local_cpa.local_llm_runtime import (
+    DEFAULT_REASONING_BUDGET,
+    DEFAULT_REASONING_FORMAT,
+    MODEL_TIERS,
     EngineArtifactSpec,
     HardwareProfile,
     LocalAIRuntimeManager,
@@ -36,7 +39,7 @@ from local_cpa.local_voice_runtime import (
     decode_and_normalize_wav_to_16k_f32,
     select_voice_engine_artifact,
 )
-from local_cpa.web import create_server
+from local_cpa.web import create_server, run_local_llm_chat
 
 
 class TestLocalLLMRuntime(unittest.TestCase):
@@ -137,6 +140,15 @@ class TestLocalLLMRuntime(unittest.TestCase):
                 srv.server_close()
 
     def test_loopback_command_flags(self) -> None:
+        tier0, tier1, tier2 = MODEL_TIERS
+        self.assertIsNone(tier0.reasoning_format)
+        self.assertIsNone(tier0.reasoning_budget)
+        self.assertEqual(tier1.filename, "LocalCPA-Qwen3.5-9B-v0.3.4-UD-Tacita-SeqGPTQ-d10.gguf")
+        self.assertEqual(tier1.reasoning_format, "deepseek-legacy")
+        self.assertEqual(tier1.reasoning_budget, 512)
+        self.assertEqual(tier2.reasoning_format, DEFAULT_REASONING_FORMAT)
+        self.assertEqual(tier2.reasoning_budget, DEFAULT_REASONING_BUDGET)
+
         cmd = build_llama_server_command(
             Path("/bin/llama-server"),
             Path("/m.gguf"),
@@ -150,6 +162,24 @@ class TestLocalLLMRuntime(unittest.TestCase):
         self.assertIn("--no-webui", cmd)
         self.assertIn("--jinja", cmd)
         self.assertIn("--flash-attn", cmd)
+        rf_idx = cmd.index("--reasoning-format")
+        self.assertEqual(cmd[rf_idx + 1], "deepseek-legacy")
+        rb_idx = cmd.index("--reasoning-budget")
+        self.assertEqual(cmd[rb_idx + 1], "512")
+
+        cmd_uncapped = build_llama_server_command(
+            Path("/bin/llama-server"),
+            Path("/m.gguf"),
+            alias="raw",
+            port=18090,
+            ctx_size=8192,
+            parallel_slots=1,
+            n_gpu_layers=0,
+            reasoning_format=None,
+            reasoning_budget=None,
+        )
+        self.assertNotIn("--reasoning-format", cmd_uncapped)
+        self.assertNotIn("--reasoning-budget", cmd_uncapped)
 
     def test_web_setup_local_ai_routes_and_csrf_consent(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -427,6 +457,168 @@ class TestLocalLLMRuntime(unittest.TestCase):
                     "https://huggingface.co/mzeidan/LocalCPA-Qwen3.5-9B-v0.3.4-GGUF/resolve/main/model.gguf",
                     {},
                 )
+
+    def test_llama_server_deepseek_legacy_dedup_and_sse_streaming(self) -> None:
+        from local_cpa.smb_chat_tools import seed_demo_workspace
+
+        with tempfile.TemporaryDirectory() as td:
+            ddir = Path(td)
+            seed_demo_workspace(slug="apex-plumbing-demo", data_dir=ddir)
+            turn = {"n": 0}
+            seen_payloads: list[dict] = []
+
+            class _MockLlamaServerHandler(http.server.BaseHTTPRequestHandler):
+                def log_message(self, *_: object) -> None:
+                    pass
+
+                def do_POST(self) -> None:  # noqa: N802
+                    ln = int(self.headers.get("Content-Length", "0"))
+                    req_obj = json.loads(self.rfile.read(ln).decode("utf-8"))
+                    seen_payloads.append(req_obj)
+
+                    if not req_obj.get("stream"):
+                        # Simulate non-streamed `--reasoning-format deepseek-legacy`:
+                        # `<think>` remains inside `content` while `reasoning_content` is ALSO populated.
+                        body = json.dumps({
+                            "choices": [{
+                                "message": {
+                                    "role": "assistant",
+                                    "reasoning_content": "Checking OBBBA 2026 threshold...",
+                                    "content": "<think>\nChecking OBBBA 2026 threshold...\n</think>\n\nThe TY2026 threshold is $2,000.00.",
+                                },
+                            }],
+                        }).encode("utf-8")
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
+
+                    turn["n"] += 1
+                    if turn["n"] == 1:
+                        sse_events = [
+                            {"choices": [{"delta": {"role": "assistant", "content": None}}]},
+                            {"choices": [{"delta": {"reasoning_content": "Pulling 2026 1099-NEC worksheet..."}}]},
+                            {
+                                "choices": [{
+                                    "delta": {
+                                        "tool_calls": [{
+                                            "index": 0,
+                                            "id": "call_llama_1",
+                                            "type": "function",
+                                            "function": {"name": "smb_1099_nec_worksheet", "arguments": "{"},
+                                        }],
+                                    },
+                                }],
+                            },
+                            {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": "\"tax_year\":"}}]}}]},
+                            {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": "2026}"}}]}}]},
+                        ]
+                    else:
+                        sse_events = [
+                            {"choices": [{"delta": {"reasoning_content": "Summarizing deterministic result..."}}]},
+                            {"choices": [{"delta": {"content": "**TY2026 1099-NEC Threshold:** "}}]},
+                            {"choices": [{"delta": {"content": "$2,000.00"}}]},
+                        ]
+                    sse_lines = [f"data: {json.dumps(ev)}\n\n" for ev in sse_events] + ["data: [DONE]\n\n"]
+                    raw = "".join(sse_lines).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+
+            llama_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _MockLlamaServerHandler)
+            th_l = threading.Thread(target=llama_srv.serve_forever, daemon=True)
+            th_l.start()
+
+            web_srv = create_server(
+                host="127.0.0.1",
+                port=0,
+                ledger_path=ddir / "legacy.sqlite",
+                rag_path=ddir / "rag.sqlite",
+                data_dir=ddir,
+            )
+            th_w = threading.Thread(target=web_srv.serve_forever, daemon=True)
+            th_w.start()
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            llama_base = f"http://127.0.0.1:{llama_srv.server_address[1]}/v1"
+            web_base = f"http://127.0.0.1:{web_srv.server_address[1]}"
+            try:
+                # 1. Non-streamed deepseek-legacy response must strip `<think>` and deduplicate reasoning_trace
+                non_stream = run_local_llm_chat(
+                    base_url=llama_base,
+                    model="localcpa",
+                    user_message="What is the TY2026 1099-NEC threshold?",
+                    workspace_slug="apex-plumbing-demo",
+                    data_dir=ddir,
+                )
+                self.assertEqual(non_stream["reply"], "The TY2026 threshold is $2,000.00.")
+                self.assertEqual(non_stream["reasoning_trace"], ["Checking OBBBA 2026 threshold..."])
+
+                # 2. Streamed `/api/chat/stream` against llama-server `/v1` SSE emits thinking, tool, and delta events
+                req = urllib.request.Request(
+                    web_base + "/api/chat/stream",
+                    data=json.dumps({
+                        "base_url": llama_base,
+                        "model": "localcpa",
+                        "message": "Check 2026 1099-NEC vendors",
+                        "slug": "apex-plumbing-demo",
+                    }).encode("utf-8"),
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-LocalCPA-Token": web_srv.session_token,
+                    },
+                )
+                with opener.open(req, timeout=15) as r:
+                    events = [json.loads(line.decode("utf-8")) for line in r if line.strip()]
+
+                ev_types = [e["event"] for e in events]
+                self.assertIn("thinking", ev_types)
+                self.assertIn("tool_start", ev_types)
+                self.assertIn("tool_done", ev_types)
+                self.assertIn("delta", ev_types)
+                self.assertEqual(ev_types[-1], "done")
+                done_res = events[-1]["result"]
+                self.assertEqual(done_res["reply"], "**TY2026 1099-NEC Threshold:** $2,000.00")
+                self.assertEqual(done_res["tool_trace"][0]["tool"], "smb_1099_nec_worksheet")
+                self.assertEqual(
+                    done_res["reasoning_trace"],
+                    ["Pulling 2026 1099-NEC worksheet...", "Summarizing deterministic result..."],
+                )
+                self.assertTrue(seen_payloads[1].get("stream"))
+            finally:
+                web_srv.shutdown()
+                web_srv.server_close()
+                th_w.join(timeout=2)
+                llama_srv.shutdown()
+                llama_srv.server_close()
+                th_l.join(timeout=2)
+
+    def test_omp_setup_writes_native_mcp_overlay_without_touching_global_config(self) -> None:
+        from local_cpa.setup_wizard import configure_mcp_client
+
+        with tempfile.TemporaryDirectory() as td:
+            fake_agent_dir = Path(td) / "agent"
+            fake_agent_dir.mkdir(parents=True)
+            global_cfg = fake_agent_dir / "config.yml"
+            global_cfg.write_text("setupVersion: 3\n", encoding="utf-8")
+            fake_mcp = fake_agent_dir / "mcp.json"
+
+            with mock.patch("local_cpa.setup_wizard.client_config_path", return_value=fake_mcp):
+                res = configure_mcp_client("omp", dry_run=False, data_dir=Path(td))
+
+            self.assertTrue(res["written"])
+            self.assertTrue(fake_mcp.is_file())
+            # Global coding config.yml must remain completely untouched
+            self.assertEqual(global_cfg.read_text(encoding="utf-8"), "setupVersion: 3\n")
+            overlay = Path(res["omp_overlay_path"])
+            self.assertTrue(overlay.is_file())
+            overlay_txt = overlay.read_text(encoding="utf-8")
+            self.assertIn("commands: false", overlay_txt)
+            self.assertIn("startupTimeoutMs: 0", overlay_txt)
+            self.assertIn("--config", res["recommended_launch"])
 
 
 if __name__ == "__main__":
