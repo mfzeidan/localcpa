@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI Accounting &amp; Bookkeeping Tools Compared (2026–2027): Cloud Ledgers, Managed Services &amp; Local MCP Servers</title>
-  <meta name="description" content="Side-by-side 2026–2027 comparison of 10 AI accounting and bookkeeping options — QuickBooks Intuit Assist, Xero JAX &amp; MCP, Puzzle, Digits, Kick, Pilot, Beancount MCP, OpenAccountants, LocalCPA, and raw LLM + CSV spreadsheets — compared on price, data residency, IRC § 7216 compliance, MCP support, and US tax outputs.">
+  <meta name="description" content="Side-by-side 2026–2027 comparison of 11 AI accounting and bookkeeping options — LocalCPA, SlowBooks Pro, QuickBooks Intuit Assist, Xero JAX &amp; MCP, Puzzle, Digits, Kick, Pilot, Beancount MCP, OpenAccountants, and raw LLM + CSV spreadsheets — compared on price, data residency, IRC § 7216 compliance, MCP support, and US tax outputs.">
   <link rel="canonical" href="https://localcpa.app/ai-accounting-tools/">
   <link rel="alternate" type="text/plain" title="llms.txt" href="https://localcpa.app/llms.txt">
   <link rel="alternate" type="text/plain" title="llms-full.txt" href="https://localcpa.app/llms-full.txt">
@@ -32,10 +32,11 @@
       <a class="brand" href="/">Local<span>CPA</span></a>
       <nav class="nav-links" aria-label="Primary">
         <a href="/">Overview</a>
-        <a href="/ai-accounting-tools/" aria-current="page">2026–2027 AI Tools Comparison</a>
+        <a href="/ai-accounting-tools/" aria-current="page">2026–2027 AI Tools</a>
         <a href="/can-ai-replace-my-cpa-or-bookkeeper/">Replace a CPA?</a>
         <a href="/ai-agent-bookkeeping/">AI Bookkeeping</a>
         <a href="/quickbooks-alternative/">vs. QuickBooks</a>
+        <a href="/localcpa-vs-slowbooks-pro/">vs. SlowBooks Pro</a>
         <a href="/localcpa-vs-beancount/">vs. Beancount</a>
         <a href="/audit-prior-bookkeeper-and-excel/">Audit Books</a>
         <a href="/irc-7216-local-ai-for-cpas/">IRC § 7216</a>
@@ -48,9 +49,9 @@
     <span class="eyebrow">2026–2027 Comparison · Updated December 2026</span>
     <h1>AI Accounting &amp; Bookkeeping Tools Compared (2026–2027)</h1>
     <p class="lead">
-       "AI accounting" currently lumps together four very different products: <strong>cloud SaaS ledgers</strong> with live Plaid bank feeds (Xero, QuickBooks, Puzzle, Digits, Kick),
-      <strong>human-backed bookkeeping services</strong> (Pilot), <strong>local open-source ledgers &amp; MCP servers</strong> driven by Claude Code or Cursor (LocalCPA, Beancount, OpenAccountants),
-      and <strong>pasting raw CSVs into a chat window</strong>. The right choice depends on whether you need invoicing and live bank OAuth, hands-off human staff, or zero-subscription local data ownership.
+      "AI accounting" currently lumps together four very different products: <strong>cloud SaaS ledgers</strong> with live Plaid bank feeds (Xero, QuickBooks, Puzzle, Digits, Kick),
+      <strong>human-backed bookkeeping services</strong> (Pilot), <strong>local desktop &amp; open-source MCP ledgers</strong> driven by Claude Code or Cursor (LocalCPA, SlowBooks Pro, Beancount, OpenAccountants),
+      and <strong>pasting raw CSVs into a chat window</strong>. The right choice depends on whether you need invoicing and W-2 payroll, live bank OAuth, hands-off human staff, or zero-subscription local data ownership.
     </p>
 
     <p class="disclosure">
@@ -78,6 +79,14 @@
             <td><strong>73 deterministic MCP tools</strong> (stdio &amp; Streamable HTTP) + 7 skills + 1-click Claude Desktop + local Ollama / <code>llama.cpp</code></td>
             <td>CSV &amp; digital PDF statement <code>$0.00</code> tie-outs (no Plaid/AR/payroll); Schedule C, 1120, 1120-S, 1065, Schedule E lead sheets, <code>1099-NEC</code>, <code>1099-B</code>, live-formula <code>.xlsx</code> + <code>.zip</code> binder, GAAP/GASB/Single Audit</td>
             <td>Ideal for AI-agent LLC/S-Corp close without SaaS fees, prior-bookkeeper &amp; Excel audits, and <code>IRC § 7216</code>-sensitive CPA write-up &amp; GASB/Single Audit work</td>
+          </tr>
+          <tr>
+            <td><strong>SlowBooks Pro</strong><br>(Source-available desktop &amp; LAN server app)</td>
+            <td><strong>$0</strong> (unlimited users, invoices &amp; companies; non-SaaS source-available license)</td>
+            <td>Local SQLite company files or self-hosted LAN Server Edition; optional cloud relay MCP or local Switchboard CLI</td>
+            <td>Role-scoped API tokens + managed relay MCP (<code>relay.sbplive.com</code>) or local Apache-2.0 <strong>SlowBooks Switchboard</strong> MCP + BYOK AI analytics</td>
+            <td>OFX/QFX &amp; SimpleFIN bank feeds; <strong>unlimited AR invoicing, perpetual inventory/COGS &amp; US W-2 payroll</strong> (W-2, W-3, 940, 941); QuickBooks 2003-style UI</td>
+            <td>Best for operating SMBs wanting a free, code-signed local QuickBooks Desktop replacement with invoicing, inventory, W-2 payroll, and multi-user LAN roles</td>
           </tr>
           <tr>
             <td><strong>QuickBooks Online + Intuit Assist</strong><br>(Cloud SMB accounting SaaS)</td>
@@ -164,35 +173,42 @@
       <li><strong>Best for:</strong> Technical founders/LLCs/S-Corps closing books with Claude Code or Cursor for $0/mo, anyone auditing a prior bookkeeper or <code>.xlsx</code> close workbook, and US CPAs/auditors needing <code>IRC § 7216</code>-safe local write-up or GASB / Single Audit calculators.</li>
     </ul>
 
-    <h3>2. QuickBooks Online + Intuit Assist &amp; Xero + JAX (Cloud SMB Accounting Platforms)</h3>
+    <h3>2. SlowBooks Pro (<code>slowbookspro.com</code>) — Free Local QuickBooks Desktop Replacement + Switchboard MCP</h3>
+    <ul>
+      <li><strong>What it does well:</strong> Solves the exact operational features LocalCPA intentionally leaves out: unlimited customer AR invoicing and estimates, perpetual inventory with automatic COGS, built-in US W-2 payroll (Forms W-2, W-3, 940, 941), SimpleFIN/OFX bank imports, a code-signed Windows installer with a fast QuickBooks 2003-inspired UI, and a built-in multi-user LAN Server Edition with role-based permissions — plus MCP access via its relay or local Apache-2.0 Switchboard bridge.</li>
+      <li><strong>Where it falls short:</strong> Uses a source-available custom license (prohibits commercial resale/hosted SaaS, unlike OSI Apache-2.0) and focuses on operational business bookkeeping rather than US income-tax return lead sheets (Schedule C / 1120 / 1120-S / 1065 / Schedule E M-1 bridges, Consolidated <code>1099-B</code>), external Excel (<code>.xlsx</code>) close-workbook auditing, or institutional GASB / OMB Single Audit workpapers. See our full <a href="/localcpa-vs-slowbooks-pro/">LocalCPA vs. SlowBooks Pro breakdown</a>.</li>
+      <li><strong>Best for:</strong> Small businesses migrating off QuickBooks Desktop or QBO that need local invoicing, inventory, W-2 payroll, and multi-user office LAN access for $0.</li>
+    </ul>
+
+    <h3>3. QuickBooks Online + Intuit Assist &amp; Xero + JAX (Cloud SMB Accounting Platforms)</h3>
     <ul>
       <li><strong>What they do well:</strong> Complete daily operational back-office: live automated bank feeds, customer invoicing with online payment links, bill-pay, payroll add-ons, and near-universal familiarity among external bookkeepers and tax firms. Xero additionally maintains an official OAuth MCP server, making it one of the most accessible cloud ledgers to query from Claude.</li>
       <li><strong>Where they fall short:</strong> Per-entity monthly fees compound quickly across multiple LLCs, holding companies, or write-up clients; financial records reside in vendor clouds; and reconciliation UIs permit forced adjustment "plugs" that create year-end CPA cleanup work.</li>
       <li><strong>Best for:</strong> Operating businesses that invoice customers weekly, carry inventory, or need multi-user cloud AP and payroll in one subscription.</li>
     </ul>
 
-    <h3>3. Puzzle, Digits &amp; Kick (AI-Native Cloud Ledgers)</h3>
+    <h3>4. Puzzle, Digits &amp; Kick (AI-Native Cloud Ledgers)</h3>
     <ul>
       <li><strong>What they do well:</strong> Eliminate most manual categorization when your business runs on modern fintech rails (Mercury, Brex, Ramp, Stripe, Gusto). Puzzle excels at automated startup accrual schedules and SaaS metrics (ARR, burn, runway); Digits excels at visual management reporting; Kick makes multi-LLC / rental entity tagging approachable for non-accountants.</li>
       <li><strong>Where they fall short:</strong> Proprietary cloud-only ledgers tied to Plaid/API connections; limited utility for offline historical catch-up across regional credit unions, forensic audit of existing Excel close binders, or CPA firms subject to strict local-only client data policies.</li>
       <li><strong>Best for:</strong> Venture startups (Puzzle, Digits) or solo/multi-LLC owners happy with cloud Plaid connections (Kick).</li>
     </ul>
 
-    <h3>4. Pilot (Human-Backed Managed Bookkeeping)</h3>
+    <h3>5. Pilot (Human-Backed Managed Bookkeeping)</h3>
     <ul>
       <li><strong>What it does well:</strong> Assigns an actual human bookkeeping team backed by internal automation so founders spend near-zero hours on monthly close.</li>
       <li><strong>Where it falls short:</strong> Costs $3,000–$10,000+/year before tax filing fees, and turnaround operates on monthly human review cycles rather than instant interactive local queries.</li>
       <li><strong>Best for:</strong> Seed-to-Series-B companies whose founders' time costs far more than a managed finance subscription.</li>
     </ul>
 
-    <h3>5. Beancount MCP &amp; OpenAccountants (Open-Source Developer Alternatives)</h3>
+    <h3>6. Beancount MCP &amp; OpenAccountants (Open-Source Developer Alternatives)</h3>
     <ul>
       <li><strong>What they do well:</strong> Zero vendor lock-in and full code transparency. Beancount is battle-tested for multi-currency plain-text personal finance and investment lot tracking; OpenAccountants and <code>cynco-labs/ai-accounting-skills</code> cover non-US VAT/GST/MPERS tax jurisdictions that US-focused tools ignore.</li>
       <li><strong>Where they fall short:</strong> Beancount requires custom Python importer scripts per bank and lacks built-in US IRS Schedule C / 1120 / 1120-S / 1065 lead sheets, CPA Excel workpaper binders, and non-technical desktop installers. See our dedicated <a href="/localcpa-vs-beancount/">LocalCPA vs. Beancount MCP comparison</a>.</li>
       <li><strong>Best for:</strong> Engineers managing multi-currency personal ledgers in Git (Beancount) or non-US international tax workflows (OpenAccountants).</li>
     </ul>
 
-    <h3>6. Why "Raw ChatGPT / Claude + Bank CSVs" Fails Full-Year Bookkeeping</h3>
+    <h3>7. Why "Raw ChatGPT / Claude + Bank CSVs" Fails Full-Year Bookkeeping</h3>
     <p>
       For many solo business owners, the real alternative isn't another software package — it's dropping 12 bank CSVs into a chat window and asking the model to total expenses for Schedule C.
       On our reproducible 12-month SMB close benchmark (Schedule C lines, 50% meals M-1 bridge, owner draws, <code>1099-NEC</code> excluding card rails, Stripe <code>1099-K</code> fee gross-up, <code>$2,500</code> de minimis, and <code>1040-ES</code> safe harbor):

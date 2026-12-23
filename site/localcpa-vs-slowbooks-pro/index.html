@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LocalCPA vs. SlowBooks Pro (2026–2027): Free Local Accounting &amp; MCP Compared</title>
+  <meta name="description" content="Side-by-side 2026–2027 comparison of LocalCPA and SlowBooks Pro — two free, local-first SQLite accounting apps with MCP support — across licensing, invoicing/payroll/inventory, US tax lead sheets, Excel &amp; GAAP/GASB audit tools, and IRC § 7216 local AI.">
+  <link rel="canonical" href="https://localcpa.app/localcpa-vs-slowbooks-pro/">
+  <link rel="alternate" type="text/plain" title="llms.txt" href="https://localcpa.app/llms.txt">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "LocalCPA vs. SlowBooks Pro (2026–2027): Free Local Accounting & MCP Compared",
+    "datePublished": "2026-12-23",
+    "dateModified": "2026-12-23",
+    "url": "https://localcpa.app/localcpa-vs-slowbooks-pro/",
+    "author": {
+      "@type": "Organization",
+      "name": "LocalCPA Contributors",
+      "url": "https://localcpa.app/"
+    },
+    "description": "Fact-based comparison of LocalCPA and SlowBooks Pro across daily operational features (invoicing, inventory, payroll) versus CPA write-up, US tax lead sheets, Excel/GL audit, and GASB/Single Audit MCP tools."
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Local<span>CPA</span></a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/ai-accounting-tools/">2026–2027 AI Tools</a>
+        <a href="/can-ai-replace-my-cpa-or-bookkeeper/">Replace a CPA?</a>
+        <a href="/ai-agent-bookkeeping/">AI Bookkeeping</a>
+        <a href="/quickbooks-alternative/">vs. QuickBooks</a>
+        <a href="/localcpa-vs-slowbooks-pro/" aria-current="page">vs. SlowBooks Pro</a>
+        <a href="/localcpa-vs-beancount/">vs. Beancount</a>
+        <a href="/audit-prior-bookkeeper-and-excel/">Audit Books</a>
+        <a href="/irc-7216-local-ai-for-cpas/">IRC § 7216</a>
+        <a href="/llms.txt">llms.txt</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <span class="eyebrow">Local-First Accounting Comparison · Updated December 2026</span>
+    <h1>LocalCPA vs. SlowBooks Pro (2026–2027)</h1>
+    <p class="lead">
+      <strong>LocalCPA</strong> and <strong>SlowBooks Pro</strong> share the same rare starting premise: accounting software should cost <strong>$0</strong>, keep company books in local SQLite files you own, and expose deterministic tools to AI agents over MCP.
+      Under the hood, they solve two different halves of small-business finance: <strong>SlowBooks Pro</strong> is a classic QuickBooks Desktop operational suite (invoicing, inventory, W-2 payroll, multi-user LAN server), while <strong>LocalCPA</strong> is a CPA write-up, tax-workpaper, Excel/GL audit, and GAAP/GASB/Single Audit engine.
+    </p>
+
+    <p class="disclosure">
+      <strong>Disclosure:</strong> Written by the maintainers of <a href="/">LocalCPA</a> (Apache-2.0 open source). SlowBooks Pro facts verified December 2026 against public SlowBooks Pro documentation and GitHub releases. If you need invoicing, inventory, or in-house W-2 payroll, SlowBooks Pro is the better pick — details below.
+    </p>
+
+    <h2>Side-by-Side Comparison (December 2026)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>LocalCPA (<code>localcpa.app</code>)</th>
+            <th>SlowBooks Pro (<code>slowbookspro.com</code>)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Price</strong></td>
+            <td><strong>$0</strong> (no tiers, entity caps, or subscriptions)</td>
+            <td><strong>$0</strong> (no tiers, user caps, revenue caps, or invoice limits)</td>
+          </tr>
+          <tr>
+            <td><strong>License</strong></td>
+            <td><strong>Apache-2.0</strong> (OSI-approved permissive open source)</td>
+            <td><strong>Source-available</strong> custom license (free personal &amp; commercial internal/client use; cannot resell or host as paid SaaS; companion Switchboard CLI is Apache-2.0)</td>
+          </tr>
+          <tr>
+            <td><strong>Primary Design Model</strong></td>
+            <td>CPA write-up, <code>$0.00</code> statement tie-out, tax lead-sheet, Excel/prior-books audit &amp; GAAP/GASB workbench</td>
+            <td>Full operational QuickBooks Desktop (2003 Pro-inspired) small-business suite</td>
+          </tr>
+          <tr>
+            <td><strong>Customer Invoicing (AR), Estimates &amp; Inventory</strong></td>
+            <td><strong>Not included</strong> (intentionally omitted)</td>
+            <td><strong>Included</strong> (unlimited invoices, estimates, perpetual inventory &amp; automatic COGS)</td>
+          </tr>
+          <tr>
+            <td><strong>Built-In US W-2 Payroll</strong></td>
+            <td>Payroll journal-entry calculator (<code>calc_payroll_je</code>) &amp; bank-debit split guardrail only; no W-2/941 filing forms</td>
+            <td><strong>Included</strong> (built-in US payroll with W-2, W-3, Form 940 &amp; Form 941 preparation)</td>
+          </tr>
+          <tr>
+            <td><strong>Bank Intake &amp; Statement Tie-Outs</strong></td>
+            <td>Top-8 US bank CSVs + optional local digital PDFs; enforces zero-plug <code>opening + Σ = closing</code> (<code>$0.00</code> variance) and separates real same-day repeats from duplicate re-imports</td>
+            <td>OFX/QFX imports, CSV/IIF import, and optional SimpleFIN bank feed sync</td>
+          </tr>
+          <tr>
+            <td><strong>US Income-Tax Lead Sheets &amp; CPA Binder</strong></td>
+            <td><strong>Schedule C, Form 1120, 1120-S, 1065 &amp; Schedule E</strong> lead sheets + M-1 bridges, <code>1099-NEC</code> (excluding card rails), Consolidated <code>1099-B</code>, <code>1040-ES</code>/OBBBA calculators + live-formula <code>.xlsx</code> &amp; SHA-256 <code>.zip</code> CPA binder</td>
+            <td>Financial statements (P&amp;L, Balance Sheet), payroll tax forms (940/941/W-2), and IIF/CSV/PDF exports (not focused on income-tax return lead sheets or Consolidated 1099-B/OBBBA tax calculators)</td>
+          </tr>
+          <tr>
+            <td><strong>Prior-Bookkeeper, Excel (<code>.xlsx</code>) &amp; Statutory Audit Tools</strong></td>
+            <td><code>smb_audit_prior_books</code> (<code>1120-X</code>/<code>1040-X</code> materiality), pure-stdlib <code>.xlsx</code> workbook audit, AU-C 240 Benford/JET, AU-C 530 MUS, US GAAP (ASC 606/842/326/740/805), GASB 33/34/87/96 &amp; OMB <code>2 CFR Part 200</code> Single Audit</td>
+            <td>Immutable role-based internal audit log; does not target external CPA Excel workbook inspection, GASB municipal accounting, or OMB Single Audits</td>
+          </tr>
+          <tr>
+            <td><strong>AI &amp; MCP Architecture</strong></td>
+            <td>Single pure-Python stdlib package (<code>uvx localcpa mcp --profile full</code>, <strong>73 tools</strong> + 7 <code>skills.sh</code> skills); draft-only Tier C GL write gate; local <code>127.0.0.1</code> Ollama / <code>llama.cpp</code> support (zero external relay)</td>
+            <td>Role-scoped API tokens (bookkeeper / read-only) via optional managed relay (<code>relay.sbplive.com/mcp</code>), local <strong>SlowBooks Switchboard</strong> MCP/CLI bridge, and BYOK cloud AI analytics</td>
+          </tr>
+          <tr>
+            <td><strong>Installers &amp; Multi-User LAN</strong></td>
+            <td>Windows <code>.exe</code> &amp; macOS (Apple Silicon + Intel) <code>.dmg</code> (currently unsigned; first-launch OS prompt) + zero-dep Python CLI</td>
+            <td><strong>Code-signed</strong> Windows installer (no SmartScreen prompt), macOS &amp; Linux builds + built-in multi-user LAN Server Edition with role permissions</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-2">
+      <section class="card">
+        <h3>Pick SlowBooks Pro If You...</h3>
+        <ul>
+          <li>Need to generate customer invoices and estimates, track physical product inventory and COGS, or run in-house W-2 payroll (Forms 941, 940, W-2, W-3) locally without paying Intuit.</li>
+          <li>Want a code-signed Windows desktop installer with a familiar QuickBooks 2003-style keyboard UI, SimpleFIN bank feeds, or a multi-user office LAN server where staff log in under Bookkeeper vs. Administrator roles.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h3>Pick LocalCPA If You...</h3>
+        <ul>
+          <li>Want Claude Code, Claude Desktop, Cursor, or a local <code>127.0.0.1</code> Ollama model to turn 12 months of raw bank, card, and Stripe CSV/PDF statements into <code>$0.00</code>-tied-out books, <code>1099-NEC</code> lists, and <strong>Schedule C / 1120 / 1120-S / 1065 / Schedule E</strong> tax-line lead sheets in a live-formula Excel + <code>.zip</code> CPA binder.</li>
+          <li>Are auditing a prior bookkeeper's numbers, inspecting multi-tab <code>.xlsx</code> close workbooks, splitting Consolidated <code>1099-B</code> brokerage statements, or running deterministic US GAAP, GASB governmental fund, or OMB <code>2 CFR Part 200</code> Single Audit calculations under Apache-2.0.</li>
+        </ul>
+      </section>
+    </div>
+
+    <h2>Can You Use Both Together?</h2>
+    <p>
+      Yes. Because SlowBooks Pro handles day-to-day invoicing, inventory, and payroll locally and exports CSV/IIF, while LocalCPA focuses on forensic tie-outs, Excel close-workbook audits, income-tax lead sheets, and federal tax-planning math, an operating business can run daily billing in SlowBooks Pro and use LocalCPA's 73 MCP tools at quarter-end or tax time to verify workbooks, run 2025/2026 OBBBA / QBI / S-Corp reasonable-comp projections, and package the tax CPA binder.
+    </p>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="/ai-accounting-tools/">See All 11 AI Accounting Tools Compared (2026–2027)</a>
+      <a class="btn btn-secondary" href="/ai-agent-bookkeeping/">6-Step AI Agent Bookkeeping Setup</a>
+      <a class="btn btn-secondary" href="https://github.com/mozap01/localcpa/releases/latest">Download LocalCPA (Windows &amp; Mac)</a>
+    </div>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <p>
+        <a href="/">LocalCPA Home</a> ·
+        <a href="/ai-accounting-tools/">2026–2027 AI Tools Comparison</a> ·
+        <a href="/quickbooks-alternative/">vs. QuickBooks</a> ·
+        <a href="/localcpa-vs-beancount/">vs. Beancount</a> ·
+        <a href="https://github.com/mozap01/localcpa">GitHub</a> ·
+        <a href="/llms.txt">llms.txt</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
