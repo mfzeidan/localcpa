@@ -76,6 +76,7 @@ https://github.com/user-attachments/assets/85a6a239-8728-4427-8a63-b810dc8a09a6
 [![llms.txt](https://img.shields.io/badge/AI_Context-llms.txt-0f4c81.svg)](https://localcpa.app/llms.txt)
 [![PyPI](https://img.shields.io/pypi/v/localcpa?color=0f4c81)](https://pypi.org/project/localcpa/)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.mozap01%2Flocalcpa-0f4c81.svg)](https://registry.modelcontextprotocol.io/v0.1/servers?search=localcpa)
+[![Glama MCP](https://glama.ai/mcp/servers/mozap01/localcpa/badges/score.svg)](https://glama.ai/mcp/servers/mozap01/localcpa)
 [![License](https://img.shields.io/badge/License-Apache_2.0-0f4c81.svg)](https://github.com/mozap01/localcpa/blob/main/LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg)](https://github.com/mozap01/localcpa/blob/main/pyproject.toml)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero_(stdlib)-065f46.svg)](https://github.com/mozap01/localcpa/blob/main/pyproject.toml)
