@@ -55,15 +55,9 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://localcpa.app/llms.txt</loc>
+    <loc>https://localcpa.app/pricing/</loc>
     <lastmod>2026-12-23</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://localcpa.app/llms-full.txt</loc>
-    <lastmod>2026-12-23</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
   </url>
 </urlset>
