@@ -588,6 +588,14 @@ class TestLocalLLMRuntime(unittest.TestCase):
                     ["Pulling 2026 1099-NEC worksheet...", "Summarizing deterministic result..."],
                 )
                 self.assertTrue(seen_payloads[1].get("stream"))
+                # Turn 2 payload sent to llama-server must preserve Turn 1 assistant reasoning_content
+                # so multi-step tool loops never inject fake empty `<think></think>` or re-think from scratch.
+                turn2_asst_msgs = [m for m in seen_payloads[2]["messages"] if m.get("role") == "assistant"]
+                self.assertEqual(len(turn2_asst_msgs), 1)
+                self.assertEqual(
+                    turn2_asst_msgs[0].get("reasoning_content"),
+                    "Pulling 2026 1099-NEC worksheet...",
+                )
             finally:
                 web_srv.shutdown()
                 web_srv.server_close()

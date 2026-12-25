@@ -947,8 +947,22 @@ def run_local_llm_chat(
             })
             parsed_calls.append((fn, parsed_args, call_id))
 
-        messages.append({"role": "assistant", "content": clean_content, "tool_calls": openai_tcalls})
-        ollama_messages.append({"role": "assistant", "content": clean_content, "tool_calls": ollama_tcalls})
+        asst_openai_msg: Dict[str, Any] = {
+            "role": "assistant",
+            "content": clean_content,
+            "tool_calls": openai_tcalls,
+        }
+        asst_ollama_msg: Dict[str, Any] = {
+            "role": "assistant",
+            "content": clean_content,
+            "tool_calls": ollama_tcalls,
+        }
+        if turn_thoughts and not no_think:
+            joined_thoughts = "\n\n".join(turn_thoughts)
+            asst_openai_msg["reasoning_content"] = joined_thoughts
+            asst_ollama_msg["thinking"] = joined_thoughts
+        messages.append(asst_openai_msg)
+        ollama_messages.append(asst_ollama_msg)
 
         for fn, parsed_args, call_id in parsed_calls:
             # Strip model-supplied db_path and slug so chat strictly uses the server's configured workspace DBs
