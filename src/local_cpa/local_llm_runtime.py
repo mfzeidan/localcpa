@@ -179,8 +179,10 @@ class RuntimeRecommendation:
 
 
 # Curated Apache-2.0 tiers with LIVE verified Hugging Face LFS SHA-256 digests.
-# `tier1_laptop_8b` (`LocalCPA-Qwen3.5-9B-v0.3.4-UD-Tacita-SeqGPTQ-d10.gguf`) cleared the 204-item
-# paired-bootstrap ship gate (177/204 = 86.76%, 0 NEEDS_FACTS regressions) and AGENTS.md §2.8 manual review.
+# `tier1_laptop_8b` (`LocalCPA-Qwen3.5-9B-v0.3.5-UD-Tacita-SeqGPTQ-d10.gguf`, 30/30 Red-Team-30 core,
+# 100/100 calc_ab_100, 203/214 core+acceptable) and `tier2_office_box_14b`
+# (`LocalCPA-Qwen3.5-15B-A3B-v0.2-UD-Tacita-Q4_K_XL.gguf`, 96-expert carved hybrid MoE, ~3.0B active/tok)
+# run natively on pinned `ggml-org/llama.cpp` `b13604`.
 MODEL_TIERS: Tuple[ModelTierSpec, ...] = (
     ModelTierSpec(
         tier_id="tier0_deterministic",
@@ -201,14 +203,14 @@ MODEL_TIERS: Tuple[ModelTierSpec, ...] = (
         tier_id="tier1_laptop_8b",
         display_name="LocalCPA Assistant (Standard)",
         plain_english_label="Best for 16 GB Mac or 8 GB+ GPU / 16 GB+ Windows PC · Fast & 100% offline",
-        repo_id="mzeidan/LocalCPA-Qwen3.5-9B-v0.3.4-GGUF",
-        filename="LocalCPA-Qwen3.5-9B-v0.3.4-UD-Tacita-SeqGPTQ-d10.gguf",
-        size_bytes=5665019808,
+        repo_id="mzeidan/LocalCPA-Qwen3.5-9B-v0.3.5-GGUF",
+        filename="LocalCPA-Qwen3.5-9B-v0.3.5-UD-Tacita-SeqGPTQ-d10.gguf",
+        size_bytes=5669083072,
         min_ram_gb=14,
         min_vram_gb=7,
         ctx_size=16384,
         parallel_slots=2,
-        expected_sha256="5202bd8a160016de82722e3af6e463547c176facc2df81b0794597b67994f4ec",
+        expected_sha256="508d43d96bc36d17bf79a81bfdbff4dad3d8ed732b7e830b4c74e42c80e74e81",
         short_alias="localcpa",
         reasoning_format=DEFAULT_REASONING_FORMAT,
         reasoning_budget=DEFAULT_REASONING_BUDGET,
@@ -216,15 +218,15 @@ MODEL_TIERS: Tuple[ModelTierSpec, ...] = (
     ModelTierSpec(
         tier_id="tier2_office_box_14b",
         display_name="LocalCPA Assistant (Pro)",
-        plain_english_label="Best for 24–64 GB Mac Mini/Pro or 12 GB+ RTX PC · Deepest close & tax review",
-        repo_id="mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF",
-        filename="LocalCPA-Qwen3-14B-v0.1-UD-Q4_K_XL.gguf",
-        size_bytes=9202308992,
+        plain_english_label="Best for 24–64 GB Mac Mini/Pro or 12 GB+ RTX PC · Fast 15B-A3B MoE close & tax review",
+        repo_id="mzeidan/LocalCPA-Qwen3.5-15B-A3B-v0.2-GGUF",
+        filename="LocalCPA-Qwen3.5-15B-A3B-v0.2-UD-Tacita-Q4_K_XL.gguf",
+        size_bytes=9062373344,
         min_ram_gb=24,
         min_vram_gb=11,
         ctx_size=16384,
         parallel_slots=2,
-        expected_sha256="9798ee9f14ad1d108ac7477ca08a8b9f1aa6f73a6977283bf3c7db5dce3b90d4",
+        expected_sha256="123b6d930644330d1c74b707eeb7ad81fe68336880da689e7a557d8cc64daddd",
         short_alias="localcpa-pro",
         reasoning_format=DEFAULT_REASONING_FORMAT,
         reasoning_budget=DEFAULT_REASONING_BUDGET,

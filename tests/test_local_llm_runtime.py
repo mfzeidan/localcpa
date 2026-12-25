@@ -143,9 +143,10 @@ class TestLocalLLMRuntime(unittest.TestCase):
         tier0, tier1, tier2 = MODEL_TIERS
         self.assertIsNone(tier0.reasoning_format)
         self.assertIsNone(tier0.reasoning_budget)
-        self.assertEqual(tier1.filename, "LocalCPA-Qwen3.5-9B-v0.3.4-UD-Tacita-SeqGPTQ-d10.gguf")
+        self.assertEqual(tier1.filename, "LocalCPA-Qwen3.5-9B-v0.3.5-UD-Tacita-SeqGPTQ-d10.gguf")
         self.assertEqual(tier1.reasoning_format, "deepseek-legacy")
         self.assertEqual(tier1.reasoning_budget, 512)
+        self.assertEqual(tier2.filename, "LocalCPA-Qwen3.5-15B-A3B-v0.2-UD-Tacita-Q4_K_XL.gguf")
         self.assertEqual(tier2.reasoning_format, DEFAULT_REASONING_FORMAT)
         self.assertEqual(tier2.reasoning_budget, DEFAULT_REASONING_BUDGET)
 
