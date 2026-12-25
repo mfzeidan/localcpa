@@ -49,6 +49,98 @@ MACRS_MQ: Dict[int, Dict[int, List[str]]] = {
 }
 
 
+def _build_macrs_table_a6() -> Dict[int, List[str]]:
+    """
+    IRS Pub. 946 Appendix A, Table A-6: 27.5-Year Residential Rental Property
+    (GDS Straight-Line, Mid-Month Convention, placed_in_service_month = 1..12, Years 1..29).
+    Every month column sums to exact Decimal('1.00000') (100.000%).
+    """
+    yr1_by_month = {
+        1: "0.03485",
+        2: "0.03182",
+        3: "0.02879",
+        4: "0.02576",
+        5: "0.02273",
+        6: "0.01970",
+        7: "0.01667",
+        8: "0.01364",
+        9: "0.01061",
+        10: "0.00758",
+        11: "0.00455",
+        12: "0.00152",
+    }
+    yr28_early = {
+        1: "0.01970",
+        2: "0.02273",
+        3: "0.02576",
+        4: "0.02879",
+        5: "0.03182",
+        6: "0.03485",
+    }
+    yr29_late = {
+        7: "0.00152",
+        8: "0.00455",
+        9: "0.00758",
+        10: "0.01061",
+        11: "0.01364",
+        12: "0.01667",
+    }
+    out: Dict[int, List[str]] = {}
+    for m in range(1, 13):
+        rates: List[str] = [yr1_by_month[m]]
+        # Years 2..9: constant 3.636%
+        rates.extend(["0.03636"] * 8)
+        # Years 10..27: alternating 3.637% / 3.636% (months 1..6) or 3.636% / 3.637% (months 7..12)
+        for yr in range(10, 28):
+            if m <= 6:
+                rates.append("0.03637" if yr % 2 == 0 else "0.03636")
+            else:
+                rates.append("0.03636" if yr % 2 == 0 else "0.03637")
+        if m <= 6:
+            rates.append(yr28_early[m])
+            rates.append("0.00000")
+        else:
+            rates.append("0.03636")
+            rates.append(yr29_late[m])
+        out[m] = rates
+    return out
+
+
+def _build_macrs_table_a7a() -> Dict[int, List[str]]:
+    """
+    IRS Pub. 946 Appendix A, Table A-7a: 39-Year Nonresidential Real Property / Transient STR
+    (GDS Straight-Line, Mid-Month Convention, placed in service on/after May 13, 1993,
+    placed_in_service_month = 1..12, Years 1..40).
+    Every month column sums to exact Decimal('1.00000') (100.000%).
+    """
+    yr1_by_month = {
+        1: "0.02461",
+        2: "0.02247",
+        3: "0.02033",
+        4: "0.01819",
+        5: "0.01605",
+        6: "0.01391",
+        7: "0.01177",
+        8: "0.00963",
+        9: "0.00749",
+        10: "0.00535",
+        11: "0.00321",
+        12: "0.00107",
+    }
+    out: Dict[int, List[str]] = {}
+    for m in range(1, 13):
+        out[m] = [yr1_by_month[m]] + (["0.02564"] * 38) + [yr1_by_month[13 - m]]
+    return out
+
+
+MACRS_MM_27_5: Dict[int, List[str]] = _build_macrs_table_a6()
+MACRS_MM_39: Dict[int, List[str]] = _build_macrs_table_a7a()
+MACRS_MM: Dict[Any, Dict[int, List[str]]] = {
+    "27.5": MACRS_MM_27_5,
+    39: MACRS_MM_39,
+}
+
+
 # ---------------- Core Financial Primitives ----------------
 
 def pv_factor(rate: Decimal, n: int, due: bool = False) -> Decimal:
@@ -409,39 +501,107 @@ def calc_bond(
     }
 
 
-def calc_macrs(cost: Any, recovery_years: int, year: int, convention: str = "HY", quarter: int = 1) -> Dict[str, Any]:
+def calc_macrs(
+    cost: Any,
+    recovery_years: Any,
+    year: int,
+    convention: Optional[str] = None,
+    quarter: int = 1,
+    placed_in_service_month: Optional[int] = None,
+    month: Optional[int] = None,
+) -> Dict[str, Any]:
     c = D(cost)
-    recovery_years = strict_int(recovery_years, "recovery_years")
-    year = strict_int(year, "year")
-    quarter = strict_int(quarter, "quarter")
-    conv = convention.upper()
-    if conv == "HY":
-        if recovery_years not in MACRS_HY:
-            raise ValueError(f"Unsupported HY recovery period: {recovery_years}")
-        tbl = MACRS_HY[recovery_years]
-    elif conv == "MQ":
-        if recovery_years not in MACRS_MQ or quarter not in MACRS_MQ[recovery_years]:
-            raise ValueError(f"Unsupported MQ table for {recovery_years}-yr Q{quarter}")
-        tbl = MACRS_MQ[recovery_years][quarter]
+    if c < Decimal("0"):
+        raise ValueError("cost must be non-negative")
+    if isinstance(recovery_years, bool):
+        raise ValueError("recovery_years must be a number, not bool")
+    rec_d = D(recovery_years)
+    rec_key: Any
+    rec_out: Any
+    if rec_d == Decimal("27.5"):
+        rec_key = "27.5"
+        rec_out = 27.5
+    elif rec_d == rec_d.to_integral_value() and rec_d > Decimal("0"):
+        rec_key = int(rec_d)
+        rec_out = int(rec_d)
     else:
-        raise ValueError("convention must be HY or MQ")
+        raise ValueError(f"Unsupported MACRS recovery period: {recovery_years!r}")
+
+    year = strict_int(year, "year")
+    if convention is None:
+        conv = "MM" if rec_key in MACRS_MM else "HY"
+    else:
+        raw_conv = str(convention).strip().upper().replace("-", "_")
+        if raw_conv in ("MM", "MID_MONTH", "MIDMONTH"):
+            conv = "MM"
+        elif raw_conv in ("HY", "HALF_YEAR", "HALFYEAR"):
+            conv = "HY"
+        elif raw_conv in ("MQ", "MID_QUARTER", "MIDQUARTER"):
+            conv = "MQ"
+        else:
+            conv = raw_conv
+
+    table_label = ""
+    eff_month: Optional[int] = None
+    if conv == "HY":
+        if rec_key in MACRS_MM:
+            raise ValueError(
+                f"Real property ({rec_out}-year) requires convention='MM' (Mid-Month) and placed_in_service_month=1..12 per IRC § 168(d)(2)."
+            )
+        if rec_key not in MACRS_HY:
+            raise ValueError(f"Unsupported HY recovery period: {recovery_years}")
+        tbl = MACRS_HY[rec_key]
+        table_label = "Table A-1"
+    elif conv == "MQ":
+        quarter = strict_int(quarter, "quarter")
+        if rec_key in MACRS_MM:
+            raise ValueError(
+                f"Real property ({rec_out}-year) requires convention='MM' (Mid-Month) and placed_in_service_month=1..12 per IRC § 168(d)(2)."
+            )
+        if rec_key not in MACRS_MQ or quarter not in MACRS_MQ[rec_key]:
+            raise ValueError(f"Unsupported MQ table for {recovery_years}-yr Q{quarter}")
+        tbl = MACRS_MQ[rec_key][quarter]
+        table_label = f"Table A-{quarter + 1}"
+    elif conv == "MM":
+        if rec_key not in MACRS_MM:
+            raise ValueError(
+                f"Unsupported MM real-property recovery period: {recovery_years} (expected 27.5 for Table A-6 or 39 for Table A-7a)."
+            )
+        raw_m = placed_in_service_month if placed_in_service_month is not None else month
+        if raw_m is None:
+            raise ValueError(
+                "placed_in_service_month (1..12) is required for Mid-Month (MM) real-property MACRS (Tables A-6 / A-7a)."
+            )
+        eff_month = strict_int(raw_m, "placed_in_service_month")
+        if eff_month < 1 or eff_month > 12:
+            raise ValueError(f"placed_in_service_month {eff_month} out of range 1..12")
+        tbl = MACRS_MM[rec_key][eff_month]
+        table_label = "Table A-6" if rec_key == "27.5" else "Table A-7a"
+    else:
+        raise ValueError("convention must be HY, MQ, or MM")
 
     if year < 1 or year > len(tbl):
         raise ValueError(f"year {year} out of range 1..{len(tbl)}")
 
     pct = D(tbl[year - 1])
     depr = r2(c * pct)
-    return {
+    out: Dict[str, Any] = {
         "standard": "IRS Pub. 946 (IRC § 168)",
+        "table": table_label,
         "cost": float(r2(c)),
-        "recovery_years": recovery_years,
+        "cost_decimal": r2(c),
+        "recovery_years": rec_out,
         "convention": conv,
         "year": year,
         "rate_decimal": str(pct),
         "rate_percent": f"{pct * Decimal('100'):.3f}%",
         "depreciation": float(depr),
+        "depreciation_decimal": depr,
         "formatted_depreciation": fmt_money(depr),
     }
+    if eff_month is not None:
+        out["placed_in_service_month"] = eff_month
+    return out
 
 
 def calc_gasb34(
@@ -1420,15 +1580,16 @@ TOOL_DEFINITIONS: List[Dict[str, Any]] = [
     },
     {
         "name": "calc_macrs",
-        "description": "IRS Pub. 946 (IRC § 168) MACRS depreciation using Table A-1..A-5 percentages (Half-Year or Mid-Quarter).",
+        "description": "IRS Pub. 946 (IRC § 168) MACRS depreciation using Tables A-1..A-5 (Half-Year or Mid-Quarter) and Mid-Month ('MM') real-property Tables A-6 (27.5-yr residential rental) & A-7a (39-yr nonresidential / transient STR).",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "cost": {"type": "number"},
-                "recovery_years": {"type": "integer"},
+                "recovery_years": {"type": "number", "description": "3, 5, 7, 10, 15, 20 (HY/MQ) or 27.5, 39 (MM real property)"},
                 "year": {"type": "integer"},
-                "convention": {"type": "string", "enum": ["HY", "MQ"], "default": "HY"},
+                "convention": {"type": "string", "enum": ["HY", "MQ", "MM"], "default": "HY"},
                 "quarter": {"type": "integer", "default": 1},
+                "placed_in_service_month": {"type": "integer", "description": "Month placed in service (1..12), required for MM real property (Tables A-6 & A-7a)."},
             },
             "required": ["cost", "recovery_years", "year"],
         },
@@ -1718,7 +1879,13 @@ def dispatch_calc(op: str, params: Dict[str, Any]) -> Dict[str, Any]:
 
 
 from .calc_extra import EXTRA_OPS, EXTRA_TOOL_DEFINITIONS  # noqa: E402
-from .tax_planning import TAX_PLANNING_OPS, TAX_PLANNING_TOOL_DEFINITIONS  # noqa: E402
+from .tax_planning import (  # noqa: E402
+    TAX_PLANNING_OPS,
+    TAX_PLANNING_TOOL_DEFINITIONS,
+    calc_280a_rental_proration,
+    calc_469_str_and_rental_loss,
+    calc_scorp_basis,
+)
 
 TOOL_DEFINITIONS.extend(EXTRA_TOOL_DEFINITIONS)
 TOOL_DEFINITIONS.extend(TAX_PLANNING_TOOL_DEFINITIONS)

@@ -200,7 +200,8 @@ SMB_DDL_STATEMENTS: Tuple[str, ...] = (
         tax_classification TEXT NOT NULL DEFAULT 'unknown'
             CHECK (tax_classification IN (
                 'unknown', 'individual_sole_prop', 'single_member_llc',
-                'partnership_llc', 'c_corp', 's_corp', 'nonprofit_gov', 'tpso_card'
+                'partnership_llc', 'c_corp', 's_corp', 'nonprofit_gov',
+                'tpso_card', 'foreign_nra'
             )),
         w9_status TEXT NOT NULL DEFAULT 'missing'
             CHECK (w9_status IN ('missing', 'requested', 'received', 'exempt')),
@@ -688,6 +689,92 @@ def set_workspace_policy(
     }
 
 
+def _upgrade_vendors_tax_classification_check(con: sqlite3.Connection) -> None:
+    """
+    Idempotently widen legacy `vendors.tax_classification` CHECK constraints to allow
+    `'foreign_nra'` (`W-8BEN` / nonresident alien foreign-source services).
+
+    Safe both outside a transaction (table rebuild with `PRAGMA foreign_keys = OFF` and
+    `PRAGMA legacy_alter_table = ON`) and inside an active `BEGIN IMMEDIATE` transaction
+    (`PRAGMA writable_schema` DDL update + `RESET`).
+    """
+    vrow = con.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'vendors'"
+    ).fetchone()
+    if not vrow or not vrow[0]:
+        return
+    old_sql = str(vrow[0])
+    if "'foreign_nra'" in old_sql:
+        return
+
+    if not con.in_transaction:
+        fk_row = con.execute("PRAGMA foreign_keys").fetchone()
+        restore_fk = bool(fk_row and int(fk_row[0]) == 1)
+        con.execute("PRAGMA foreign_keys = OFF")
+        con.execute("PRAGMA legacy_alter_table = ON")
+        rebuilt = False
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            rebuilt = True
+            con.execute("ALTER TABLE vendors RENAME TO _vendors_legacy_v1")
+            con.execute(
+                """
+                CREATE TABLE vendors (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL UNIQUE,
+                    tax_classification TEXT NOT NULL DEFAULT 'unknown'
+                        CHECK (tax_classification IN (
+                            'unknown', 'individual_sole_prop', 'single_member_llc',
+                            'partnership_llc', 'c_corp', 's_corp', 'nonprofit_gov',
+                            'tpso_card', 'foreign_nra'
+                        )),
+                    w9_status TEXT NOT NULL DEFAULT 'missing'
+                        CHECK (w9_status IN ('missing', 'requested', 'received', 'exempt')),
+                    w9_document_id INTEGER REFERENCES source_documents(id),
+                    tin_last4 TEXT NOT NULL DEFAULT '',
+                    is_legal_or_medical INTEGER NOT NULL DEFAULT 0 CHECK (is_legal_or_medical IN (0, 1)),
+                    default_account_code TEXT REFERENCES accounts(code),
+                    notes TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            con.execute(
+                """
+                INSERT INTO vendors(
+                    id, name, tax_classification, w9_status, w9_document_id,
+                    tin_last4, is_legal_or_medical, default_account_code, notes, created_at
+                )
+                SELECT id, name, tax_classification, w9_status, w9_document_id,
+                       tin_last4, is_legal_or_medical, default_account_code, notes, created_at
+                FROM _vendors_legacy_v1
+                """
+            )
+            con.execute("DROP TABLE _vendors_legacy_v1")
+            con.execute("COMMIT")
+            rebuilt = False
+        except Exception:
+            if rebuilt and con.in_transaction:
+                con.execute("ROLLBACK")
+            raise
+        finally:
+            con.execute("PRAGMA legacy_alter_table = OFF")
+            if restore_fk:
+                con.execute("PRAGMA foreign_keys = ON")
+        return
+
+    if "'tpso_card'" in old_sql:
+        new_sql = old_sql.replace("'tpso_card'", "'tpso_card', 'foreign_nra'", 1)
+        con.execute("PRAGMA writable_schema = ON")
+        try:
+            con.execute(
+                "UPDATE sqlite_master SET sql = ? WHERE type = 'table' AND name = 'vendors'",
+                (new_sql,),
+            )
+        finally:
+            con.execute("PRAGMA writable_schema = RESET")
+
+
 def ensure_smb_schema(
     con: sqlite3.Connection,
     *,
@@ -700,6 +787,8 @@ def ensure_smb_schema(
     """
     for stmt in SMB_DDL_STATEMENTS:
         con.execute(stmt)
+
+    _upgrade_vendors_tax_classification_check(con)
 
     # Upgrade legacy `enforce_hard_period_lock` trigger so later-period reopens cannot
     # globally unlock earlier hard_locks.

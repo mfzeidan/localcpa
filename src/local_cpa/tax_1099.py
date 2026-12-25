@@ -13,9 +13,11 @@ Form 1099-NEC Prep Worksheet, W-9 Chase List, and Ask-Client Exporter for LocalC
 from __future__ import annotations
 
 import csv
+import datetime
 import io
 import json
 import re
+import sqlite3
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
@@ -23,15 +25,18 @@ from typing import Any, Dict, List, Optional, Set, Tuple, Union
 from .ledger import _csv_safe_cell, from_cents
 from .primitives import fmt_money
 from .reports import _open_ro
-from .schema_smb import has_smb_schema
+from .schema_smb import get_fiscal_year_meta, has_client_qa_table, has_smb_schema
 from .tax_tables import (
+    SUPPORTED_TAX_YEARS,
     TAX_AUTHORITIES,
     get_1099_k_threshold,
     get_1099_nec_threshold_cents,
 )
+from .workspaces import get_workspace
 
 _EXPENSE_TYPES = frozenset({"EXPENSE", "EXPENDITURE", "OFU"})
 _CORPORATE_CLASSES = frozenset({"c_corp", "s_corp"})
+_FOREIGN_NRA_CLASSES = frozenset({"foreign_nra", "foreign_w8ben", "nonresident_alien"})
 _RENT_WORD_RE = re.compile(r"\bRENTS?\b", re.IGNORECASE)
 _MEDICAL_WORD_RE = re.compile(
     r"\b(?:MEDICAL|HEALTH(?:\s*CARE)?|HEALTHCARE|CLINIC|DENTAL|DENTIST|DOCTOR|PHYSICIAN|HOSPITAL|LABS?|LABORATOR(?:Y|IES)|PHARMACY|THERAPY|CHIROPRACT(?:IC|OR)?|OPTOMETR(?:Y|IST)?)\b",
@@ -41,6 +46,97 @@ _LEGAL_WORD_RE = re.compile(
     r"\b(?:LEGAL|LAW\s+FIRM|LAW\s+OFFICE|ATTORNEY|COUNSEL|ESQ)\b",
     re.IGNORECASE,
 )
+
+_TPSO_EXCLUDED_RAIL_TAGS = frozenset(
+    {
+        "tpso",
+        "tpso_card",
+        "card",
+        "credit_card",
+        "debit_card",
+        "paypal_gns",
+        "paypal_goods_and_services",
+        "venmo_purchase",
+        "venmo_gns",
+        "venmo_goods_and_services",
+        "stripe",
+        "square",
+        "1099_k",
+        "6050w",
+    }
+)
+_REPORTABLE_RAIL_TAGS = frozenset(
+    {
+        "ach",
+        "zelle",
+        "check",
+        "wire",
+        "cash",
+        "p2p",
+        "friends_and_family",
+        "fnf",
+        "paypal_fnf",
+        "paypal_friends_and_family",
+        "venmo_p2p",
+        "venmo_friends",
+        "reportable",
+        "1099_nec",
+    }
+)
+_P2P_FRIENDS_FAMILY_RE = re.compile(
+    r"\b(?:FRIENDS\s*(?:&|AND|/)\s*FAMILY|FAMILY\s*(?:&|AND|/)\s*FRIENDS|F&F|PERSONAL\s+P2P|P2P\s+TRANSFER|NON[-\s]?COMMERCIAL)\b",
+    re.IGNORECASE,
+)
+_TPSO_MERCHANT_CHECKOUT_RES: Tuple[re.Pattern[str], ...] = (
+    re.compile(
+        r"\bPAYPAL(?:\s+(?:INST\s+XFER|DES:INST\s+XFER|PURCHASE|PYMT|PAYMENT))?\s*\*\s*[A-Z0-9]",
+        re.IGNORECASE,
+    ),
+    re.compile(r"(?:^|\s)PP\s*\*\s*[A-Z0-9]", re.IGNORECASE),
+    re.compile(r"\bSQ\s*\*\s*[A-Z0-9]", re.IGNORECASE),
+    re.compile(r"\b(?:SQUARE\s*\*|GOSQ\.COM|SQUAREUP\.COM)\b", re.IGNORECASE),
+    re.compile(r"\bSTRIPE\s*\*\s*[A-Z0-9]", re.IGNORECASE),
+    re.compile(r"\bTST\s*\*\s*[A-Z0-9]", re.IGNORECASE),
+    re.compile(r"(?:^|\s)SP\s*\*\s*[A-Z0-9]", re.IGNORECASE),
+    re.compile(r"\bSHOPIFY\s*\*\s*[A-Z0-9]", re.IGNORECASE),
+    re.compile(r"\bCLOVER\s*\*\s*[A-Z0-9]", re.IGNORECASE),
+    re.compile(r"\bINTUIT\s+(?:PAYMENTS|PYMT)\b", re.IGNORECASE),
+    re.compile(r"\bVENMO\s*\*?\s*PURCHASE\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:PAYPAL|VENMO)\b.*\b(?:GOODS\s*(?:&|AND)\s*SERVICES|G&S|MERCHANT(?:\s+CHECKOUT)?|CHECKOUT|PURCHASE|BUSINESS\s+PROFILE)\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+def _is_tpso_merchant_rail(*texts: str, payment_rail: str = "") -> Optional[bool]:
+    """
+    Determine whether an underlying bank/journal payment moved over a third-party
+    settlement organization (TPSO) merchant-checkout rail (`IRC § 6050W` Form 1099-K)
+    even when funded via ACH debit from a checking/savings account.
+
+    Returns:
+      - `True`  : Excluded TPSO / card rail (`PAYPAL *`, `SQ *`, `STRIPE *`, `VENMO *PURCHASE`,
+                  `GOODS & SERVICES`, or explicit `payment_rail` TPSO tag).
+      - `False` : Explicitly flagged Friends & Family / reportable P2P / direct bank rail.
+      - `None`  : No TPSO or explicit rail override detected.
+    """
+    rail_clean = str(payment_rail or "").strip().lower()
+    if rail_clean:
+        if rail_clean in _TPSO_EXCLUDED_RAIL_TAGS:
+            return True
+        if rail_clean in _REPORTABLE_RAIL_TAGS:
+            return False
+
+    combined = " | ".join(str(t).strip() for t in texts if t and str(t).strip())
+    if not combined:
+        return None
+    if _P2P_FRIENDS_FAMILY_RE.search(combined):
+        return False
+    for pat in _TPSO_MERCHANT_CHECKOUT_RES:
+        if pat.search(combined):
+            return True
+    return None
 
 
 def _classify_1099_form_and_box(
@@ -115,6 +211,11 @@ def _evaluate_entity_exemption(
     is_legal_or_medical: int,
 ) -> tuple[bool, str]:
     cls = str(tax_classification or "unknown").strip().lower()
+    if cls in _FOREIGN_NRA_CLASSES:
+        return (
+            True,
+            "Foreign contractor / nonresident alien with Form W-8BEN performing non-U.S.-source services (IRC § 862(a)(3); Treas. Reg. § 1.6041-4(a)(1))",
+        )
     if cls == "tpso_card":
         return True, "TPSO / payment card network (Form 1099-K rail per IRC § 6050W)"
     if cls == "nonprofit_gov":
@@ -130,14 +231,76 @@ def _evaluate_entity_exemption(
     return False, ""
 
 
+def _infer_workspace_tax_year(
+    con: sqlite3.Connection,
+    resolved_slug: Optional[str],
+    data_dir: Optional[Path],
+) -> int:
+    """
+    Infer a workspace's effective Form 1099 tax year when `tax_year=None`:
+      1. `fiscal_year_start` year (`YYYY-...`) from `ext_meta` or `workspaces_registry`
+      2. Explicit `tax_year` from `ext_meta`, `tax_profile`, `workspaces_registry`, or `ledger_meta`
+      3. `datetime.date.today().year` (clamped to `SUPPORTED_TAX_YEARS`)
+    """
+    meta = get_fiscal_year_meta(con)
+    fy_start = meta.get("fiscal_year_start")
+    meta_ty = meta.get("tax_year")
+
+    if resolved_slug is not None and (not fy_start or meta_ty is None):
+        try:
+            ws = get_workspace(resolved_slug, data_dir=data_dir)
+            if not fy_start and ws.get("fiscal_year_start"):
+                fy_start = str(ws["fiscal_year_start"]).strip()
+            if meta_ty is None and ws.get("tax_year") is not None:
+                meta_ty = int(ws["tax_year"])
+        except Exception:
+            pass
+
+    if not fy_start or meta_ty is None:
+        has_lmeta = (
+            con.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ledger_meta'"
+            ).fetchone()
+            is not None
+        )
+        if has_lmeta:
+            lrows = {
+                str(r[0]): str(r[1]).strip()
+                for r in con.execute(
+                    "SELECT key, value FROM ledger_meta WHERE key IN ('fiscal_year_start', 'tax_year')"
+                ).fetchall()
+            }
+            if not fy_start and lrows.get("fiscal_year_start"):
+                fy_start = lrows["fiscal_year_start"]
+            if meta_ty is None and lrows.get("tax_year", "").isdigit():
+                meta_ty = int(lrows["tax_year"])
+
+    if fy_start and len(str(fy_start)) >= 4 and str(fy_start)[:4].isdigit():
+        cand = int(str(fy_start)[:4])
+        if cand in SUPPORTED_TAX_YEARS:
+            return cand
+
+    if isinstance(meta_ty, int) and not isinstance(meta_ty, bool) and meta_ty in SUPPORTED_TAX_YEARS:
+        return meta_ty
+
+    today_yr = datetime.date.today().year
+    if today_yr in SUPPORTED_TAX_YEARS:
+        return today_yr
+    if today_yr < min(SUPPORTED_TAX_YEARS):
+        return min(SUPPORTED_TAX_YEARS)
+    return max(SUPPORTED_TAX_YEARS)
+
+
 def compute_1099_nec_worksheet(
     slug: Union[str, Path],
     *,
-    tax_year: int = 2026,
+    tax_year: Optional[int] = None,
     data_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
-    Compute the Form 1099-NEC Prep Worksheet & W-9 Chase List for `tax_year`.
+    Compute the Form 1099-NEC Prep Worksheet & W-9 Chase List for `tax_year`
+    (when `tax_year is None`, infers the workspace's tax year from `fiscal_year_start` /
+    workspace metadata before falling back to `date.today().year`).
 
     Scans non-reversed posted `journal_entries` in `tax_year` hitting expense accounts
     where `account_tax_map.track_1099 = 1` (or linked directly to a vendor), splits
@@ -145,16 +308,28 @@ def compute_1099_nec_worksheet(
     excluded card/TPSO rails (`IRC § 6050W`), applies entity exemptions + legal/medical
     override, and surfaces unmapped payees + missing W-9 chase items.
     """
-    threshold_cents = get_1099_nec_threshold_cents(tax_year)
-    approaching_threshold_cents = threshold_cents // 2
-    k_threshold_cents, k_txn_count = get_1099_k_threshold(tax_year)
-    authority = TAX_AUTHORITIES.get(f"1099_nec_{tax_year}", TAX_AUTHORITIES["1099_nec_2026"])
-
-    start_date = f"{tax_year}-01-01"
-    end_date = f"{tax_year}-12-31"
+    if tax_year is not None:
+        # Validate explicit tax_year eagerly before opening the DB
+        get_1099_nec_threshold_cents(tax_year)
 
     con, db_path, resolved_slug = _open_ro(slug, data_dir=data_dir)
     try:
+        eff_tax_year = (
+            tax_year
+            if tax_year is not None
+            else _infer_workspace_tax_year(con, resolved_slug, data_dir)
+        )
+        threshold_cents = get_1099_nec_threshold_cents(eff_tax_year)
+        approaching_threshold_cents = threshold_cents // 2
+        k_threshold_cents, k_txn_count = get_1099_k_threshold(eff_tax_year)
+        authority = TAX_AUTHORITIES.get(
+            f"1099_nec_{eff_tax_year}", TAX_AUTHORITIES["1099_nec_2026"]
+        )
+        tax_year = eff_tax_year
+
+        start_date = f"{tax_year}-01-01"
+        end_date = f"{tax_year}-12-31"
+
         smb = has_smb_schema(con)
         if not smb:
             return {
@@ -257,7 +432,7 @@ def compute_1099_nec_worksheet(
                 SELECT el.entry_id, el.bank_txn_id, el.vendor_id, el.link_type,
                        bt.norm_payee, bt.raw_description, bt.bank_account_id,
                        ba.kind AS bank_kind, ba.account_code AS bank_account_code,
-                       tr.vendor_id AS review_vendor_id, tr.splits_json
+                       tr.vendor_id AS review_vendor_id, tr.splits_json, tr.client_answer
                 FROM entry_links el
                 LEFT JOIN bank_txns bt ON bt.id = el.bank_txn_id
                 LEFT JOIN bank_accounts ba ON ba.id = bt.bank_account_id
@@ -289,6 +464,9 @@ def compute_1099_nec_worksheet(
     # Aggregate payments by vendor_id and by unmapped payee
     vendor_aggs: Dict[int, Dict[str, Any]] = {}
     unmapped_aggs: Dict[str, Dict[str, Any]] = {}
+    entry_desc_by_id: Dict[int, str] = {
+        int(e["id"]): str(e["description"] or "").strip() for e in entries
+    }
 
     for e in entries:
         eid = int(e["id"])
@@ -301,10 +479,13 @@ def compute_1099_nec_worksheet(
         vendor_id: Optional[int] = None
         norm_payee = ""
         raw_desc = ""
+        raw_descs_all: List[str] = []
+        client_answers_all: List[str] = []
         linked_bank_kinds: Set[str] = set()
-        is_reclass_entry = any(str(lk.get("link_type") or "") == "reclass" for lk in elinks) or str(
-            e["reference"] or ""
-        ).startswith("RECLASS:")
+        e_ref = str(e["reference"] or "").strip()
+        is_reclass_entry = any(str(lk.get("link_type") or "") == "reclass" for lk in elinks) or e_ref.startswith(
+            "RECLASS:"
+        )
         is_split_entry = any(str(lk.get("link_type") or "") == "bank_split" for lk in elinks)
         raw_splits_json = ""
 
@@ -315,8 +496,16 @@ def compute_1099_nec_worksheet(
                 vendor_id = int(lk["review_vendor_id"])
             if not norm_payee and lk["norm_payee"]:
                 norm_payee = str(lk["norm_payee"]).strip()
-            if not raw_desc and lk["raw_description"]:
-                raw_desc = str(lk["raw_description"]).strip()
+            if lk["raw_description"]:
+                rd_val = str(lk["raw_description"]).strip()
+                if rd_val:
+                    raw_descs_all.append(rd_val)
+                    if not raw_desc:
+                        raw_desc = rd_val
+            if lk.get("client_answer"):
+                ca_val = str(lk["client_answer"]).strip()
+                if ca_val:
+                    client_answers_all.append(ca_val)
             if lk["bank_kind"]:
                 linked_bank_kinds.add(str(lk["bank_kind"]))
             if not raw_splits_json and lk.get("splits_json"):
@@ -360,13 +549,43 @@ def compute_1099_nec_worksheet(
                 else:
                     non_card_credit_cents += cc
 
-        def _allocate_rail(exp_cents: int, target_vid: Optional[int]) -> Tuple[int, int]:
+        orig_reclass_desc = ""
+        if e_ref.startswith("RECLASS:"):
+            orig_part = e_ref.split(":", 1)[1].strip()
+            if orig_part.isdigit():
+                orig_reclass_desc = entry_desc_by_id.get(int(orig_part), "")
+
+        jline_memos = [str(ln.get("memo") or "").strip() for ln in jlines if ln.get("memo")]
+        entry_rail_texts: Tuple[str, ...] = tuple(
+            [
+                *raw_descs_all,
+                str(e["description"] or "").strip(),
+                orig_reclass_desc,
+                *jline_memos,
+                *client_answers_all,
+            ]
+        )
+
+        def _allocate_rail(
+            exp_cents: int,
+            target_vid: Optional[int],
+            *,
+            payment_rail: str = "",
+            extra_memo: str = "",
+        ) -> Tuple[int, int]:
             v_is_tpso = (
                 target_vid is not None
                 and target_vid in vendors_by_id
                 and str(vendors_by_id[target_vid]["tax_classification"]).lower() == "tpso_card"
             )
             if v_is_tpso:
+                return exp_cents, 0
+            rail_override = _is_tpso_merchant_rail(
+                extra_memo,
+                *entry_rail_texts,
+                payment_rail=payment_rail,
+            )
+            if rail_override is True:
                 return exp_cents, 0
             if "credit_card" in linked_bank_kinds and not (linked_bank_kinds - {"credit_card"}):
                 return exp_cents, 0
@@ -379,10 +598,22 @@ def compute_1099_nec_worksheet(
                 return sign * card_share, sign * (abs_exp - card_share)
             return 0, exp_cents
 
-        def _record_bucket(target_vid: Optional[int], exp_cents: int, accts: Set[str]) -> None:
+        def _record_bucket(
+            target_vid: Optional[int],
+            exp_cents: int,
+            accts: Set[str],
+            *,
+            payment_rail: str = "",
+            extra_memo: str = "",
+        ) -> None:
             if exp_cents == 0:
                 return
-            c_cents, r_cents = _allocate_rail(exp_cents, target_vid)
+            c_cents, r_cents = _allocate_rail(
+                exp_cents,
+                target_vid,
+                payment_rail=payment_rail,
+                extra_memo=extra_memo,
+            )
             if target_vid is not None and target_vid in vendors_by_id:
                 agg = vendor_aggs.setdefault(
                     target_vid,
@@ -438,7 +669,13 @@ def compute_1099_nec_worksheet(
                     # In splits_json, signed_cents < 0 is a bank outflow (positive expense debit)
                     sp_exp_cents = -int(sp.get("signed_cents") or 0)
                     if sp_exp_cents != 0:
-                        _record_bucket(sp_vid, sp_exp_cents, {sp_acct})
+                        _record_bucket(
+                            sp_vid,
+                            sp_exp_cents,
+                            {sp_acct},
+                            payment_rail=str(sp.get("payment_rail") or ""),
+                            extra_memo=str(sp.get("memo") or ""),
+                        )
                 continue
 
         # Select qualifying expense lines:
@@ -676,8 +913,20 @@ def export_ask_client_sheet(
             if meta_row and meta_row["value"]:
                 display_name = str(meta_row["value"])
 
-            rows = con.execute(
+            has_qa = has_client_qa_table(con)
+            qa_unanswered_sql = (
                 """
+                  AND NOT EXISTS (
+                      SELECT 1 FROM client_qa cq
+                      WHERE cq.bank_txn_id = bt.id
+                        AND TRIM(cq.client_answer) != ''
+                  )
+                """
+                if has_qa
+                else ""
+            )
+            rows = con.execute(
+                f"""
                 SELECT bt.id AS bank_txn_id,
                        bt.txn_date,
                        ba.account_code,
@@ -695,6 +944,31 @@ def export_ask_client_sheet(
                 JOIN bank_accounts ba ON ba.id = bt.bank_account_id
                 JOIN accounts a ON a.code = ba.account_code
                 WHERE tr.status = 'ask_client'
+                   OR (
+                       tr.status = 'posted'
+                       AND TRIM(tr.client_question) != ''
+                       AND TRIM(tr.client_answer) = ''
+                       AND tr.posted_entry_id IS NOT NULL
+                       AND NOT EXISTS (
+                           SELECT 1 FROM journal_entries rv
+                           WHERE rv.reverses_entry_id = tr.posted_entry_id
+                       )
+                       AND EXISTS (
+                           SELECT 1 FROM entry_links el
+                           WHERE el.entry_id = tr.posted_entry_id
+                             AND el.bank_txn_id = bt.id
+                             AND el.link_type = 'bank_suspense'
+                       )
+                       AND NOT EXISTS (
+                           SELECT 1 FROM journal_entries rc
+                           WHERE rc.reference = ('RECLASS:' || tr.posted_entry_id)
+                             AND NOT EXISTS (
+                                 SELECT 1 FROM journal_entries rcv
+                                 WHERE rcv.reverses_entry_id = rc.id
+                             )
+                       )
+                       {qa_unanswered_sql}
+                   )
                 ORDER BY bt.txn_date ASC, bt.id ASC
                 """
             ).fetchall()

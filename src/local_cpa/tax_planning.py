@@ -909,11 +909,21 @@ def calc_scorp_basis(
     is_formal_note: Any = True,
     bank_guaranteed_loans: Any = 0,
     elect_1367_1g: Any = False,
+    beginning_aep: Any = 0,
+    beginning_aaa: Optional[Any] = None,
+    elect_1368_e3: Any = False,
+    tax_exempt_income: Any = 0,
 ) -> Dict[str, Any]:
     """
-    IRS Form 7203 S-Corporation Shareholder Stock and Debt Basis Engine (IRC §§ 1366, 1367, 1368).
+    IRS Form 7203 S-Corporation Shareholder Stock and Debt Basis Engine + IRC § 1368(c) M-2 AAA/AE&P Waterfall.
     Enforces:
-      - Strict IRC § 1367 ordering: Income -> Distributions (never reduce debt basis) -> Nondeductible -> Losses
+      - Converted C-Corp IRC § 1368(c) 3-tier distribution waterfall when `beginning_aep > 0` or `beginning_aaa` is provided:
+          Tier 1: AAA (Treas. Reg. § 1.1368-2(a)(3)(ii): positive net taxable income - nonded/losses increases AAA BEFORE distributions;
+                  negative net adjustment reduces AAA AFTER distributions; tax-exempt income excluded from AAA per IRC § 1368(e)(1)(A))
+          Tier 2: Former C-Corp AE&P taxable dividend (IRC § 1368(c)(2), Schedule K Line 17c / Form 1099-DIV — NEVER reduces Form 7203 stock basis)
+          Tier 3: Excess nondividend distribution applied against remaining Form 7203 stock basis (Line 6) -> capital gain (IRC § 1368(c)(3))
+          (or AE&P first when IRC § 1368(e)(3) election `elect_1368_e3=True` is made)
+      - Strict IRC § 1367 / Form 7203 ordering: Income -> Nondividend Distributions (Line 6, BEFORE Nondeductible Line 8a!) -> Nondeductible -> Losses
         (or Losses before Nondeductible when Treas. Reg. § 1.1367-1(g) election is enabled)
       - Debt basis restoration FIRST from current-year net increase (Treas. Reg. § 1.1367-2(c)(1))
       - Reduced-basis loan repayment gain & capital vs. ordinary character (formal note vs. open account)
@@ -927,10 +937,59 @@ def calc_scorp_basis(
     inc = r2(D(income_items))
     if inc < Decimal("0.00"):
         raise ValueError("income_items must be >= 0 (pass losses via current_year_losses).")
-    dist = max(Decimal("0.00"), r2(D(distributions)))
+    tex_inc = r2(D(tax_exempt_income))
+    if tex_inc < Decimal("0.00"):
+        raise ValueError("tax_exempt_income must be >= 0.")
+    gross_dist = max(Decimal("0.00"), r2(D(distributions)))
     nonded = max(Decimal("0.00"), r2(D(nondeductible_expenses)))
     curr_l = _normalize_loss_buckets(current_year_losses)
     prior_l = _normalize_loss_buckets(prior_suspended_losses)
+    beg_aep_d = r2(D(beginning_aep))
+    if beg_aep_d < Decimal("0.00"):
+        raise ValueError("beginning_aep cannot be negative.")
+    use_e3 = to_bool(elect_1368_e3)
+
+    # IRC § 1368(c) / Treas. Reg. § 1.1368-2(a)(3) Schedule M-2 AAA & AE&P waterfall
+    has_m2_track = (beginning_aaa is not None) or (beg_aep_d > Decimal("0.00"))
+    beg_aaa_d = r2(D(beginning_aaa)) if beginning_aaa is not None else Decimal("0.00")
+    curr_loss_total = sum(curr_l.values(), Decimal("0.00"))
+    # Tax-exempt income increases Form 7203 stock basis but NEVER enters AAA (IRC § 1368(e)(1)(A))
+    net_aaa_adj = r2(inc - nonded - curr_loss_total)
+
+    if beg_aep_d > Decimal("0.00") or beginning_aaa is not None:
+        if use_e3 and beg_aep_d > Decimal("0.00"):
+            # IRC § 1368(e)(3) election: distribute AE&P FIRST as taxable dividend, then AAA
+            aep_div = min(gross_dist, beg_aep_d)
+            rem_after_aep = r2(gross_dist - aep_div)
+            if net_aaa_adj >= Decimal("0.00"):
+                aaa_avail = r2(beg_aaa_d + net_aaa_adj)
+                aaa_dist = min(rem_after_aep, max(Decimal("0.00"), aaa_avail))
+                end_aaa_d = r2(aaa_avail - aaa_dist)
+            else:
+                aaa_dist = min(rem_after_aep, max(Decimal("0.00"), beg_aaa_d))
+                end_aaa_d = r2(beg_aaa_d - aaa_dist + net_aaa_adj)
+        else:
+            # Standard IRC § 1368(c) 3-tier order: Tier 1 AAA -> Tier 2 AE&P -> Tier 3 Stock Basis / Cap Gain
+            if net_aaa_adj >= Decimal("0.00"):
+                aaa_avail = r2(beg_aaa_d + net_aaa_adj)
+                aaa_dist = min(gross_dist, max(Decimal("0.00"), aaa_avail))
+                end_aaa_d = r2(aaa_avail - aaa_dist)
+            else:
+                # Treas. Reg. § 1.1368-2(a)(3)(ii): net negative year reduces AAA AFTER distributions
+                aaa_dist = min(gross_dist, max(Decimal("0.00"), beg_aaa_d))
+                end_aaa_d = r2(beg_aaa_d - aaa_dist + net_aaa_adj)
+            rem_after_aaa = r2(gross_dist - aaa_dist)
+            aep_div = min(rem_after_aaa, beg_aep_d)
+        end_aep_d = r2(beg_aep_d - aep_div)
+    else:
+        aaa_dist = Decimal("0.00")
+        aep_div = Decimal("0.00")
+        end_aaa_d = Decimal("0.00")
+        end_aep_d = Decimal("0.00")
+
+    # Schedule K Line 16d / Form 7203 Line 6 excludes IRC § 1368(c)(2) AE&P dividends!
+    dist = r2(gross_dist - aep_div)
+    total_basis_inc = r2(inc + tex_inc)
 
     beg_d = r2(D(beginning_debt_basis))
     if beg_d < Decimal("0.00"):
@@ -947,7 +1006,7 @@ def calc_scorp_basis(
     res = _run_basis_waterfall(
         beg_stock=beg_s,
         capital_contributions=contrib,
-        total_income=inc,
+        total_income=total_basis_inc,
         distributions=dist,
         nondeductible_expenses=nonded,
         curr_losses=curr_l,
@@ -964,7 +1023,7 @@ def calc_scorp_basis(
     alt = _run_basis_waterfall(
         beg_stock=beg_s,
         capital_contributions=contrib,
-        total_income=inc,
+        total_income=total_basis_inc,
         distributions=dist,
         nondeductible_expenses=nonded,
         curr_losses=curr_l,
@@ -989,6 +1048,12 @@ def calc_scorp_basis(
             "United States, a shareholder's personal guarantee of a third-party bank loan to the S-Corp creates "
             "$0.00 of debt basis. Only a direct economic outlay (direct shareholder loan or capital contribution "
             "before Dec 31) creates basis."
+        )
+    if aep_div > Decimal("0.00"):
+        warnings.append(
+            f"FORMER C-CORP AE&P DIVIDEND ({fmt_money(aep_div)}): Under IRC § 1368(c)(2), distributions exceeding "
+            "AAA sweep former C-Corporation Accumulated E&P as a taxable ordinary/qualified dividend (Schedule K "
+            "Line 17c — issue Form 1099-DIV to the shareholder; AE&P dividends do NOT reduce Form 7203 stock basis)."
         )
     if res["taxable_capital_gain_distributions"] > Decimal("0.00"):
         warnings.append(
@@ -1040,6 +1105,16 @@ def calc_scorp_basis(
         "ending_stock_basis": float(res["ending_stock_basis"]),
         "ending_debt_basis": float(res["ending_debt_basis"]),
         "ending_debt_face_value": float(res["ending_debt_face_value"]),
+        "gross_distributions": float(gross_dist),
+        "nondividend_distributions_16d": float(dist),
+        "aep_dividend_1368c2": float(aep_div),
+        "requires_1099_div": bool(aep_div >= Decimal("10.00")),
+        "beginning_aaa": float(beg_aaa_d) if has_m2_track else None,
+        "tier1_aaa_distribution": float(aaa_dist) if has_m2_track else None,
+        "ending_aaa": float(end_aaa_d) if has_m2_track else None,
+        "beginning_aep": float(beg_aep_d),
+        "ending_aep": float(end_aep_d),
+        "elect_1368_e3": use_e3,
         "loan_repayment_gain": float(res["loan_repayment_gain"]),
         "loan_repayment_gain_character": res["loan_repayment_gain_character"],
         "election_1367_1g_extra_deductible_loss": float(max(Decimal("0.00"), election_1g_extra_loss)),
@@ -1815,6 +1890,438 @@ def calc_estimated_penalty(
     }
 
 
+# ---------------- 5. Schedule E IRC § 280A(e) Mixed-Use Rental Proration ----------------
+
+def _dec_to_exact_cents(val: Decimal) -> int:
+    return int((r2(val) * Decimal("100")).to_integral_exact())
+
+
+def calc_280a_rental_proration(
+    rental_days: int,
+    personal_days: int,
+    repair_maintenance_days: int = 0,
+    shared_expenses: Any = 0,
+    direct_rental_expenses: Any = 0,
+    mortgage_interest_and_taxes: Any = 0,
+    depreciation_full_year: Any = 0,
+    gross_rents: Optional[Any] = None,
+    allocation_method: str = "irs",
+    days_in_year: int = 365,
+) -> Dict[str, Any]:
+    """
+    Pure-Decimal Schedule E / Mixed-Use Vacation & STR Expense Proration (`IRC § 280A(c)(5), (d), (e), (g)`).
+
+    - Computes exact `IRC § 280A(e)(1)` rental use ratio:
+        `rental_days / (rental_days + personal_days)`
+      statutorily excluding `IRC § 280A(d)(2)` full-time repair/maintenance days from BOTH
+      numerator and denominator.
+    - Keeps direct rental expenses (e.g., Airbnb/VRBO platform/host fees, guest turnover
+      cleaning, commissions/advertising) 100% allocated to rental (never prorated by personal days).
+    - Evaluates the `IRC § 280A(d)(1)` dwelling-unit residence test (`personal_days > max(14, 10% of rental_days)`),
+      the `IRC § 280A(g)` <15-day Augusta Rule exclusion, and when `gross_rents` is supplied on a
+      `§ 280A(d)(1)` residence, applies the `IRC § 280A(c)(5)` gross-rental-income ceiling waterfall.
+    """
+    r_days = strict_int(rental_days, "rental_days")
+    p_days = strict_int(personal_days, "personal_days")
+    m_days = strict_int(repair_maintenance_days, "repair_maintenance_days")
+    yr_days = strict_int(days_in_year, "days_in_year")
+    if r_days < 0 or p_days < 0 or m_days < 0:
+        raise ValueError("rental_days, personal_days, and repair_maintenance_days must be non-negative.")
+    if yr_days not in (365, 366):
+        raise ValueError("days_in_year must be 365 or 366.")
+    if r_days + p_days + m_days > yr_days:
+        raise ValueError(
+            f"rental_days ({r_days}) + personal_days ({p_days}) + repair_maintenance_days ({m_days}) "
+            f"cannot exceed days_in_year ({yr_days})."
+        )
+
+    method = str(allocation_method or "irs").strip().lower()
+    if method not in ("irs", "bolton"):
+        raise ValueError("allocation_method must be 'irs' (IRS Pub. 527) or 'bolton' (Bolton v. Commissioner).")
+
+    direct_d = r2(D(direct_rental_expenses))
+    if direct_d < Decimal("0.00"):
+        raise ValueError("direct_rental_expenses cannot be negative.")
+    int_tax_d = r2(D(mortgage_interest_and_taxes))
+    if int_tax_d < Decimal("0.00"):
+        raise ValueError("mortgage_interest_and_taxes cannot be negative.")
+    depr_full_d = r2(D(depreciation_full_year))
+    if depr_full_d < Decimal("0.00"):
+        raise ValueError("depreciation_full_year cannot be negative.")
+
+    shared_breakdown_in: Optional[Dict[str, Decimal]] = None
+    if isinstance(shared_expenses, dict):
+        shared_breakdown_in = {}
+        shared_total_d = Decimal("0.00")
+        for k, v in shared_expenses.items():
+            amt = r2(D(v))
+            if amt < Decimal("0.00"):
+                raise ValueError(f"shared_expenses[{k!r}] cannot be negative.")
+            shared_breakdown_in[str(k)] = amt
+            shared_total_d = r2(shared_total_d + amt)
+    else:
+        shared_total_d = r2(D(shared_expenses))
+        if shared_total_d < Decimal("0.00"):
+            raise ValueError("shared_expenses cannot be negative.")
+
+    total_use_days = r_days + p_days
+    if total_use_days == 0:
+        rental_ratio = Decimal("0")
+    else:
+        rental_ratio = Decimal(r_days) / Decimal(total_use_days)
+    personal_ratio = Decimal("1") - rental_ratio if total_use_days > 0 else Decimal("0")
+
+    int_tax_ratio = (Decimal(r_days) / Decimal(yr_days)) if method == "bolton" else rental_ratio
+
+    # IRC § 280A(d)(1): Residence if personal_days > greater of 14 days or 10% of fair-rental days
+    ten_pct_rental = Decimal(r_days) * Decimal("0.10")
+    residence_threshold = max(Decimal("14"), ten_pct_rental)
+    is_residence = Decimal(p_days) > residence_threshold
+    is_augusta_280ag = bool(is_residence and r_days > 0 and r_days < 15)
+
+    prorated_shared_breakdown: Optional[Dict[str, Decimal]] = None
+    if shared_breakdown_in is not None:
+        prorated_shared_breakdown = {}
+        prorated_shared_d = Decimal("0.00")
+        for k, amt in shared_breakdown_in.items():
+            pr = r2(amt * rental_ratio)
+            prorated_shared_breakdown[k] = pr
+            prorated_shared_d = r2(prorated_shared_d + pr)
+    else:
+        prorated_shared_d = r2(shared_total_d * rental_ratio)
+
+    personal_shared_d = r2(shared_total_d - prorated_shared_d)
+    prorated_int_tax_d = r2(int_tax_d * int_tax_ratio)
+    personal_sched_a_int_tax_d = r2(int_tax_d - prorated_int_tax_d)
+    prorated_depr_d = r2(depr_full_d * rental_ratio)
+    personal_depr_d = r2(depr_full_d - prorated_depr_d)
+
+    total_allocable_rental_d = r2(
+        direct_d + prorated_int_tax_d + prorated_shared_d + prorated_depr_d
+    )
+
+    out: Dict[str, Any] = {
+        "standard": "IRC § 280A(c)(5), (d)(1)-(2), (e)(1), (g) & IRS Pub. 527",
+        "allocation_method": method,
+        "rental_days": r_days,
+        "personal_days": p_days,
+        "repair_maintenance_days_excluded": m_days,
+        "total_use_days": total_use_days,
+        "days_in_year": yr_days,
+        "rental_use_ratio": rental_ratio,
+        "rental_use_ratio_str": str(rental_ratio),
+        "rental_use_pct": f"{(rental_ratio * Decimal('100')).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)}%",
+        "personal_use_ratio": personal_ratio,
+        "residence_personal_day_threshold": residence_threshold,
+        "is_dwelling_residence_280ad": is_residence,
+        "is_augusta_rule_280ag": is_augusta_280ag,
+        "direct_rental_expenses": direct_d,
+        "direct_rental_expenses_cents": _dec_to_exact_cents(direct_d),
+        "shared_expenses_total": shared_total_d,
+        "prorated_shared_expenses": prorated_shared_d,
+        "prorated_shared_expenses_cents": _dec_to_exact_cents(prorated_shared_d),
+        "personal_disallowed_shared_expenses": personal_shared_d,
+        "prorated_interest_and_taxes": prorated_int_tax_d,
+        "prorated_interest_and_taxes_cents": _dec_to_exact_cents(prorated_int_tax_d),
+        "personal_schedule_a_interest_and_taxes": personal_sched_a_int_tax_d,
+        "depreciation_full_year": depr_full_d,
+        "prorated_depreciation": prorated_depr_d,
+        "prorated_depreciation_cents": _dec_to_exact_cents(prorated_depr_d),
+        "personal_disallowed_depreciation": personal_depr_d,
+        "total_allocable_rental_expenses": total_allocable_rental_d,
+        "total_allocable_rental_expenses_cents": _dec_to_exact_cents(total_allocable_rental_d),
+        "formatted_total_allocable_rental_expenses": fmt_money(total_allocable_rental_d),
+    }
+    if prorated_shared_breakdown is not None:
+        out["prorated_shared_breakdown"] = prorated_shared_breakdown
+
+    if gross_rents is not None:
+        gross_d = r2(D(gross_rents))
+        if gross_d < Decimal("0.00"):
+            raise ValueError("gross_rents cannot be negative.")
+        if is_augusta_280ag:
+            out["gross_rents_reportable"] = Decimal("0.00")
+            out["deductible_rental_expenses_after_280ac5"] = Decimal("0.00")
+            out["net_schedule_e_income_or_loss"] = Decimal("0.00")
+            out["disallowed_carryover_280ac5"] = Decimal("0.00")
+        elif is_residence:
+            # IRC § 280A(c)(5) & Prop. Reg. § 1.280A-3(d) gross rental income limitation ordering:
+            # Tier 1: Direct rental expenses + allocable interest & taxes
+            tier1 = r2(direct_d + prorated_int_tax_d)
+            rem_after_t1 = max(Decimal("0.00"), r2(gross_d - tier1))
+            tier2_allowed = min(prorated_shared_d, rem_after_t1)
+            rem_after_t2 = max(Decimal("0.00"), r2(rem_after_t1 - tier2_allowed))
+            tier3_depr_allowed = min(prorated_depr_d, rem_after_t2)
+            # Note: under IRC § 280A(c)(5), total rental deductions cannot exceed gross rental income
+            deductible_280ac5 = min(gross_d, r2(tier1 + tier2_allowed + tier3_depr_allowed))
+            carryover_280ac5 = max(Decimal("0.00"), r2(total_allocable_rental_d - deductible_280ac5))
+            net_sched_e = r2(gross_d - deductible_280ac5)
+            out["gross_rents_reportable"] = gross_d
+            out["tier1_direct_and_interest_taxes"] = tier1
+            out["tier2_operating_allowed"] = tier2_allowed
+            out["tier3_depreciation_allowed"] = tier3_depr_allowed
+            out["deductible_rental_expenses_after_280ac5"] = deductible_280ac5
+            out["net_schedule_e_income_or_loss"] = net_sched_e
+            out["net_schedule_e_income_or_loss_cents"] = _dec_to_exact_cents(net_sched_e)
+            out["disallowed_carryover_280ac5"] = carryover_280ac5
+            out["disallowed_carryover_280ac5_cents"] = _dec_to_exact_cents(carryover_280ac5)
+        else:
+            net_sched_e = r2(gross_d - total_allocable_rental_d)
+            out["gross_rents_reportable"] = gross_d
+            out["deductible_rental_expenses_after_280ac5"] = total_allocable_rental_d
+            out["net_schedule_e_income_or_loss"] = net_sched_e
+            out["net_schedule_e_income_or_loss_cents"] = _dec_to_exact_cents(net_sched_e)
+            out["disallowed_carryover_280ac5"] = Decimal("0.00")
+            out["disallowed_carryover_280ac5_cents"] = 0
+
+    return out
+
+
+# ---------------- 6. Schedule E & STR Passive Activity Loss Engine (IRC § 469) ----------------
+
+def calc_469_str_and_rental_loss(
+    current_year_net_rental: Any,
+    *,
+    average_customer_stay_days: Optional[Any] = None,
+    substantial_personal_services: Any = False,
+    taxpayer_hours: Any = 0,
+    max_other_individual_hours: Any = 0,
+    other_individuals_hours: Optional[List[Any]] = None,
+    substantially_all_participation: Any = False,
+    other_material_participation_test_met: Any = False,
+    is_real_estate_professional_469c7: Any = False,
+    active_participation: Any = True,
+    magi: Optional[Any] = None,
+    filing_status: str = "single",
+    other_passive_income: Any = 0,
+    prior_suspended_passive_loss: Any = 0,
+) -> Dict[str, Any]:
+    """
+    Pure-Decimal Schedule E & Short-Term Rental (STR) Passive Loss Engine (`IRC § 469`).
+
+    Enforces:
+      - `Treas. Reg. § 1.469-1T(e)(3)(ii)(A)` (`<= 7` day average customer stay STR exception)
+        and `(B)` (`<= 30` day average stay with substantial personal services): removes per-se
+        rental taint ONLY (still requires material participation; if passive, STRs under `<= 7` days
+        are statutorily INELIGIBLE for the `§ 469(i)` `$25,000` rental real estate allowance).
+      - `Treas. Reg. § 1.469-5T(a)(1)-(3)` Material Participation tests (including Test 3:
+        `taxpayer_hours > 100` AND `taxpayer_hours >= max_other_individual_hours`).
+      - `IRC § 469(i)` `$25,000` active-participation rental real estate allowance (`$12,500` MFS
+        lived apart all year; `$0` MFS lived together) with 50% phase-out over `$100,000–$150,000`
+        MAGI (`$50,000–$75,000` MFS lived apart) and strict `NEEDS_FACTS` refusal when `magi` is omitted.
+      - `IRC § 469(b)` & `§ 469(f)(1)` prior-year suspended passive loss carryover tracking
+        (including former-passive-activity rules when switching from passive to non-passive).
+    """
+    net_cy = r2(D(current_year_net_rental))
+    tp_hrs = D(taxpayer_hours)
+    if tp_hrs < Decimal("0"):
+        raise ValueError("taxpayer_hours cannot be negative.")
+
+    max_other_hrs = D(max_other_individual_hours)
+    if max_other_hrs < Decimal("0"):
+        raise ValueError("max_other_individual_hours cannot be negative.")
+    if other_individuals_hours:
+        for idx, h in enumerate(other_individuals_hours):
+            hd = D(h)
+            if hd < Decimal("0"):
+                raise ValueError(f"other_individuals_hours[{idx}] cannot be negative.")
+            if hd > max_other_hrs:
+                max_other_hrs = hd
+
+    avg_stay: Optional[Decimal] = None
+    if average_customer_stay_days is not None:
+        avg_stay = D(average_customer_stay_days)
+        if avg_stay <= Decimal("0"):
+            raise ValueError("average_customer_stay_days must be > 0 when provided.")
+
+    sub_services = to_bool(substantial_personal_services)
+    sub_all = to_bool(substantially_all_participation)
+    other_mp = to_bool(other_material_participation_test_met)
+    is_reps = to_bool(is_real_estate_professional_469c7)
+    is_active = to_bool(active_participation)
+
+    st = str(filing_status or "single").strip().lower()
+    if st not in ("single", "mfj", "hoh", "qw", "mfs", "mfs_lived_apart"):
+        raise ValueError(
+            f"Unsupported filing_status {filing_status!r}. Choose from: "
+            "['single', 'mfj', 'hoh', 'qw', 'mfs', 'mfs_lived_apart']"
+        )
+
+    other_pass_inc = r2(D(other_passive_income))
+    if other_pass_inc < Decimal("0.00"):
+        raise ValueError("other_passive_income must be non-negative (pass net passive income from other activities).")
+
+    prior_susp = r2(D(prior_suspended_passive_loss))
+    if prior_susp < Decimal("0.00"):
+        raise ValueError("prior_suspended_passive_loss must be non-negative (express carryover loss as a positive amount).")
+
+    # 1. STR Non-Rental Activity Exception (Treas. Reg. § 1.469-1T(e)(3)(ii)(A) & (B))
+    str_7day_exception = bool(avg_stay is not None and avg_stay <= Decimal("7"))
+    str_30day_services_exception = bool(avg_stay is not None and avg_stay <= Decimal("30") and sub_services)
+    is_str_non_rental = str_7day_exception or str_30day_services_exception
+
+    # Recommended MACRS recovery period under IRC § 168(e)(2)(A) (transient <30 days -> 39-yr Table A-7a; else 27.5-yr Table A-6)
+    recommended_macrs_years: Any = (
+        39 if (avg_stay is not None and avg_stay < Decimal("30")) else 27.5
+    )
+
+    # 2. Material Participation Tests (Treas. Reg. § 1.469-5T(a))
+    mp_test_1_over_500 = tp_hrs > Decimal("500")
+    mp_test_2_substantially_all = bool(sub_all and tp_hrs > Decimal("0") and max_other_hrs == Decimal("0"))
+    mp_test_3_over_100_and_most = bool(tp_hrs > Decimal("100") and tp_hrs >= max_other_hrs)
+    material_participation_met = bool(
+        mp_test_1_over_500 or mp_test_2_substantially_all or mp_test_3_over_100_and_most or other_mp
+    )
+    mp_tests_passed: List[str] = []
+    if mp_test_1_over_500:
+        mp_tests_passed.append("1.469-5T(a)(1) (>500 hours)")
+    if mp_test_2_substantially_all:
+        mp_tests_passed.append("1.469-5T(a)(2) (substantially all participation)")
+    if mp_test_3_over_100_and_most:
+        mp_tests_passed.append("1.469-5T(a)(3) (>100 hours and >= every other individual)")
+    if other_mp:
+        mp_tests_passed.append("1.469-5T(a)(4)-(7) (explicit material participation test)")
+
+    # 3. Activity Passive vs. Non-Passive Classification
+    is_nonpassive = bool(
+        (is_str_non_rental and material_participation_met)
+        or (not is_str_non_rental and is_reps and material_participation_met)
+    )
+    classification = "nonpassive" if is_nonpassive else "passive"
+
+    # 4. Non-Passive Branch (including IRC § 469(f)(1) Former Passive Activity treatment of prior_susp)
+    if is_nonpassive:
+        if net_cy < Decimal("0.00"):
+            cy_loss_mag = abs(net_cy)
+            deductible_nonpassive_loss = cy_loss_mag
+            prior_absorbed_by_self = Decimal("0.00")
+            prior_absorbed_by_other_passive = min(prior_susp, other_pass_inc)
+            ending_suspended = r2(prior_susp - prior_absorbed_by_other_passive)
+            net_nonpassive_income_after_469f = Decimal("0.00")
+        else:
+            deductible_nonpassive_loss = Decimal("0.00")
+            prior_absorbed_by_self = min(prior_susp, net_cy)
+            rem_prior = r2(prior_susp - prior_absorbed_by_self)
+            prior_absorbed_by_other_passive = min(rem_prior, other_pass_inc)
+            ending_suspended = r2(rem_prior - prior_absorbed_by_other_passive)
+            net_nonpassive_income_after_469f = r2(net_cy - prior_absorbed_by_self)
+
+        total_current_year_deductible_loss = r2(
+            deductible_nonpassive_loss + prior_absorbed_by_self + prior_absorbed_by_other_passive
+        )
+        return {
+            "status": "OK",
+            "standard": "IRC § 469, Treas. Reg. § 1.469-1T(e)(3)(ii)(A) & § 1.469-5T(a), IRC § 469(f)(1)",
+            "activity_classification": classification,
+            "is_str_non_rental_activity": is_str_non_rental,
+            "str_7day_exception_applies": str_7day_exception,
+            "str_30day_services_exception_applies": str_30day_services_exception,
+            "material_participation_met": material_participation_met,
+            "material_participation_tests_passed": mp_tests_passed,
+            "taxpayer_hours": tp_hrs,
+            "max_other_individual_hours": max_other_hrs,
+            "recommended_macrs_recovery_years": recommended_macrs_years,
+            "current_year_net_rental": net_cy,
+            "current_year_net_rental_cents": _dec_to_exact_cents(net_cy),
+            "prior_suspended_passive_loss": prior_susp,
+            "deductible_nonpassive_loss_against_ordinary": deductible_nonpassive_loss,
+            "deductible_nonpassive_loss_against_ordinary_cents": _dec_to_exact_cents(deductible_nonpassive_loss),
+            "prior_suspended_absorbed_by_former_passive_income_469f": prior_absorbed_by_self,
+            "prior_suspended_absorbed_by_other_passive_income": prior_absorbed_by_other_passive,
+            "sec_469i_special_allowance_eligible": False,
+            "sec_469i_allowance_available": Decimal("0.00"),
+            "sec_469i_allowance_used": Decimal("0.00"),
+            "sec_469i_allowance_used_cents": 0,
+            "net_nonpassive_income_reportable": net_nonpassive_income_after_469f,
+            "total_allowable_loss_this_year": total_current_year_deductible_loss,
+            "total_allowable_loss_this_year_cents": _dec_to_exact_cents(total_current_year_deductible_loss),
+            "current_year_loss_suspended": Decimal("0.00"),
+            "ending_suspended_passive_loss": ending_suspended,
+            "ending_suspended_passive_loss_cents": _dec_to_exact_cents(ending_suspended),
+            "formatted_ending_suspended_passive_loss": fmt_money(ending_suspended),
+        }
+
+    # 5. Passive Branch: IRC § 469(d)(1) passive-income offset + IRC § 469(i) $25,000 active-participation allowance
+    # Note: STRs excluded from "rental activity" under Treas. Reg. § 1.469-1T(e)(3)(ii)(A)/(B) are NOT
+    # "rental real estate activities" and are therefore statutorily ineligible for IRC § 469(i)!
+    eligible_for_469i = bool((not is_str_non_rental) and is_active and st != "mfs")
+
+    if net_cy >= Decimal("0.00"):
+        total_passive_income_pool = r2(net_cy + other_pass_inc)
+        absorbed_by_passive_inc = min(prior_susp, total_passive_income_pool)
+        rem_loss = r2(prior_susp - absorbed_by_passive_inc)
+        cy_loss_mag = Decimal("0.00")
+    else:
+        cy_loss_mag = abs(net_cy)
+        total_loss_pool = r2(cy_loss_mag + prior_susp)
+        absorbed_by_passive_inc = min(total_loss_pool, other_pass_inc)
+        rem_loss = r2(total_loss_pool - absorbed_by_passive_inc)
+
+    sec_469i_avail = Decimal("0.00")
+    sec_469i_used = Decimal("0.00")
+    if rem_loss > Decimal("0.00") and eligible_for_469i:
+        if magi is None:
+            return {
+                "status": "NEEDS_FACTS",
+                "missing_facts": ["magi"],
+                "standard": "IRC § 469(i)(3) Active Participation Rental Real Estate Phase-Out",
+                "error": (
+                    "NEEDS_FACTS: Supply `magi` (Modified AGI before passive rental loss) to compute the "
+                    "IRC § 469(i) $25,000 active-participation rental loss allowance ($100,000–$150,000 MAGI 50% phase-out)."
+                ),
+            }
+        magi_d = r2(D(magi))
+        if st == "mfs_lived_apart":
+            max_allow = Decimal("12500.00")
+            phase_start = Decimal("50000.00")
+        else:
+            max_allow = Decimal("25000.00")
+            phase_start = Decimal("100000.00")
+        phase_red = r2(max(Decimal("0.00"), magi_d - phase_start) * Decimal("0.50"))
+        sec_469i_avail = max(Decimal("0.00"), r2(max_allow - phase_red))
+        sec_469i_used = min(rem_loss, sec_469i_avail)
+    elif eligible_for_469i and magi is not None:
+        magi_d = r2(D(magi))
+        max_allow = Decimal("12500.00") if st == "mfs_lived_apart" else Decimal("25000.00")
+        phase_start = Decimal("50000.00") if st == "mfs_lived_apart" else Decimal("100000.00")
+        phase_red = r2(max(Decimal("0.00"), magi_d - phase_start) * Decimal("0.50"))
+        sec_469i_avail = max(Decimal("0.00"), r2(max_allow - phase_red))
+
+    ending_suspended = r2(rem_loss - sec_469i_used)
+    total_allowable_loss = r2(absorbed_by_passive_inc + sec_469i_used)
+    cy_suspended = max(Decimal("0.00"), r2(ending_suspended - prior_susp))
+
+    return {
+        "status": "OK",
+        "standard": "IRC § 469(a)-(d), (i), Treas. Reg. § 1.469-1T(e)(3)(ii)(A) & § 1.469-5T(a)",
+        "activity_classification": classification,
+        "is_str_non_rental_activity": is_str_non_rental,
+        "str_7day_exception_applies": str_7day_exception,
+        "str_30day_services_exception_applies": str_30day_services_exception,
+        "material_participation_met": material_participation_met,
+        "material_participation_tests_passed": mp_tests_passed,
+        "taxpayer_hours": tp_hrs,
+        "max_other_individual_hours": max_other_hrs,
+        "recommended_macrs_recovery_years": recommended_macrs_years,
+        "current_year_net_rental": net_cy,
+        "current_year_net_rental_cents": _dec_to_exact_cents(net_cy),
+        "prior_suspended_passive_loss": prior_susp,
+        "deductible_nonpassive_loss_against_ordinary": Decimal("0.00"),
+        "deductible_nonpassive_loss_against_ordinary_cents": 0,
+        "passive_loss_absorbed_by_passive_income": absorbed_by_passive_inc,
+        "sec_469i_special_allowance_eligible": eligible_for_469i,
+        "sec_469i_allowance_available": sec_469i_avail,
+        "sec_469i_allowance_used": sec_469i_used,
+        "sec_469i_allowance_used_cents": _dec_to_exact_cents(sec_469i_used),
+        "total_allowable_loss_this_year": total_allowable_loss,
+        "total_allowable_loss_this_year_cents": _dec_to_exact_cents(total_allowable_loss),
+        "current_year_loss_suspended": cy_suspended,
+        "ending_suspended_passive_loss": ending_suspended,
+        "ending_suspended_passive_loss_cents": _dec_to_exact_cents(ending_suspended),
+        "formatted_ending_suspended_passive_loss": fmt_money(ending_suspended),
+    }
+
+
 # ---------------- Typed OpenAI / MCP Tool Definitions ----------------
 
 TAX_PLANNING_TOOL_DEFINITIONS: List[Dict[str, Any]] = [
@@ -1935,4 +2442,6 @@ TAX_PLANNING_OPS = {
     "scorp_basis": lambda p: calc_scorp_basis(**p),
     "marginal_cliffs": lambda p: calc_marginal_cliffs(**p),
     "estimated_penalty": lambda p: calc_estimated_penalty(**p),
+    "280a_rental_proration": lambda p: calc_280a_rental_proration(**p),
+    "469_str_and_rental_loss": lambda p: calc_469_str_and_rental_loss(**p),
 }

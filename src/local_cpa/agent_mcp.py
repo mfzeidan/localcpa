@@ -506,6 +506,8 @@ _TIER_B_TOOL_DEFS: List[Dict[str, Any]] = [
                 "closing_balance_cents": {"type": "integer", "description": "Exact integer cents statement closing balance."},
                 "period_start": {"type": "string", "description": "Optional YYYY-MM-DD statement start."},
                 "period_end": {"type": "string", "description": "Optional YYYY-MM-DD statement end."},
+                "start_date": {"type": "string", "description": "Optional inclusive YYYY-MM-DD transaction date cutoff filter (e.g. '2026-01-01' for split cutoff statements)."},
+                "end_date": {"type": "string", "description": "Optional inclusive YYYY-MM-DD transaction date cutoff filter (e.g. '2025-12-31' for split cutoff statements)."},
                 "csv_preset": {"type": "string", "default": "auto", "description": "Bank CSV preset (e.g. 'auto', 'chase', 'amex', 'bofa', 'wells_fargo', 'mercury', 'stripe')."},
                 "source_name": {"type": "string", "description": "Logical source filename/label for structured feeds."},
                 "filename": {"type": "string", "description": "Filename for CSV/JSON source_documents audit trail."},
@@ -582,7 +584,7 @@ _TIER_B_TOOL_DEFS: List[Dict[str, Any]] = [
                         "exclude_duplicate",
                     ],
                 },
-                "bank_txn_ids": {"type": "array", "items": {"type": "integer"}, "description": "List of bank_txn IDs (for approve, owner_draw, ask_client, exclude_duplicate)."},
+                "bank_txn_ids": {"type": "array", "items": {"type": "integer"}, "description": "List of bank_txn IDs (for approve, owner_draw, transfer, ask_client, exclude_duplicate)."},
                 "bank_txn_id": {"type": "integer", "description": "Single bank_txn ID (for transfer, split, resolve_answer, or single-item actions)."},
                 "target_account_code": {"type": "string", "description": "Target GL account code (required for approve, optional for resolve_answer)."},
                 "vendor_id": {"type": "integer", "description": "Optional vendor_id link."},
@@ -606,6 +608,8 @@ _TIER_B_TOOL_DEFS: List[Dict[str, Any]] = [
                     },
                 },
                 "question": {"type": "string", "description": "Required for ask_client."},
+                "post_to_suspense": {"type": "boolean", "default": False, "description": "For ask_client: when true, posts mystery item to Unclassified Client Suspense (1990) so statements reconcile to $0.00 while keeping question open."},
+                "suspense_account_code": {"type": "string", "default": "1990", "description": "For ask_client with post_to_suspense=true: asset suspense account code (default '1990')."},
                 "answer": {"type": "string", "description": "Required for resolve_answer."},
                 "csv_text": {"type": "string", "description": "For import_client_answers: CSV text exported from ask_client_sheet with client answers filled in."},
                 "file_path": {"type": "string", "description": "For import_client_answers: CSV file path strictly inside inbox_dir."},
@@ -1163,6 +1167,24 @@ def handle_smb_agent_tool_call(
         try:
             active_lock = get_active_period_lock(con)
             policy = get_workspace_policy(con)
+            coa_rows = con.execute(
+                """
+                SELECT a.code, a.name, a.acct_type, m.tax_line, COALESCE(m.track_1099, 0)
+                FROM accounts a
+                LEFT JOIN account_tax_map m ON m.account_code = a.code
+                ORDER BY a.code
+                """
+            ).fetchall()
+            chart_of_accounts = [
+                {
+                    "code": str(r[0]),
+                    "name": str(r[1]),
+                    "acct_type": str(r[2]),
+                    "tax_line": str(r[3]) if r[3] is not None else None,
+                    "track_1099": bool(r[4]),
+                }
+                for r in coa_rows
+            ]
         finally:
             con.close()
 
@@ -1173,6 +1195,7 @@ def handle_smb_agent_tool_call(
             "slug": slug,
             "tax_year": resolved_ty,
             "workspace": ws,
+            "chart_of_accounts": chart_of_accounts,
             "bank_accounts": bank_accounts,
             "import_batches": import_batches,
             "close_readiness": close_readiness,
@@ -1583,6 +1606,8 @@ def handle_smb_agent_tool_call(
         close_cents = _optional_exact_int(args.get("closing_balance_cents"), "closing_balance_cents")
         p_start = str(args["period_start"]).strip() if args.get("period_start") else None
         p_end = str(args["period_end"]).strip() if args.get("period_end") else None
+        cut_start = str(args["start_date"]).strip() if args.get("start_date") else None
+        cut_end = str(args["end_date"]).strip() if args.get("end_date") else None
         csv_preset = str(args.get("csv_preset") or "auto").strip() or "auto"
         run_pairing = to_bool(args.get("run_transfer_pairing", True))
         col_map = args.get("column_map")
@@ -1634,6 +1659,8 @@ def handle_smb_agent_tool_call(
                 closing_balance_cents=close_cents,
                 period_start=p_start,
                 period_end=p_end,
+                start_date=cut_start,
+                end_date=cut_end,
                 column_map=col_map,
                 csv_preset=csv_preset,
                 run_transfer_pairing=run_pairing,
@@ -1710,6 +1737,8 @@ def handle_smb_agent_tool_call(
             closing_balance_cents=close_cents,
             period_start=p_start,
             period_end=p_end,
+            start_date=cut_start,
+            end_date=cut_end,
             column_map=col_map,
             csv_preset=csv_preset,
             run_transfer_pairing=run_pairing,
@@ -1864,8 +1893,18 @@ def handle_smb_agent_tool_call(
             return {"action": action, **res}
 
         if action == "transfer":
-            tid = _extract_single_txn_id(args)
             pid = _optional_exact_int(args.get("paired_bank_txn_id"), "paired_bank_txn_id")
+            if args.get("bank_txn_ids") is not None and pid is None:
+                ids = _extract_txn_ids(args)
+                if len(ids) == 1:
+                    res = mark_transfer(slug, ids[0], paired_bank_txn_id=None, actor=actor, data_dir=data_dir)
+                    return {"action": action, **res}
+                results = [
+                    mark_transfer(slug, tid, paired_bank_txn_id=None, actor=actor, data_dir=data_dir)
+                    for tid in ids
+                ]
+                return {"action": action, "updated_count": len(results), "bank_txn_ids": ids}
+            tid = _extract_single_txn_id(args)
             res = mark_transfer(
                 slug, tid, paired_bank_txn_id=pid, actor=actor, data_dir=data_dir
             )
@@ -1890,7 +1929,15 @@ def handle_smb_agent_tool_call(
             question = str(args.get("question") or "").strip()
             if not question:
                 raise ValueError("question is required for action='ask_client'.")
-            res = flag_ask_client(slug, ids, question, actor=actor, data_dir=data_dir)
+            res = flag_ask_client(
+                slug,
+                ids,
+                question,
+                actor=actor,
+                post_to_suspense=to_bool(args.get("post_to_suspense", False)),
+                suspense_account_code=str(args.get("suspense_account_code") or "1990").strip() or "1990",
+                data_dir=data_dir,
+            )
             return {"action": action, **res}
 
         if action == "resolve_answer":

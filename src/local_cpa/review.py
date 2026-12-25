@@ -25,8 +25,10 @@ from .ledger import (
 )
 from .reports import format_source_citation
 from .schema_smb import (
+    _upgrade_vendors_tax_classification_check,
     ensure_smb_schema,
     get_workspace_policy,
+    has_client_qa_table,
     has_receipt_attachments_table,
     has_signoff_columns,
     has_smb_schema,
@@ -55,8 +57,14 @@ VALID_TAX_CLASSIFICATIONS = frozenset(
         "s_corp",
         "nonprofit_gov",
         "tpso_card",
+        "foreign_nra",
     }
 )
+_TAX_CLASSIFICATION_ALIASES: Dict[str, str] = {
+    "foreign_nra": "foreign_nra",
+    "foreign_w8ben": "foreign_nra",
+    "nonresident_alien": "foreign_nra",
+}
 VALID_W9_STATUSES = frozenset({"missing", "requested", "received", "exempt"})
 
 _STATUS_SORT_ORDER = {
@@ -896,6 +904,41 @@ def get_review_queue(
 # ---------------- Vendors & Rules ----------------
 
 
+def _normalize_tin_suffix(raw_tin: str) -> str:
+    """
+    Validate and normalize an optional masked TIN / last-3-to-4 suffix without ever storing
+    a full unmasked 9-digit SSN/EIN.
+
+    Accepts:
+      - Empty string `""`
+      - 3-to-4 character alphanumeric/digit suffix with >= 2 digits (e.g., `'4812'`, `'812'`, `'X812'`)
+      - Masked EIN/SSN strings (e.g., `'34-XXXX812'`, `'XX-XXX4812'`, `'***-**-812'`, `'XXXX812'`),
+        extracting the trailing 3-to-4 visible suffix characters while rejecting >= 7 visible digits.
+    """
+    s = str(raw_tin or "").strip().upper()
+    if not s:
+        return ""
+    total_digits = sum(ch.isdigit() for ch in s)
+    mask_chars = sum(ch in ("X", "*") for ch in s)
+    if total_digits >= 8 or (total_digits == 7 and mask_chars < 2):
+        raise ValueError(
+            "tin_last4 must be empty or a 3-to-4 character suffix / masked TIN (never store full TIN/SSN)."
+        )
+    if re.fullmatch(r"[A-Z0-9]{3,4}", s) and total_digits >= 1:
+        return s
+    m = re.fullmatch(
+        r"(?:[0-9]{1,3}[-\s]+)?[X*\-\s]*[X*]+[-\s]*([A-WY-Z0-9][A-Z0-9]{2,3})",
+        s,
+    )
+    if m:
+        suffix = m.group(1)
+        if sum(ch.isdigit() for ch in suffix) >= 1:
+            return suffix
+    raise ValueError(
+        "tin_last4 must be empty or a 3-to-4 character suffix / masked TIN (never store full TIN/SSN)."
+    )
+
+
 def upsert_vendor(
     slug: str,
     *,
@@ -914,7 +957,8 @@ def upsert_vendor(
     name_clean = str(name).strip()
     if not name_clean:
         raise ValueError("Vendor name is required.")
-    tc_clean = str(tax_classification).strip().lower()
+    tc_raw = str(tax_classification).strip().lower()
+    tc_clean = _TAX_CLASSIFICATION_ALIASES.get(tc_raw, tc_raw)
     if tc_clean not in VALID_TAX_CLASSIFICATIONS:
         raise ValueError(
             f"Invalid tax_classification {tax_classification!r}. "
@@ -925,15 +969,14 @@ def upsert_vendor(
         raise ValueError(
             f"Invalid w9_status {w9_status!r}. Choose from: {sorted(VALID_W9_STATUSES)}"
         )
-    tin_clean = str(tin_last4).strip()
-    if tin_clean and not re.fullmatch(r"\d{4}", tin_clean):
-        raise ValueError("tin_last4 must be empty or exactly 4 digits (never store full TIN/SSN).")
+    tin_clean = _normalize_tin_suffix(tin_last4)
     legal_med = 1 if bool(is_legal_or_medical) else 0
     notes_clean = str(notes).strip()
 
     con = open_workspace_ledger(slug, data_dir=data_dir)
     in_tx = False
     try:
+        _upgrade_vendors_tax_classification_check(con)
         con.execute("BEGIN IMMEDIATE")
         in_tx = True
         ensure_smb_schema(con)
@@ -1888,14 +1931,16 @@ def _validate_and_normalize_splits(
         memo = str(item.get("memo", "")).strip()
         vid = _ensure_vendor_exists(con, item.get("vendor_id"))
         running_sum += sc
-        normalized.append(
-            {
-                "account_code": acct,
-                "signed_cents": sc,
-                "memo": memo,
-                "vendor_id": vid,
-            }
-        )
+        norm_item: Dict[str, Any] = {
+            "account_code": acct,
+            "signed_cents": sc,
+            "memo": memo,
+            "vendor_id": vid,
+        }
+        raw_rail = str(item.get("payment_rail") or "").strip().lower()
+        if raw_rail:
+            norm_item["payment_rail"] = raw_rail
+        normalized.append(norm_item)
 
     if running_sum != expected_signed_cents:
         raise ValueError(
@@ -1984,15 +2029,84 @@ def split_transaction(
         con.close()
 
 
+def _ensure_suspense_account_tx(
+    con: sqlite3.Connection,
+    suspense_account_code: str,
+) -> str:
+    """
+    Ensure `suspense_account_code` exists as a non-bank GL account (creating
+    `Unclassified Client Suspense` (`ASSET`, normal_side `'DR'`) and a balance-sheet
+    `account_tax_map` row when missing). Rejects registered bank/card accounts so
+    suspense postings never corrupt another bank/card reconciliation.
+    """
+    code = str(suspense_account_code or "").strip()
+    if not code:
+        raise ValueError("suspense_account_code is required when post_to_suspense=True.")
+    is_bank = con.execute(
+        "SELECT 1 FROM bank_accounts WHERE account_code = ? LIMIT 1",
+        (code,),
+    ).fetchone()
+    if is_bank is not None:
+        raise ValueError(
+            f"suspense_account_code {code!r} is registered as a bank/credit-card account; "
+            "use a dedicated suspense GL account such as '1990'."
+        )
+
+    existing = con.execute(
+        "SELECT code, acct_type FROM accounts WHERE code = ?",
+        (code,),
+    ).fetchone()
+    if existing is None:
+        con.execute(
+            "INSERT INTO accounts(code, name, acct_type, normal_side, gasb34_class) "
+            "VALUES (?, 'Unclassified Client Suspense', 'ASSET', 'DR', 'operating')",
+            (code,),
+        )
+        ws_tpl = _detect_workspace_template_on_con(con)
+        tax_form_by_tpl = {
+            "schedule-c-cash": "sched_c",
+            "c-corp-1120": "1120",
+            "s-corp-1120s": "1120s",
+            "partnership-1065": "1065",
+            "schedule-e-rental": "sched_e",
+        }
+        tform = tax_form_by_tpl.get(ws_tpl, "sched_c")
+        con.execute(
+            """
+            INSERT OR IGNORE INTO account_tax_map(
+                account_code, tax_form, tax_line, report_section,
+                cash_flow_section, deductibility_bps, track_1099
+            ) VALUES (?, ?, 'NONE_balance_sheet', 'asset', 'operating', 0, 0)
+            """,
+            (code, tform),
+        )
+    return code
+
+
 def flag_ask_client(
     slug: str,
     bank_txn_ids: List[int],
     question: str,
     *,
+    post_to_suspense: bool = False,
+    suspense_account_code: str = "1990",
     actor: str = "cpa",
     data_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Flag one or more bank transactions as `ask_client` with a question for the business owner."""
+    """
+    Flag one or more bank transactions with an open question for the business owner.
+
+    - Default (`post_to_suspense=False`): marks `txn_review.status = 'ask_client'` without
+      posting to the general ledger (100% backward compatible).
+    - Suspense mode (`post_to_suspense=True`): ensures `suspense_account_code` (default
+      `'1990'`, `'Unclassified Client Suspense'`, `'ASSET'`) exists in `accounts`, posts
+      the balanced bank/card <-> suspense journal entry (`link_type='bank_suspense'`) so
+      bank/card statements reconcile to `$0.00` variance, while recording `client_question`
+      so `export_ask_client_sheet` / client chasers include the open question until resolved
+      or reclassed.
+    """
+    if not isinstance(post_to_suspense, bool):
+        raise ValueError("post_to_suspense must be a boolean.")
     ids = _normalize_id_list(bank_txn_ids)
     q_clean = str(question).strip()
     if not q_clean:
@@ -2011,27 +2125,171 @@ def flag_ask_client(
             _ensure_not_posted(r)
 
         now = _utc_now_iso()
+        if not post_to_suspense:
+            for r in rows:
+                before = _review_snapshot(r)
+                con.execute(
+                    """
+                    UPDATE txn_review
+                    SET status = 'ask_client',
+                        client_question = ?,
+                        updated_at = ?
+                    WHERE bank_txn_id = ?
+                    """,
+                    (q_clean, now, r["bank_txn_id"]),
+                )
+                after = _review_snapshot(_fetch_txn_and_review(con, r["bank_txn_id"]))
+                _log_review_event(con, r["bank_txn_id"], actor_clean, "flag_ask_client", before, after, now)
+
+            con.execute("COMMIT")
+            in_tx = False
+            return {
+                "updated_count": len(ids),
+                "bank_txn_ids": ids,
+                "status": "ask_client",
+                "question": q_clean,
+            }
+
+        susp_code = _ensure_suspense_account_tx(con, suspense_account_code)
+        fund_code = _get_default_fund_code(con)
         for r in rows:
+            if int(r["signed_cents"]) == 0:
+                raise ValueError(
+                    f"bank_txn #{r['bank_txn_id']} has signed_cents=0 and cannot be posted to suspense."
+                )
+            if susp_code == str(r["bank_account_code"]):
+                raise ValueError(
+                    f"Self-referencing suspense_account_code {susp_code!r} rejected on bank_txn #{r['bank_txn_id']}."
+                )
+
+        id_set = set(ids)
+        entries_posted: List[Dict[str, Any]] = []
+        entry_ids: List[int] = []
+
+        for r in rows:
+            bid = int(r["bank_txn_id"])
+            _unpair_counterpart_if_needed(con, r, actor=actor_clean, now=now, skip_ids=id_set)
             before = _review_snapshot(r)
+
+            sc = int(r["signed_cents"])
+            abs_cents = abs(sc)
+            susp_memo = f"[ASK CLIENT] {q_clean} | {r['raw_description']}"
+            if sc < 0:
+                norm_lines = [
+                    {
+                        "account_code": susp_code,
+                        "debit_cents": abs_cents,
+                        "credit_cents": 0,
+                        "memo": susp_memo,
+                    },
+                    {
+                        "account_code": r["bank_account_code"],
+                        "debit_cents": 0,
+                        "credit_cents": abs_cents,
+                        "memo": r["raw_description"],
+                    },
+                ]
+            else:
+                norm_lines = [
+                    {
+                        "account_code": r["bank_account_code"],
+                        "debit_cents": abs_cents,
+                        "credit_cents": 0,
+                        "memo": r["raw_description"],
+                    },
+                    {
+                        "account_code": susp_code,
+                        "debit_cents": 0,
+                        "credit_cents": abs_cents,
+                        "memo": susp_memo,
+                    },
+                ]
+
+            ref = f"TXN:{r['fingerprint']}"
+            label = r["norm_payee"] or r["raw_description"]
+            desc = f"{label} (Suspense — Ask Client)"
+            je_res = _insert_entry_tx(
+                con,
+                entry_date=r["txn_date"],
+                fund_code=fund_code,
+                description=desc,
+                norm_lines=norm_lines,
+                dr_sum=abs_cents,
+                reference=ref,
+            )
+            entry_id = int(je_res["entry_id"])
+
+            con.execute(
+                """
+                INSERT INTO entry_links(
+                    entry_id, bank_txn_id, source_document_id, vendor_id, link_type, created_at
+                ) VALUES (?, ?, ?, ?, 'bank_suspense', ?)
+                """,
+                (entry_id, bid, r["source_document_id"], r["vendor_id"], now),
+            )
+            _propagate_receipt_links(con, bid, entry_id, r["vendor_id"], now)
+
+            note_line = f"[Suspense {susp_code} — Ask Client] {q_clean}"
             con.execute(
                 """
                 UPDATE txn_review
-                SET status = 'ask_client',
+                SET status = 'posted',
+                    target_account_code = ?,
+                    splits_json = '[]',
+                    paired_bank_txn_id = NULL,
+                    suggestion_source = 'manual',
+                    confidence = 1.0,
+                    reason = ?,
                     client_question = ?,
+                    review_note = CASE
+                        WHEN TRIM(review_note) = '' THEN ?
+                        ELSE review_note || char(10) || ?
+                    END,
+                    posted_entry_id = ?,
+                    prepared_by = ?,
+                    prepared_at = ?,
                     updated_at = ?
                 WHERE bank_txn_id = ?
                 """,
-                (q_clean, now, r["bank_txn_id"]),
+                (
+                    susp_code,
+                    f"Posted to suspense ({susp_code}) pending client answer: {q_clean}",
+                    q_clean,
+                    note_line,
+                    note_line,
+                    entry_id,
+                    actor_clean,
+                    now,
+                    now,
+                    bid,
+                ),
             )
-            after = _review_snapshot(_fetch_txn_and_review(con, r["bank_txn_id"]))
-            _log_review_event(con, r["bank_txn_id"], actor_clean, "flag_ask_client", before, after, now)
+            after = _review_snapshot(_fetch_txn_and_review(con, bid))
+            _log_review_event(
+                con, bid, actor_clean, "flag_ask_client_suspense", before, after, now
+            )
+            entry_ids.append(entry_id)
+            entries_posted.append(
+                {
+                    **je_res,
+                    "reference": ref,
+                    "bank_txn_ids": [bid],
+                    "link_type": "bank_suspense",
+                    "suspense_account_code": susp_code,
+                }
+            )
 
         con.execute("COMMIT")
         in_tx = False
         return {
             "updated_count": len(ids),
             "bank_txn_ids": ids,
-            "status": "ask_client",
+            "status": "posted",
+            "post_to_suspense": True,
+            "suspense_account_code": susp_code,
+            "posted_entries": len(entries_posted),
+            "entry_ids": entry_ids,
+            "entries": entries_posted,
             "question": q_clean,
         }
     except Exception:
@@ -2054,6 +2312,9 @@ def resolve_client_answer(
     """
     Record a client's answer on a transaction. If `target_account_code` is provided,
     promotes directly to `status='ready'`; otherwise returns to `status='needs_review'`.
+    For transactions previously posted via `flag_ask_client(..., post_to_suspense=True)`,
+    records the client answer in `client_qa` and optionally posts a balanced `RECLASS`
+    entry out of suspense to `target_account_code` without disturbing bank reconciliation.
     """
     bid = _validate_int_not_bool(bank_txn_id, "bank_txn_id")
     ans_clean = str(answer).strip()
@@ -2063,13 +2324,28 @@ def resolve_client_answer(
 
     con = open_workspace_ledger(slug, data_dir=data_dir)
     in_tx = False
+    reclass_payload: Optional[Dict[str, Any]] = None
     try:
         con.execute("BEGIN IMMEDIATE")
         in_tx = True
         ensure_smb_schema(con)
 
         row = _fetch_txn_and_review(con, bid)
-        _ensure_not_posted(row)
+        is_suspense_posted = False
+        if row["status"] == "posted" and row["posted_entry_id"] is not None:
+            susp_link = con.execute(
+                """
+                SELECT 1 FROM entry_links
+                WHERE entry_id = ? AND bank_txn_id = ? AND link_type = 'bank_suspense'
+                LIMIT 1
+                """,
+                (int(row["posted_entry_id"]), bid),
+            ).fetchone()
+            is_suspense_posted = susp_link is not None
+
+        if not is_suspense_posted:
+            _ensure_not_posted(row)
+
         acct_code = (
             _ensure_account_exists(con, target_account_code)
             if target_account_code is not None
@@ -2084,65 +2360,140 @@ def resolve_client_answer(
         final_vid = vid if vid is not None else row["vendor_id"]
 
         now = _utc_now_iso()
-        before = _review_snapshot(row)
-
-        if acct_code is not None:
-            _unpair_counterpart_if_needed(con, row, actor=actor_clean, now=now)
-            new_status = "ready"
-            con.execute(
-                """
-                UPDATE txn_review
-                SET status = 'ready',
-                    client_answer = ?,
-                    target_account_code = ?,
-                    vendor_id = ?,
-                    splits_json = '[]',
-                    paired_bank_txn_id = NULL,
-                    suggestion_source = 'manual',
-                    confidence = 1.0,
-                    reason = ?,
-                    prepared_by = ?,
-                    prepared_at = ?,
-                    reviewed_by = '',
-                    reviewed_at = '',
-                    updated_at = ?
-                WHERE bank_txn_id = ?
-                """,
-                (ans_clean, acct_code, final_vid, f"Resolved from client answer: {ans_clean}", actor_clean, now, now, bid),
+        if is_suspense_posted:
+            orig_eid = int(row["posted_entry_id"])
+            susp_acct = str(row["target_account_code"] or "1990")
+            if has_client_qa_table(con):
+                pkey = (row["norm_payee"] or row["raw_description"] or f"TXN-{bid}").strip()
+                tdate = str(row["txn_date"] or "")
+                ty_val = int(tdate[:4]) if len(tdate) >= 4 and tdate[:4].isdigit() else None
+                con.execute(
+                    """
+                    INSERT INTO client_qa(
+                        bank_txn_id, payee_key, question, client_answer,
+                        suggested_account_code, promoted_rule_id, source_filename,
+                        tax_year, imported_by, created_at
+                    ) VALUES (?, ?, ?, ?, ?, NULL, 'resolve_client_answer', ?, ?, ?)
+                    """,
+                    (
+                        bid,
+                        pkey,
+                        row["client_question"] or "",
+                        ans_clean,
+                        acct_code,
+                        ty_val,
+                        actor_clean,
+                        now,
+                    ),
+                )
+            _log_review_event(
+                con,
+                bid,
+                actor_clean,
+                "resolve_suspense_client_answer",
+                {"posted_entry_id": orig_eid, "suspense_account_code": susp_acct},
+                {
+                    "client_answer": ans_clean,
+                    "target_account_code": acct_code or susp_acct,
+                    "vendor_id": final_vid,
+                },
+                now,
             )
-            final_acct = acct_code
+            if acct_code is not None and acct_code != susp_acct:
+                reclass_payload = {
+                    "entry_id": orig_eid,
+                    "from_account_code": susp_acct,
+                    "to_account_code": acct_code,
+                    "amount_cents": abs(int(row["signed_cents"])),
+                    "reclass_date": str(row["txn_date"]),
+                    "reason": f"Resolved suspense from client answer: {ans_clean}",
+                    "vendor_id": final_vid,
+                }
+            con.execute("COMMIT")
+            in_tx = False
         else:
-            new_status = "needs_review"
-            con.execute(
-                """
-                UPDATE txn_review
-                SET status = 'needs_review',
-                    client_answer = ?,
-                    vendor_id = ?,
-                    updated_at = ?
-                WHERE bank_txn_id = ?
-                """,
-                (ans_clean, final_vid, now, bid),
-            )
-            final_acct = row["target_account_code"]
+            before = _review_snapshot(row)
+            if acct_code is not None:
+                _unpair_counterpart_if_needed(con, row, actor=actor_clean, now=now)
+                new_status = "ready"
+                con.execute(
+                    """
+                    UPDATE txn_review
+                    SET status = 'ready',
+                        client_answer = ?,
+                        target_account_code = ?,
+                        vendor_id = ?,
+                        splits_json = '[]',
+                        paired_bank_txn_id = NULL,
+                        suggestion_source = 'manual',
+                        confidence = 1.0,
+                        reason = ?,
+                        prepared_by = ?,
+                        prepared_at = ?,
+                        reviewed_by = '',
+                        reviewed_at = '',
+                        updated_at = ?
+                    WHERE bank_txn_id = ?
+                    """,
+                    (ans_clean, acct_code, final_vid, f"Resolved from client answer: {ans_clean}", actor_clean, now, now, bid),
+                )
+                final_acct = acct_code
+            else:
+                new_status = "needs_review"
+                con.execute(
+                    """
+                    UPDATE txn_review
+                    SET status = 'needs_review',
+                        client_answer = ?,
+                        vendor_id = ?,
+                        updated_at = ?
+                    WHERE bank_txn_id = ?
+                    """,
+                    (ans_clean, final_vid, now, bid),
+                )
+                final_acct = row["target_account_code"]
 
-        after = _review_snapshot(_fetch_txn_and_review(con, bid))
-        _log_review_event(con, bid, actor_clean, "resolve_client_answer", before, after, now)
+            after = _review_snapshot(_fetch_txn_and_review(con, bid))
+            _log_review_event(con, bid, actor_clean, "resolve_client_answer", before, after, now)
 
-        con.execute("COMMIT")
-        in_tx = False
-        return {
-            "bank_txn_id": bid,
-            "status": new_status,
-            "client_answer": ans_clean,
-            "target_account_code": final_acct,
-            "vendor_id": final_vid,
-        }
+            con.execute("COMMIT")
+            in_tx = False
+            return {
+                "bank_txn_id": bid,
+                "status": new_status,
+                "client_answer": ans_clean,
+                "target_account_code": final_acct,
+                "vendor_id": final_vid,
+            }
     except Exception:
         _safe_rollback(con, in_tx)
         raise
     finally:
         con.close()
+
+    reclass_res: Optional[Dict[str, Any]] = None
+    if reclass_payload is not None:
+        reclass_res = reclass_posted_entry(
+            slug,
+            reclass_payload["entry_id"],
+            from_account_code=reclass_payload["from_account_code"],
+            to_account_code=reclass_payload["to_account_code"],
+            amount_cents=reclass_payload["amount_cents"],
+            reclass_date=reclass_payload["reclass_date"],
+            reason=reclass_payload["reason"],
+            vendor_id=reclass_payload["vendor_id"],
+            actor=actor_clean,
+            data_dir=data_dir,
+        )
+
+    return {
+        "bank_txn_id": bid,
+        "status": "posted",
+        "client_answer": ans_clean,
+        "target_account_code": acct_code or str(row["target_account_code"] or "1990"),
+        "vendor_id": final_vid,
+        "reclass": reclass_res,
+    }
 
 
 def import_ask_client_answers(

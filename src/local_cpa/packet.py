@@ -297,8 +297,8 @@ def _evaluate_workspace_close_readiness(
                               rs.batch_id = ib.id
                               OR (
                                   rs.bank_account_id = ib.bank_account_id
-                                  AND rs.period_start = ib.period_start
-                                  AND rs.period_end = ib.period_end
+                                  AND rs.period_start <= ib.period_start
+                                  AND rs.period_end >= ib.period_end
                               )
                           )
                     )

@@ -108,8 +108,46 @@ _TAX_AUTHORITY_PATTERNS: Tuple[re.Pattern[str], ...] = (
     re.compile(r"\bEFTPS\b"),
     re.compile(r"\bINTERNAL\s+REVENUE\b"),
     re.compile(r"\bFRANCHISE\s+TAX\s+BOARD\b"),
-    re.compile(r"\bDEPT\.?\s+OF\s+REVENUE\b"),
+    re.compile(r"\bDEPT\.?\s+OF\s+REV(?:ENUE)?\b"),
     re.compile(r"\bDEPARTMENT\s+OF\s+REVENUE\b"),
+    re.compile(r"\bCDTFA\b"),
+    re.compile(r"\bDEPT\.?\s+OF\s+TAX\b"),
+)
+
+_BUSINESS_SALES_EXCISE_TAX_PATTERNS: Tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bEXCISE(?:\s+TAX)?\b"),
+    re.compile(r"\bSALES\s+(?:(?:&|AND)\s*USE\s+)?TAX\b"),
+    re.compile(r"\bRETAIL(?:\s+SALES)?\s+TAX\b"),
+    re.compile(r"\bUSE\s+TAX\b"),
+    re.compile(
+        r"\b(?:DEPT\.?\s+OF\s+REV(?:ENUE)?|DEPARTMENT\s+OF\s+REVENUE|DOR)\b.*\b(?:SALES|RETAIL|EXCISE|USE)\b"
+    ),
+    re.compile(r"\bB\s*&\s*O(?:\s+TAX)?\b"),
+    re.compile(r"\bBUSINESS\s+(?:&|AND)\s+OCCUPATION(?:\s+TAX)?\b"),
+    re.compile(r"\bGROSS\s+RECEIPTS\s+TAX\b"),
+    re.compile(r"\bCOMMERCIAL\s+ACTIVITY\s+TAX\b"),
+    re.compile(r"\bPROPERTY\s+TAX\b"),
+    re.compile(r"\bCDTFA\b"),
+    re.compile(r"\bDEPT\.?\s+OF\s+TAX\s+AND\s+FEE\b"),
+)
+
+_ENTERTAINMENT_VENUE_PATTERNS: Tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bT-?MOBILE\s+(?:PARK|ARENA|CENTER)\b"),
+    re.compile(r"\bAT&?T\s+(?:STADIUM|PARK|CENTER)\b"),
+    re.compile(r"\bVERIZON\s+(?:ARENA|CENTER|AMPHITHEAT(?:ER|RE))\b"),
+    re.compile(
+        r"\b(?:AMERICAN\s+AIRLINES|ALASKA\s+AIRLINES|UNITED|DELTA|CHASE|TARGET|STATE\s+FARM|SPECTRUM)\s+"
+        r"(?:CENTER|ARENA|STADIUM|FIELD)\b"
+    ),
+    re.compile(r"\b(?:PROGRESSIVE|WRIGLEY|COORS|LUMEN|SOLDIER|LAMBEAU|FORD|CITI)\s+FIELD\b"),
+    re.compile(
+        r"\b(?:FENWAY|ORACLE|PETCO|PNC|COMERICA|TRUIST|NATIONALS|ORIOLE|MINUTE\s+MAID|CITIZENS\s+BANK)\s+PARK\b"
+    ),
+    re.compile(r"\b(?:STADIUM|BALLPARK|ARENA|COLISEUM|AMPHITHEAT(?:ER|RE)|SKYBOX)\b"),
+    re.compile(r"\bSUITE\s+BOX\b"),
+    re.compile(r"\b(?:LUXURY|CLUB|VIP|HOSPITALITY)\s+SUITE\b"),
+    re.compile(r"\bBOX\s+(?:OFFICE|SEATS?)\b"),
+    re.compile(r"\b(?:TICKETMASTER|STUBHUB|SEATGEEK|VIVID\s+SEATS|LIVE\s+NATION|TICKETS)\b"),
 )
 
 _PAYROLL_PATTERNS: Tuple[re.Pattern[str], ...] = (
@@ -176,6 +214,10 @@ _AMBIGUOUS_RETAIL_PATTERNS: Tuple[re.Pattern[str], ...] = (
     re.compile(r"\bTARGET\b"),
     re.compile(r"\bSAM'?S\s+CLUB\b"),
     re.compile(r"\bBJ'?S(?:\s+WHOLESALE)?\b"),
+    re.compile(r"\bBEST\s+BUY\s*#"),
+    re.compile(r"\bBEST\s+BUY\s+"),
+    re.compile(r"\bBEST\s+BUY\b"),
+    re.compile(r"\bAPPLE\s+STORE\b"),
 )
 
 _AMAZON_RETAIL_PATTERNS: Tuple[re.Pattern[str], ...] = (
@@ -258,6 +300,11 @@ def _is_p2p_check_atm(norm_upper: str, raw_upper: str) -> bool:
     return _matches_any(_P2P_CHECK_ATM_PATTERNS, norm_upper, raw_safe)
 
 
+def _is_entertainment_venue(norm_upper: str, raw_upper: str = "") -> bool:
+    """Return True when a statement line indicates a stadium, arena, ballpark, suite box, or event ticket venue."""
+    return _matches_any(_ENTERTAINMENT_VENUE_PATTERNS, norm_upper, raw_upper)
+
+
 def _classify_wire(norm_upper: str, raw_upper: str) -> Tuple[bool, bool]:
     """Return `(is_wire, is_internal_wire)` so external vendor wires stay distinct from internal transfers."""
     is_wire = _matches_any(_WIRE_PATTERNS, norm_upper, raw_upper)
@@ -337,10 +384,20 @@ def is_auto_approve_blocked(norm_payee: str, raw_description: str = "") -> Tuple
             True,
             "Transfer or credit-card payment cannot be auto-approved; pair across accounts or route via 1099 Transfers Clearing.",
         )
+    if _matches_any(_BUSINESS_SALES_EXCISE_TAX_PATTERNS, norm_upper, raw_upper):
+        return (
+            True,
+            "Sales, excise, or business tax remittance cannot be auto-approved; verify deductible taxes/licenses (6230) vs. sales tax payable pass-through.",
+        )
     if _matches_any(_TAX_AUTHORITY_PATTERNS, norm_upper, raw_upper):
         return (
             True,
             "Tax authority payment cannot be auto-approved; verify federal/state income tax equity (3300) vs. deductible taxes/licenses (6230).",
+        )
+    if _is_entertainment_venue(norm_upper, raw_upper):
+        return (
+            True,
+            "Stadium, arena, suite, or event ticket charge cannot be auto-approved; IRC § 274(a) disallows entertainment while separately stated food/beverages may be 50% meals (6242).",
         )
     if _matches_any(_PAYROLL_PATTERNS, norm_upper, raw_upper):
         return (
@@ -454,9 +511,29 @@ def detect_guardrails(
             "Net processor payout detected: processor deposits arrive net of merchant fees and can understate gross receipts vs. Form 1099-K. Gross up via split (DR Bank + DR 6272 Merchant Fees / CR 4010 Gross Receipts)."
         )
 
-    # 3. Federal/State Tax Authority payment (outflow -> 3300 Owner Equity)
-    is_tax = signed_cents < 0 and _matches_any(_TAX_AUTHORITY_PATTERNS, norm_upper, raw_upper)
-    if is_tax:
+    # 3. Tax Authority / Sales & Excise Tax payment
+    #    Separate business sales/excise/retail/B&O/property tax remittances (6230 Taxes & Licenses)
+    #    from personal 1040-ES federal/state estimated income tax draws (3300 Owner Equity).
+    is_business_sales_excise_tax = signed_cents < 0 and _matches_any(
+        _BUSINESS_SALES_EXCISE_TAX_PATTERNS, norm_upper, raw_upper
+    )
+    is_income_tax_authority = (
+        signed_cents < 0
+        and not is_business_sales_excise_tax
+        and _matches_any(_TAX_AUTHORITY_PATTERNS, norm_upper, raw_upper)
+    )
+    is_tax = is_business_sales_excise_tax or is_income_tax_authority
+    if is_business_sales_excise_tax:
+        flags.append("business_tax_remittance")
+        if suggested_account_code is None:
+            suggested_account_code = "6230"
+        auto_approve_blocked = True
+        if not block_reason:
+            block_reason = "Sales, excise, or business tax remittance requires CPA review."
+        explanations.append(
+            "State/local sales, excise, or business tax remittance detected: route deductible excise/B&O/gross-receipts taxes (or gross-basis sales tax) to 6230 Taxes & Licenses (or sales tax payable if collected net) — not 3300 personal 1040-ES estimated income tax."
+        )
+    elif is_income_tax_authority:
         flags.append("tax_payment_equity")
         if suggested_account_code is None:
             suggested_account_code = "3300"
@@ -497,6 +574,16 @@ def detect_guardrails(
             block_reason = "Ambiguous or multi-category payee requires human CPA review."
         explanations.append(
             "Multi-category retailer, P2P transfer, paper check, or ATM transaction: requires CPA review to verify business purpose, split, or 1099-NEC eligibility."
+        )
+
+    # 6b. Stadium, arena, ballpark, suite hospitality, or event tickets (IRC § 274(a) / § 274(n))
+    if signed_cents < 0 and _is_entertainment_venue(norm_upper, raw_upper):
+        flags.append("meals_entertainment")
+        auto_approve_blocked = True
+        if not block_reason:
+            block_reason = "Entertainment, stadium, or suite hospitality charge requires IRC § 274 review."
+        explanations.append(
+            "Stadium, arena, suite, or event ticket hospitality detected: entertainment is 0% deductible under IRC § 274(a) (route nondeductible entertainment to 3200 Owner Draw, or split separately stated food and beverages to 6242 Business Meals - 50% per IRC § 274(n))."
         )
 
     # 7. De minimis safe harbor capitalization review on non-transfer/non-tax/non-payroll outflows
@@ -607,7 +694,9 @@ def _compile_merchant_pattern(pattern: str, match_type: str) -> re.Pattern[str]:
 
 
 @lru_cache(maxsize=1)
-def _load_compiled_merchant_pack() -> Tuple[Tuple[Dict[str, Any], str, re.Pattern[str]], ...]:
+def _load_compiled_merchant_pack() -> Tuple[
+    Tuple[Dict[str, Any], str, re.Pattern[str], Tuple[re.Pattern[str], ...]], ...
+]:
     pack_path = Path(__file__).with_name("merchant_pack.json")
     raw_data = json.loads(pack_path.read_text(encoding="utf-8"))
     if isinstance(raw_data, dict):
@@ -617,7 +706,7 @@ def _load_compiled_merchant_pack() -> Tuple[Tuple[Dict[str, Any], str, re.Patter
     else:
         raise ValueError("Invalid merchant_pack.json structure.")
 
-    compiled: List[Tuple[Dict[str, Any], str, re.Pattern[str]]] = []
+    compiled: List[Tuple[Dict[str, Any], str, re.Pattern[str], Tuple[re.Pattern[str], ...]]] = []
     for item in entries:
         pat = str(item["pattern"]).strip().upper()
         mtype = str(item.get("match_type", "contains")).strip().lower()
@@ -629,6 +718,15 @@ def _load_compiled_merchant_pack() -> Tuple[Tuple[Dict[str, Any], str, re.Patter
             for raw_tpl, raw_code in raw_tpl_accts.items():
                 canon_k = canonical_template_name(str(raw_tpl))
                 tpl_accts[canon_k] = str(raw_code).strip() if raw_code is not None and str(raw_code).strip() else None
+        raw_excludes = item.get("exclude_patterns")
+        exclude_pats: List[str] = []
+        exclude_rxs: List[re.Pattern[str]] = []
+        if isinstance(raw_excludes, list):
+            for raw_ex in raw_excludes:
+                ex_u = str(raw_ex or "").strip().upper()
+                if ex_u:
+                    exclude_pats.append(ex_u)
+                    exclude_rxs.append(_compile_merchant_pattern(ex_u, "contains"))
         entry_copy: Dict[str, Any] = {
             "pattern": pat,
             "match_type": mtype,
@@ -639,7 +737,9 @@ def _load_compiled_merchant_pack() -> Tuple[Tuple[Dict[str, Any], str, re.Patter
         }
         if tpl_accts:
             entry_copy["template_accounts"] = tpl_accts
-        compiled.append((entry_copy, pat, _compile_merchant_pattern(pat, mtype)))
+        if exclude_pats:
+            entry_copy["exclude_patterns"] = exclude_pats
+        compiled.append((entry_copy, pat, _compile_merchant_pattern(pat, mtype), tuple(exclude_rxs)))
     return tuple(compiled)
 
 
@@ -647,6 +747,8 @@ def _copy_merchant_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
     copied = dict(entry)
     if "template_accounts" in copied and isinstance(copied["template_accounts"], dict):
         copied["template_accounts"] = dict(copied["template_accounts"])
+    if "exclude_patterns" in copied and isinstance(copied["exclude_patterns"], list):
+        copied["exclude_patterns"] = list(copied["exclude_patterns"])
     return copied
 
 
@@ -701,7 +803,7 @@ def resolve_merchant_pack_account(
 
 def load_merchant_pack() -> List[Dict[str, Any]]:
     """Return a copy of all entries in the bundled Open US Merchant Pack."""
-    return [_copy_merchant_entry(entry) for entry, _, _ in _load_compiled_merchant_pack()]
+    return [_copy_merchant_entry(entry) for entry, _, _, _ in _load_compiled_merchant_pack()]
 
 
 def lookup_merchant_pack(
@@ -722,11 +824,15 @@ def lookup_merchant_pack(
     norm = " ".join((norm_payee or "").strip().upper().split())
     if not norm:
         return None
+    if _is_entertainment_venue(norm, norm):
+        return None
 
     best_score: Optional[Tuple[int, int, int, int]] = None
     best_entry: Optional[Dict[str, Any]] = None
 
-    for idx, (entry, pat, regex) in enumerate(_load_compiled_merchant_pack()):
+    for idx, (entry, pat, regex, exclude_rxs) in enumerate(_load_compiled_merchant_pack()):
+        if exclude_rxs and any(ex_rx.search(norm) for ex_rx in exclude_rxs):
+            continue
         if norm == pat:
             score = (2, len(pat), 1, -idx)
         elif regex.search(norm):

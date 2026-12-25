@@ -32,6 +32,7 @@ from .csv_formats import (
     resolve_type_indicator_sign,
 )
 from .guardrails import (
+    _is_entertainment_venue,
     detect_guardrails,
     evaluate_personal_card_batch,
     has_transfer_signal,
@@ -282,6 +283,72 @@ def _resolve_columns(
     }
 
 
+def _check_not_processor_rollup_csv(
+    headers: List[str],
+    explicit_map: Optional[Dict[str, str]],
+) -> None:
+    """
+    Reject payment-processor / platform payout-rollup summary CSVs (e.g., `gross_sales` +
+    `net_payout` without any transaction description/payee/memo column) so rollup summary
+    tables are never mis-imported as bank or credit-card statement transactions.
+    """
+    if isinstance(explicit_map, dict) and explicit_map.get("description"):
+        return
+
+    desc_col = _find_col(
+        headers,
+        (
+            "description",
+            "transaction description",
+            "memo",
+            "payee",
+            "merchant",
+            "name",
+            "bank description",
+            "details",
+            "appears on your statement as",
+            "narration",
+            "particulars",
+        ),
+    )
+    if desc_col is not None:
+        return
+
+    norm_headers = [
+        re.sub(r"[^a-z0-9]+", "_", h.strip().lower()).strip("_")
+        for h in headers
+        if h and h.strip()
+    ]
+    has_gross_rollup = any(
+        nh in {"gross", "gross_sales", "gross_revenue", "gross_bookings", "gross_amount", "gross_receipts", "gross_volume", "total_sales"}
+        or nh.startswith("gross_")
+        or nh.endswith("_gross")
+        for nh in norm_headers
+    )
+    has_payout_or_net_rollup = any(
+        nh in {"net_payout", "net_payouts", "net_deposit", "net_deposits", "net_proceeds", "net_earnings", "payout", "payouts", "payout_amount"}
+        or "net_payout" in nh
+        or "payout" in nh
+        or (
+            has_gross_rollup
+            and (
+                nh in {"net", "net_amount", "fees", "fee", "processing_fees", "platform_fees", "merchant_fees", "host_fee"}
+                or nh.endswith("_fee")
+                or nh.endswith("_fees")
+            )
+        )
+        for nh in norm_headers
+    )
+    if has_gross_rollup and has_payout_or_net_rollup:
+        raise ValueError(
+            f"CSV appears to be a payment-processor or platform payout-rollup summary "
+            f"(headers: {headers}) with gross/net payout rollup columns and no "
+            "description/payee/memo column. Do not import rollup summaries as bank "
+            "transactions; import the bank/card statement CSV for cash tie-out and use "
+            "the processor summary to split/gross-up net deposits (DR Bank + DR Merchant Fees / CR Gross Receipts)."
+        )
+
+
 def _parse_csv_rows(
     csv_text: str,
     sign_convention: str,
@@ -305,6 +372,7 @@ def _parse_csv_rows(
     headers = [h for h in (reader.fieldnames or []) if h is not None]
     if not headers:
         raise ValueError("CSV has no header row.")
+    _check_not_processor_rollup_csv(headers, explicit_map)
     headers_lower_map = {h.strip().lower(): h for h in headers if h is not None}
 
     col_spec = _resolve_columns(
@@ -544,6 +612,11 @@ def _rule_matches(rule: Dict[str, Any], norm_payee: str, raw_description: str) -
     norm_u = (norm_payee or "").strip().upper()
     raw_u = (raw_description or "").strip().upper()
     pat_u = pattern.strip().upper()
+
+    # Never let a generic corporate/telecom pattern (e.g., 'T-MOBILE') match a named
+    # stadium/arena/suite hospitality venue unless the rule pattern itself targets that venue.
+    if _is_entertainment_venue(norm_u, raw_u) and not _is_entertainment_venue(pat_u, pat_u):
+        return False
 
     if match_type == "exact":
         return norm_u == pat_u or raw_u == pat_u
@@ -881,7 +954,7 @@ def apply_waterfall_suggestions(
 def pair_transfers(
     slug: str,
     *,
-    window_days: int = 4,
+    window_days: int = 7,
     data_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
@@ -1468,6 +1541,8 @@ def import_bank_csv(
     closing_balance_cents: Optional[int] = None,
     period_start: Optional[str] = None,
     period_end: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
     column_map: Optional[Dict[str, str]] = None,
     csv_preset: str = "auto",
     save_column_map: bool = True,
@@ -1477,13 +1552,15 @@ def import_bank_csv(
     """
     Import a bank or credit-card statement CSV into a client workspace with:
       - Strict zero-float parsing before any DB mutation
+      - Optional inclusive `YYYY-MM-DD` `start_date` / `end_date` row cutoff filtering
+        (e.g., for mid-month `Rev. Rul. 78-38` credit-card statements straddling Dec 31)
       - Content-addressed source file storage (`source_documents`)
-      - Exact integer-cent tie-out over ALL CSV rows (asset vs. credit-card liability)
+      - Exact integer-cent tie-out over ingested CSV rows (asset vs. credit-card liability)
       - Prior-statement date & balance continuity detection
       - Within-batch repeat tracking (`duplicate_ordinal`, `within_batch_repeat`) vs.
         cross-batch duplicate fingerprint skipping
       - Deterministic guardrail / rule / history / merchant-pack waterfall
-      - Optional cross-account transfer pairing (`±4` days)
+      - Optional cross-account transfer pairing (`±7` days)
     """
     acct_id = strict_int(bank_account_id, "bank_account_id")
     if (opening_balance_cents is None) != (closing_balance_cents is None):
@@ -1498,6 +1575,11 @@ def import_bank_csv(
     p_end = validate_iso_date(period_end, "period_end") if period_end is not None else None
     if p_start is not None and p_end is not None and p_start > p_end:
         raise ValueError(f"period_start ({p_start}) cannot be after period_end ({p_end}).")
+
+    s_cutoff = validate_iso_date(start_date, "start_date") if start_date is not None else None
+    e_cutoff = validate_iso_date(end_date, "end_date") if end_date is not None else None
+    if s_cutoff is not None and e_cutoff is not None and s_cutoff > e_cutoff:
+        raise ValueError(f"start_date ({s_cutoff}) cannot be after end_date ({e_cutoff}).")
 
     csv_text = _decode_csv_bytes(csv_bytes)
 
@@ -1531,7 +1613,79 @@ def import_bank_csv(
         csv_preset=csv_preset,
     )
 
-    return _ingest_parsed_statement_rows(
+    total_parsed_rows = len(parsed_rows)
+    skipped_out_of_window = 0
+    if s_cutoff is not None or e_cutoff is not None:
+        filtered_rows = [
+            r
+            for r in parsed_rows
+            if (s_cutoff is None or r["iso_date"] >= s_cutoff)
+            and (e_cutoff is None or r["iso_date"] <= e_cutoff)
+        ]
+        skipped_out_of_window = total_parsed_rows - len(filtered_rows)
+        parsed_rows = filtered_rows
+
+    if not parsed_rows and skipped_out_of_window > 0:
+        doc = store_source_document(
+            slug,
+            bytes(csv_bytes),
+            filename,
+            mime_type="text/csv",
+            data_dir=data_dir,
+        )
+        has_bal = opening_balance_cents is not None and closing_balance_cents is not None
+        comp_close = opening_balance_cents if has_bal else None
+        var_cents = (closing_balance_cents - opening_balance_cents) if has_bal else 0  # type: ignore[operator]
+        return {
+            "batch_id": None,
+            "bank_account_id": int(bank_acct["id"]),
+            "account_code": bank_acct["account_code"],
+            "bank_kind": bank_acct["kind"],
+            "sign_convention": sign_conv,
+            "effective_sign_convention": format_meta["effective_sign_convention"],
+            "detected_format": format_meta["detected_format"],
+            "preamble_lines_stripped": format_meta["preamble_lines_stripped"],
+            "skipped_non_posted_rows": format_meta["skipped_non_posted_rows"],
+            "skipped_out_of_window_rows": skipped_out_of_window,
+            "rows_before_date_filter": total_parsed_rows,
+            "start_date": s_cutoff,
+            "end_date": e_cutoff,
+            "source_document": doc,
+            "period_start": p_start or s_cutoff or "",
+            "period_end": p_end or e_cutoff or "",
+            "column_map": effective_col_map or {},
+            "rows_in_csv": 0,
+            "rows_in_statement": 0,
+            "rows_inserted": 0,
+            "within_batch_repeats": 0,
+            "cross_batch_duplicates_skipped": 0,
+            "total_signed_cents": 0,
+            "opening_balance_cents": opening_balance_cents,
+            "closing_balance_cents": closing_balance_cents,
+            "computed_closing_cents": comp_close,
+            "variance_cents": var_cents,
+            "reconciled_tie_out": (var_cents == 0) if has_bal else False,
+            "continuity_status": "filtered_empty",
+            "continuity_note": "Zero rows matched the requested [start_date, end_date] cutoff window.",
+            "parser_version": PARSER_VERSION,
+            "waterfall": {
+                "processed": 0,
+                "auto_approved": 0,
+                "client_rule": 0,
+                "firm_rule": 0,
+                "history": 0,
+                "guardrail": 0,
+                "merchant_pack": 0,
+                "unmatched": 0,
+                "de_minimis_flagged": 0,
+                "guardrail_flagged": 0,
+            },
+            "transfer_pairing": pair_transfers(slug, data_dir=data_dir) if run_transfer_pairing else None,
+            "personal_card_warning": None,
+            "created_at": _utc_now_iso(),
+        }
+
+    res = _ingest_parsed_statement_rows(
         slug,
         bank_acct,
         parsed_rows,
@@ -1549,6 +1703,12 @@ def import_bank_csv(
         run_transfer_pairing=run_transfer_pairing,
         data_dir=data_dir,
     )
+    if s_cutoff is not None or e_cutoff is not None:
+        res["skipped_out_of_window_rows"] = skipped_out_of_window
+        res["rows_before_date_filter"] = total_parsed_rows
+        res["start_date"] = s_cutoff
+        res["end_date"] = e_cutoff
+    return res
 
 
 def import_bank_feed_json(

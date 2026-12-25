@@ -605,11 +605,11 @@ class TestSmbIntake(unittest.TestCase):
         )
 
         # Amex positive_outflow receives -$600.00 (signed +60000) on Jan 22 (2 days apart)
-        # and -$450.00 (signed +45000) on Jan 15 (5 days apart -> outside ±4d window)
+        # and -$450.00 (signed +45000) on Jan 18 (8 days apart -> outside ±7d default window)
         cc_csv = (
             "Date,Description,Amount\n"
             "2026-01-22,PAYMENT THANK YOU,-600.00\n"
-            "2026-01-15,PAYMENT THANK YOU,-450.00\n"
+            "2026-01-18,PAYMENT THANK YOU,-450.00\n"
         ).encode("utf-8")
         res = import_bank_csv(
             self.slug,

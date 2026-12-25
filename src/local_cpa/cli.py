@@ -337,6 +337,9 @@ def main(argv: Optional[List[str]] = None) -> None:
             "s_corp",
             "nonprofit_gov",
             "tpso_card",
+            "foreign_nra",
+            "foreign_w8ben",
+            "nonresident_alien",
         ],
     )
     sp.add_argument("--w9-status", default="missing", choices=["missing", "requested", "received", "exempt"])
