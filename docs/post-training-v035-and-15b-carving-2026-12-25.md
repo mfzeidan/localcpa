@@ -59,3 +59,21 @@
   - `desktop_1b3_fisher_rco.py` + `seq_gptq_qwen35_v035.py` → `out_1b3_fisher_rco/out_1b3_summary.json`, `models/LocalCPA-Qwen3.5-9B-v035-1b3-fisherrco.gguf`
   - `desktop_1c_carve_qwen35_15b.py` → `out_1c_summary.json`, `models/LocalCPA-Qwen3.5-15B-A3B-v0.1-UD-Tacita-Q4_K_XL.gguf` (`8.39 GiB`)
 - **Per-Suite Receipts & 214-Item Paired Bootstrap:** `/home/m/src/cpa-america-v035/results/v035_full_7suite_comparison.json` and `true_ab_1a_and_v034_rb512.json`.
+
+---
+
+## 5. Follow-Up Breakthrough: Fresh On-Policy Rollout Training (`9B-v0.3.5` & `15B-A3B-v0.2.1`)
+
+Following the finding in §1 that `1b-1..3` plateaued because they recycled stale `v0.3.2` rollouts, we built a fresh zero-leakage curriculum (`/home/m/src/cpa-america-v036/`, verified **`0` violations across `326` rows** by `audit_v03_leakage.py`) fixing two upstream pipeline bugs:
+1. **Qwen3.5 XML tool-call verifier (`v036_verifier.py`):** Replaced `v0.3.3`'s legacy JSON `<tool_call>{...}` regex with Qwen3.5's native `<function=...><parameter=...>` XML parser so tool-routing rollouts remain active during online `Dr. GRPO`.
+2. **Loss-masked `<think>` prefix & zero retracted-amount echo (`build_v036_curriculum.py`):** Stripped retracted spoken estimates from `/no_think` `VoiceToSplit` targets (eliminating `used_uncorrected_amt` misses) and moved short synthetic `<think>...</think>` headers into `corrupted_prefix` (`labels = -100`) so SFT never trains premature `</think>` termination (`15B-v0.2` vs. `15B-v0.2.1`: restored `HandsOn-8` `6/8 -> 8/8` and `RT30` `22/30 -> 26/30` core).
+
+### Verified 7-Suite (`214`-Item) Scorecard & Pinned SHA-256 Digests
+
+| Tier & Checkpoint | Size | SHA-256 | `HandsOn-8` | `AL-30` | `Red-Team-30` (strict / core) | `TaxBench-24` | `calc_ab_100` | `SMB-10` (strict / acc.) | `Voice-12` | **214-Item Strict** | **214-Item Core + Acc.** |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `9B-v0.3.4 + 1a` (prev. Tier-1) | `5.28 GiB` | `5202bd8a...` | `8/8` (`78.2s`) | `24–25/30` | `27/30` / `27/30` | `21/24` | `100/100` | `8/10` / `10/10` | `9/12` | `197–198/214` | `199–200/214` (`93.5%`) |
+| **`LocalCPA-Qwen3.5-9B-v0.3.5-UD-Tacita-SeqGPTQ-d10.gguf`** | **`5.28 GiB`** | `508d43d96bc36d17bf79a81bfdbff4dad3d8ed732b7e830b4c74e42c80e74e81` | **`8/8` (`55.5s`, `-29%`)** | `24/30` (`58.3s`) | **`27/30` / `30/30` (`100%`!)** | **`21/24` (`4/4` S-Corp)** | **`100/100`** | **`8/10` / `10/10`** | **`10/12` (`+1`)** | **`198 / 214` (`92.52%`)** | **`203 / 214` (`94.86%`, `+3..4`)** |
+| `Qwen3-14B-v0.1` (prev. Tier-2) | `~9.0 GiB` | `9798ee9f...` | — | — | `16/30` / `18/30` | `17/24` | `99/100` | `8/10` / `10/10` | — | — | — |
+| `15B-A3B-v0.1` (carved zero-SFT) | `8.39 GiB` | `387f65da...` | `8/8` (`41.3s`) | `26/30` | `24/30` / `26/30` | `19/24` | `97/100` | `8/10` / `10/10` | `10/12` | `192 / 214` (`89.72%`) | `196 / 214` (`91.59%`) |
+| **`LocalCPA-Qwen3.5-15B-A3B-v0.2.1-UD-Tacita-Q4_K_XL.gguf`** | **`8.44 GiB`** | `123b6d930644330d1c74b707eeb7ad81fe68336880da689e7a557d8cc64daddd` | **`8/8` (`43.5s`, `1.8×` faster)** | **`26/30` (`48.4s`)** | **`20/30` / `26/30` (`+8` vs 14B)** | **`20/24` (`+3` vs 14B)** | **`99/100` (`227s`)** | **`9/10` / `10/10` (`3.2s`)** | **`10/12` (`23.1s`)** | **`192 / 214` (`89.72%`)** | **`199 / 214` (`92.99%`, `+3`)** |
